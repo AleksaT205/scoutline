@@ -27,7 +27,13 @@ svaka stavka sa citatom koji se proverava u transkriptu. Primena na lead (Meetin
 (i kao predlog mejla za Outreach), projekat sa taskovima u Delivery-ju. Detalji: [MEETINGS.md](MEETINGS.md).
 Ostaje: probati AI izvlačenje sa podešenim LiteLLM-om; direktan uvoz iz Fathom/Fireflies-a.
 
-## Faza 20 — Tim agenata i jutarnji sastanak
+## Faza 20 ✅ — Tim agenata i jutarnji sastanak
+
+Urađeno: šest agenata na Claude Agent SDK-u (Claude Code token, bez API ključa), alati nad bazom, pravila i budžet po
+agentu, razgovor kucanjem i glasom, jutarnji sastanak iz baze sa čitanjem naglas. Detalji: [AGENTS-TEAM.md](AGENTS-TEAM.md).
+Ostaje: probati sa tokenom na produkciji; zakazan jutarnji sastanak (Telegram u 8h); agenti koji rade sami po rasporedu.
+
+Plan (14. 12. 2026.):
 
 Ideja vlasnika (14. 12. 2026.): agenti kao zaposleni. Svaki ima svoj posao, a ujutru se održi sastanak glasom:
 „šta ima novo“, pa se javlja jedan po jedan.

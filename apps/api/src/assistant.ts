@@ -81,7 +81,7 @@ async function callClaude(apiKey: string, model: string, system: string, message
 }
 
 /** Lični Claude ključ ima prednost; inače ključ firme. */
-async function claudeKey(db: Db, userId: string | null): Promise<{ key: string; owner: "personal" | "workspace" } | null> {
+export async function claudeKey(db: Db, userId: string | null): Promise<{ key: string; owner: "personal" | "workspace" } | null> {
   if (userId) {
     const k = decryptSecret((await readUserIntegrations(db, userId)).anthropicKey);
     if (k) return { key: k, owner: "personal" };

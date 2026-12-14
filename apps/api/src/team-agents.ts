@@ -1,0 +1,568 @@
+import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
+import { z } from "zod";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import {
+  contactMarks, contactSearches, issues, leadEvents, leads, meetings, outreachMessages, outreachReplies, projects, rawItems, standups, teamAgentMessages, teamAgents, type Db,
+} from "@radar/db";
+import { TEAM_AGENTS, teamAgentDef, standupReports, type AgentId, type StandupFacts } from "@radar/shared";
+import { cleanDomain, leadDomain, looksLikeDomain } from "@radar/contacts";
+import { consentWarning, isOptedOut, optOutSet } from "@radar/outreach";
+import { callFree } from "./assistant.js";
+import { claudeCodeTokenFor } from "@radar/db";
+import { loadOrganization } from "./workspace.js";
+
+/**
+ * Faza 20 — tim agenata. Svaki agent ima ulogu, svoje alate nad bazom Scoutline-a, dodatna pravila tima i dnevni budžet
+ * tokena. Razgovor ide preko Claude Agent SDK-a sa Claude Code tokenom (pretplata, isti kao za Delivery agente) i alatima
+ * Scoutline-a kao MCP serverom u istom procesu; ugrađeni alati (fajlovi, komande, web) su isključeni. Bez tokena agent
+ * odgovara preko besplatnih modela, bez alata. Agenti smeju samo interne radnje (beleška, podsetnik, pretraga kontakata, sakrivanje
+ * leada uz razlog, NACRT poruke) — sve što ide napolje čeka odobrenje u Outreach-u.
+ */
+type Actor = { id: string | null; name: string; role: string };
+const actorOf = (c: Context) => (c.get("actor" as never) as Actor | undefined) ?? { id: null, name: "team", role: "viewer" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MODEL = "claude-opus-5-5";
+const MAX_STEPS = 8;
+const DAY = 86_400_000;
+
+// ── Činjenice za jutarnji sastanak (iz baze, bez modela) ─────────────────────
+export async function standupFacts(db: Db, now = new Date()): Promise<StandupFacts> {
+  const since = new Date(now.getTime() - DAY);
+  const count = async (q: Promise<Array<{ n: number }>>) => (await q)[0]?.n ?? 0;
+  const c = sql<number>`count(*)::int`;
+  const top = await db
+    .select({ id: leads.id, title: rawItems.title, company: rawItems.companyName, score: leads.score })
+    .from(leads)
+    .innerJoin(rawItems, eq(leads.rawItemId, rawItems.id))
+    .where(and(gte(leads.createdAt, since), ne(leads.status, "hidden"), isNull(leads.duplicateOf)))
+    .orderBy(desc(leads.score))
+    .limit(3);
+  const withContacts = db.select({ id: contactSearches.leadId }).from(contactSearches).where(isNotNull(contactSearches.leadId));
+  const latestReply = await db
+    .select({ from: outreachReplies.fromEmail, cls: outreachReplies.class, leadTitle: rawItems.title })
+    .from(outreachReplies)
+    .leftJoin(leads, eq(outreachReplies.leadId, leads.id))
+    .leftJoin(rawItems, eq(leads.rawItemId, rawItems.id))
+    .where(eq(outreachReplies.handled, false))
+    .orderBy(desc(outreachReplies.receivedAt))
+    .limit(1);
+  const startToday = new Date(now);
+  startToday.setHours(0, 0, 0, 0);
+  const endToday = new Date(startToday.getTime() + DAY);
+  return {
+    scout: {
+      newLeads: await count(db.select({ n: c }).from(leads).where(and(gte(leads.createdAt, since), ne(leads.status, "hidden"), isNull(leads.duplicateOf)))),
+      top: top.map((t) => ({ ...t, score: t.score ?? 0 })),
+      contactsFound: await count(db.select({ n: c }).from(contactSearches).where(and(gte(contactSearches.finishedAt, since), eq(contactSearches.status, "done"), sql`${contactSearches.total} > 0`))),
+    },
+    qualifier: {
+      strongWithoutContacts: await count(db.select({ n: c }).from(leads).where(and(eq(leads.status, "new"), gte(leads.score, 70), isNull(leads.duplicateOf), sql`${leads.id} not in (${withContacts})`))),
+      staleContacted: await count(db.select({ n: c }).from(leads).where(and(eq(leads.status, "contacted"), lt(leads.updatedAt, new Date(now.getTime() - 7 * DAY))))),
+    },
+    writer: {
+      draftsWaiting: await count(db.select({ n: c }).from(outreachMessages).where(eq(outreachMessages.status, "draft"))),
+      strongWithoutEmail: await count(
+        db
+          .select({ n: c })
+          .from(leads)
+          .where(and(eq(leads.status, "new"), gte(leads.score, 70), sql`${leads.id} in (select lead_id from contact_searches where status = 'done' and total > 0)`, sql`${leads.id} not in (select lead_id from outreach_messages)`)),
+      ),
+    },
+    inbox: {
+      unhandled: await count(db.select({ n: c }).from(outreachReplies).where(eq(outreachReplies.handled, false))),
+      interested: await count(db.select({ n: c }).from(outreachReplies).where(and(eq(outreachReplies.handled, false), eq(outreachReplies.class, "interested")))),
+      latest: latestReply[0] ?? null,
+    },
+    meetings: {
+      lastWeek: await count(db.select({ n: c }).from(meetings).where(gte(meetings.heldAt, new Date(now.getTime() - 7 * DAY)))),
+      dueFollowUps: await count(db.select({ n: c }).from(leads).where(and(gte(leads.followUpAt, startToday), lt(leads.followUpAt, endToday), ne(leads.status, "hidden")))),
+      overdueFollowUps: await count(db.select({ n: c }).from(leads).where(and(lt(leads.followUpAt, startToday), inArray(leads.status, ["new", "contacted", "replied", "meeting"])))),
+    },
+    pm: {
+      activeProjects: await count(db.select({ n: c }).from(projects).where(eq(projects.status, "active"))),
+      overdueTasks: await count(db.select({ n: c }).from(issues).where(and(lt(issues.dueDate, startToday), sql`${issues.status} not in ('done','canceled')`))),
+      doneYesterday: await count(db.select({ n: c }).from(issues).where(and(gte(issues.completedAt, since), eq(issues.status, "done")))),
+    },
+  };
+}
+
+// ── Alati agenata ──────────────────────────────────────────────────────────────
+type ToolCtx = { db: Db; actor: string; agentId: AgentId };
+type ToolDef = { name: string; description: string; input_schema: Record<string, unknown> };
+type ToolFn = (ctx: ToolCtx, input: Record<string, unknown>) => Promise<{ result: unknown; summary: string }>;
+const str = (v: unknown, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+const leadRow = (db: Db) =>
+  db
+    .select({ id: leads.id, title: rawItems.title, company: rawItems.companyName, score: leads.score, status: leads.status, country: leads.country, type: leads.leadType, budgetEur: leads.budgetEur, url: rawItems.url, followUpAt: leads.followUpAt, createdAt: leads.createdAt })
+    .from(leads)
+    .innerJoin(rawItems, eq(leads.rawItemId, rawItems.id));
+
+const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
+  search_leads: {
+    def: {
+      name: "search_leads",
+      description: "Search Scoutline leads. Filter by text (company or title), minimum score, status and age. Returns up to 15 leads with id, title, company, score, status and country.",
+      input_schema: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "Words in the company name or title" },
+          minScore: { type: "integer", description: "0-100" },
+          status: { type: "string", enum: ["new", "contacted", "replied", "meeting", "won", "lost"] },
+          days: { type: "integer", description: "Only leads added in the last N days" },
+        },
+        additionalProperties: false,
+      },
+    },
+    run: async ({ db }, i) => {
+      const where = [ne(leads.status, "hidden"), isNull(leads.duplicateOf)];
+      const q = str(i.query, 100);
+      if (q) where.push(or(ilike(rawItems.title, `%${q}%`), ilike(rawItems.companyName, `%${q}%`))!);
+      if (typeof i.minScore === "number") where.push(gte(leads.score, i.minScore));
+      if (typeof i.status === "string") where.push(eq(leads.status, i.status as "new"));
+      if (typeof i.days === "number") where.push(gte(leads.createdAt, new Date(Date.now() - Math.min(365, i.days) * DAY)));
+      const rows = await leadRow(db).where(and(...where)).orderBy(desc(leads.score)).limit(15);
+      return { result: rows, summary: `Searched leads${q ? ` for “${q}”` : ""} — ${rows.length} found` };
+    },
+  },
+  get_lead: {
+    def: {
+      name: "get_lead",
+      description: "Full picture of one lead: details, description excerpt, contacts found, outreach messages, replies, meetings and recent history.",
+      input_schema: { type: "object", properties: { leadId: { type: "string" } }, required: ["leadId"], additionalProperties: false },
+    },
+    run: async ({ db }, i) => {
+      const id = str(i.leadId, 40);
+      if (!UUID.test(id)) return { result: { error: "Unknown lead id" }, summary: "Lead not found" };
+      const [l] = await leadRow(db).where(eq(leads.id, id)).limit(1);
+      if (!l) return { result: { error: "Lead not found" }, summary: "Lead not found" };
+      const [raw] = await db.select({ body: rawItems.body, pain: leads.painPoint, offer: leads.ourOffer }).from(leads).innerJoin(rawItems, eq(leads.rawItemId, rawItems.id)).where(eq(leads.id, id)).limit(1);
+      const [search] = await db.select({ result: contactSearches.result, status: contactSearches.status }).from(contactSearches).where(eq(contactSearches.leadId, id)).orderBy(desc(contactSearches.createdAt)).limit(1);
+      const contacts = ((search?.result as { contacts?: Array<{ email: string; confidence: string }> } | null)?.contacts ?? []).map((x) => ({ email: x.email, confidence: x.confidence }));
+      const msgs = await db.select({ to: outreachMessages.toEmail, step: outreachMessages.step, status: outreachMessages.status, subject: outreachMessages.subject }).from(outreachMessages).where(eq(outreachMessages.leadId, id));
+      const replies = await db.select({ from: outreachReplies.fromEmail, cls: outreachReplies.class, text: outreachReplies.text }).from(outreachReplies).where(eq(outreachReplies.leadId, id));
+      const mtgs = await db.select({ title: meetings.title, heldAt: meetings.heldAt, result: meetings.result }).from(meetings).where(eq(meetings.leadId, id));
+      const events = await db.select({ type: leadEvents.type, data: leadEvents.data, at: leadEvents.createdAt }).from(leadEvents).where(eq(leadEvents.leadId, id)).orderBy(desc(leadEvents.createdAt)).limit(8);
+      return {
+        result: {
+          ...l, need: raw?.pain, ourOffer: raw?.offer, description: (raw?.body ?? "").slice(0, 2500), consentWarning: consentWarning(l.country),
+          contactSearch: search?.status ?? "none", contacts, outreach: msgs, replies: replies.map((r) => ({ ...r, text: (r.text ?? "").slice(0, 400) })),
+          meetings: mtgs.map((m) => ({ title: m.title, heldAt: m.heldAt, summary: (m.result as { summary?: string } | null)?.summary ?? null })), history: events,
+        },
+        summary: `Read lead “${l.title.slice(0, 60)}”`,
+      };
+    },
+  },
+  find_contacts: {
+    def: {
+      name: "find_contacts",
+      description: "Start a contact search (published business addresses, free sources only) for a lead's company. Runs in the background for up to 4 minutes.",
+      input_schema: { type: "object", properties: { leadId: { type: "string" } }, required: ["leadId"], additionalProperties: false },
+    },
+    run: async ({ db, actor }, i) => {
+      const id = str(i.leadId, 40);
+      if (!UUID.test(id)) return { result: { error: "Unknown lead id" }, summary: "Lead not found" };
+      const [r] = await db.select({ company: rawItems.companyName, body: rawItems.body }).from(leads).innerJoin(rawItems, eq(leads.rawItemId, rawItems.id)).where(eq(leads.id, id)).limit(1);
+      if (!r?.company?.trim()) return { result: { error: "The lead has no company name to search." }, summary: "No company name" };
+      const [busy] = await db.select({ id: contactSearches.id }).from(contactSearches).where(and(eq(contactSearches.leadId, id), inArray(contactSearches.status, ["pending", "running"]))).limit(1);
+      if (busy) return { result: { ok: true, note: "A search for this lead is already running." }, summary: "Contact search already running" };
+      let domain: string | null = null;
+      for (const m of (r.body ?? "").matchAll(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,24}/gi)) if ((domain = leadDomain(r.company, m[0]))) break;
+      if (!domain && looksLikeDomain(r.company)) domain = cleanDomain(r.company);
+      await db.insert(contactSearches).values({ leadId: id, query: r.company.slice(0, 300), domain, maxPages: 40, requestedBy: actor });
+      return { result: { ok: true, company: r.company, domain }, summary: `Started a contact search for ${r.company}` };
+    },
+  },
+  add_lead_note: {
+    def: {
+      name: "add_lead_note",
+      description: "Add a note to a lead's history (visible to the team).",
+      input_schema: { type: "object", properties: { leadId: { type: "string" }, text: { type: "string" } }, required: ["leadId", "text"], additionalProperties: false },
+    },
+    run: async ({ db, actor }, i) => {
+      const id = str(i.leadId, 40);
+      const text = str(i.text, 2000);
+      if (!UUID.test(id) || !text) return { result: { error: "leadId and text are required" }, summary: "Note not added" };
+      await db.insert(leadEvents).values({ leadId: id, type: "note", data: { text }, actor });
+      return { result: { ok: true }, summary: `Added a note to the lead` };
+    },
+  },
+  set_follow_up: {
+    def: {
+      name: "set_follow_up",
+      description: "Set the follow-up reminder date of a lead (the team gets a reminder that day at 9:00).",
+      input_schema: { type: "object", properties: { leadId: { type: "string" }, date: { type: "string", description: "YYYY-MM-DD" } }, required: ["leadId", "date"], additionalProperties: false },
+    },
+    run: async ({ db, actor }, i) => {
+      const id = str(i.leadId, 40);
+      const date = str(i.date, 10);
+      if (!UUID.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { result: { error: "leadId and date (YYYY-MM-DD) are required" }, summary: "Reminder not set" };
+      const at = new Date(`${date}T09:00:00`);
+      await db.update(leads).set({ followUpAt: at, followUpNotifiedAt: null, updatedAt: new Date() }).where(eq(leads.id, id));
+      await db.insert(leadEvents).values({ leadId: id, type: "follow_up", data: { at: at.toISOString() }, actor });
+      return { result: { ok: true }, summary: `Set a follow-up for ${date}` };
+    },
+  },
+  hide_lead: {
+    def: {
+      name: "hide_lead",
+      description: "Hide a lead that clearly does not fit, with a short reason (it can be restored from the lead).",
+      input_schema: { type: "object", properties: { leadId: { type: "string" }, reason: { type: "string" } }, required: ["leadId", "reason"], additionalProperties: false },
+    },
+    run: async ({ db, actor }, i) => {
+      const id = str(i.leadId, 40);
+      const reason = str(i.reason, 500);
+      if (!UUID.test(id) || !reason) return { result: { error: "leadId and reason are required" }, summary: "Lead not hidden" };
+      const [l] = await db.select({ status: leads.status }).from(leads).where(eq(leads.id, id)).limit(1);
+      if (!l) return { result: { error: "Lead not found" }, summary: "Lead not found" };
+      if (l.status !== "new") return { result: { error: "Only new leads can be hidden by an agent." }, summary: "Lead is already in progress — not hidden" };
+      await db.update(leads).set({ status: "hidden", updatedAt: new Date() }).where(eq(leads.id, id));
+      await db.insert(leadEvents).values([
+        { leadId: id, type: "status_changed", data: { from: "new", to: "hidden" }, actor },
+        { leadId: id, type: "note", data: { text: `Hidden: ${reason}` }, actor },
+      ]);
+      return { result: { ok: true }, summary: `Hid a lead: ${reason.slice(0, 80)}` };
+    },
+  },
+  draft_outreach: {
+    def: {
+      name: "draft_outreach",
+      description: "Put a first email for a lead into the approval queue (Outreach → To approve). Nothing is sent: a person approves, edits or rejects it.",
+      input_schema: {
+        type: "object",
+        properties: {
+          leadId: { type: "string" },
+          toEmail: { type: "string", description: "A contact found for the lead" },
+          toName: { type: "string" },
+          lang: { type: "string", enum: ["en", "de", "sr"] },
+          subject: { type: "string" },
+          body: { type: "string", description: "Plain text, 90-150 words, no signature (it is added when sent)" },
+        },
+        required: ["leadId", "toEmail", "lang", "subject", "body"],
+        additionalProperties: false,
+      },
+    },
+    run: async ({ db, actor }, i) => {
+      const id = str(i.leadId, 40);
+      const to = str(i.toEmail, 200).toLowerCase();
+      if (!UUID.test(id) || !/^[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,24}$/.test(to)) return { result: { error: "Valid leadId and toEmail are required" }, summary: "Draft not created" };
+      if (isOptedOut(to, await optOutSet(db))) return { result: { error: "This address asked not to be contacted." }, summary: "Address is on Do not contact" };
+      const [bounced] = await db.select({ e: contactMarks.email }).from(contactMarks).where(and(eq(contactMarks.email, to), eq(contactMarks.mark, "bounced"))).limit(1);
+      if (bounced) return { result: { error: "Mail to this address bounced earlier." }, summary: "Address bounced earlier" };
+      const [dup] = await db.select({ id: outreachMessages.id }).from(outreachMessages).where(and(eq(outreachMessages.leadId, id), eq(outreachMessages.toEmail, to), inArray(outreachMessages.status, ["draft", "approved", "sent"]))).limit(1);
+      if (dup) return { result: { error: "There is already a message to this address for this lead." }, summary: "Already has a message" };
+      const lang = ["en", "de", "sr"].includes(str(i.lang)) ? str(i.lang) : "en";
+      await db.insert(outreachMessages).values({ threadId: randomUUID(), leadId: id, toEmail: to, toName: str(i.toName, 120) || null, lang, subject: str(i.subject, 200), body: str(i.body, 6000), createdBy: actor });
+      return { result: { ok: true, queued: "Outreach → To approve" }, summary: `Drafted an email to ${to} (waits for approval)` };
+    },
+  },
+  list_outreach_queue: {
+    def: {
+      name: "list_outreach_queue",
+      description: "Messages by status: draft (waiting for approval), approved (scheduled), sent.",
+      input_schema: { type: "object", properties: { status: { type: "string", enum: ["draft", "approved", "sent"] } }, additionalProperties: false },
+    },
+    run: async ({ db }, i) => {
+      const status = ["draft", "approved", "sent"].includes(str(i.status)) ? str(i.status) : "draft";
+      const rows = await db.select({ id: outreachMessages.id, leadId: outreachMessages.leadId, to: outreachMessages.toEmail, step: outreachMessages.step, subject: outreachMessages.subject, sentAt: outreachMessages.sentAt }).from(outreachMessages).where(eq(outreachMessages.status, status)).orderBy(desc(outreachMessages.updatedAt)).limit(20);
+      return { result: rows, summary: `Listed ${rows.length} ${status} messages` };
+    },
+  },
+  list_replies: {
+    def: {
+      name: "list_replies",
+      description: "Replies to our emails with their class (interested, later, not_interested, wrong_person, unsubscribe, bounce, other).",
+      input_schema: { type: "object", properties: { unhandledOnly: { type: "boolean" } }, additionalProperties: false },
+    },
+    run: async ({ db }, i) => {
+      const rows = await db
+        .select({ id: outreachReplies.id, leadId: outreachReplies.leadId, from: outreachReplies.fromEmail, cls: outreachReplies.class, text: outreachReplies.text, receivedAt: outreachReplies.receivedAt, handled: outreachReplies.handled })
+        .from(outreachReplies)
+        .where(i.unhandledOnly === false ? undefined : eq(outreachReplies.handled, false))
+        .orderBy(desc(outreachReplies.receivedAt))
+        .limit(20);
+      return { result: rows.map((r) => ({ ...r, text: (r.text ?? "").slice(0, 600) })), summary: `Read ${rows.length} replies` };
+    },
+  },
+  list_meetings: {
+    def: {
+      name: "list_meetings",
+      description: "Meetings of the last N days with summary and next steps, and leads whose follow-up is due or overdue.",
+      input_schema: { type: "object", properties: { days: { type: "integer" } }, additionalProperties: false },
+    },
+    run: async ({ db }, i) => {
+      const days = typeof i.days === "number" ? Math.min(90, Math.max(1, i.days)) : 14;
+      const rows = await db.select({ id: meetings.id, leadId: meetings.leadId, title: meetings.title, heldAt: meetings.heldAt, result: meetings.result }).from(meetings).where(gte(meetings.heldAt, new Date(Date.now() - days * DAY))).orderBy(desc(meetings.heldAt)).limit(15);
+      const due = await leadRow(db).where(and(lte(leads.followUpAt, new Date(Date.now() + DAY)), inArray(leads.status, ["new", "contacted", "replied", "meeting"]))).orderBy(asc(leads.followUpAt)).limit(15);
+      return {
+        result: {
+          meetings: rows.map((m) => {
+            const r = (m.result ?? {}) as { summary?: string; nextSteps?: Array<{ text: string; owner: string; due: string | null }> };
+            return { id: m.id, leadId: m.leadId, title: m.title, heldAt: m.heldAt, summary: r.summary ?? null, nextSteps: r.nextSteps?.map((s) => ({ text: s.text, owner: s.owner, due: s.due })) ?? [] };
+          }),
+          followUpsDue: due,
+        },
+        summary: `Read ${rows.length} meetings and ${due.length} due follow-ups`,
+      };
+    },
+  },
+  list_projects: {
+    def: { name: "list_projects", description: "Projects in Delivery with status, due date and open/done task counts.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
+    run: async ({ db }) => {
+      const rows = await db
+        .select({
+          id: projects.id, key: projects.key, name: projects.name, status: projects.status, dueDate: projects.dueDate,
+          open: sql<number>`(select count(*)::int from issues i where i.project_id = ${projects.id} and i.status not in ('done','canceled'))`,
+          done: sql<number>`(select count(*)::int from issues i where i.project_id = ${projects.id} and i.status = 'done')`,
+        })
+        .from(projects)
+        .where(inArray(projects.status, ["planned", "active", "paused"]))
+        .orderBy(asc(projects.dueDate))
+        .limit(30);
+      return { result: rows, summary: `Read ${rows.length} projects` };
+    },
+  },
+  list_overdue_tasks: {
+    def: { name: "list_overdue_tasks", description: "Open tasks whose due date has passed, with project and assignee.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
+    run: async ({ db }) => {
+      const rows = await db
+        .select({ key: projects.key, number: issues.number, title: issues.title, status: issues.status, dueDate: issues.dueDate, project: projects.name })
+        .from(issues)
+        .innerJoin(projects, eq(issues.projectId, projects.id))
+        .where(and(lt(issues.dueDate, new Date()), sql`${issues.status} not in ('done','canceled')`))
+        .orderBy(asc(issues.dueDate))
+        .limit(30);
+      return { result: rows.map((r) => ({ ...r, id: `${r.key}-${r.number}` })), summary: `Found ${rows.length} overdue tasks` };
+    },
+  },
+};
+
+/** Ulazi alata za Agent SDK (zod). */
+const leadId = z.string().describe("Lead id (uuid) from search_leads or a link");
+const ZOD: Record<string, Record<string, z.ZodType>> = {
+  search_leads: {
+    query: z.string().optional().describe("Words in the company name or title"),
+    minScore: z.number().int().min(0).max(100).optional(),
+    status: z.enum(["new", "contacted", "replied", "meeting", "won", "lost"]).optional(),
+    days: z.number().int().min(1).max(365).optional().describe("Only leads added in the last N days"),
+  },
+  get_lead: { leadId },
+  find_contacts: { leadId },
+  add_lead_note: { leadId, text: z.string() },
+  set_follow_up: { leadId, date: z.string().describe("YYYY-MM-DD") },
+  hide_lead: { leadId, reason: z.string() },
+  draft_outreach: {
+    leadId,
+    toEmail: z.string().describe("A contact found for the lead"),
+    toName: z.string().optional(),
+    lang: z.enum(["en", "de", "sr"]),
+    subject: z.string(),
+    body: z.string().describe("Plain text, 90-150 words, no signature (it is added when sent)"),
+  },
+  list_outreach_queue: { status: z.enum(["draft", "approved", "sent"]).optional() },
+  list_replies: { unhandledOnly: z.boolean().optional() },
+  list_meetings: { days: z.number().int().min(1).max(90).optional() },
+  list_projects: {},
+  list_overdue_tasks: {},
+};
+
+// ── Sistemski prompt agenta ───────────────────────────────────────────────────
+async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang: "en" | "sr"): Promise<string> {
+  const def = teamAgentDef(agentId)!;
+  const org = await loadOrganization(db);
+  return [
+    `You are ${def.name.en} (${def.name.sr}), one of the AI teammates at ${org.name || "a small software agency"}${org.website ? ` (${org.website})` : ""} that builds web and mobile apps for clients, mostly in Germany, Switzerland, Austria and Serbia.`,
+    `Your job: ${def.role.en}.`,
+    "You work inside Scoutline, the agency's lead and project system, through the tools you have. Look things up with the tools before answering; never invent leads, numbers, contacts or replies.",
+    "You may only take internal actions (notes, reminders, contact searches, hiding a clearly unfit new lead with a reason, email drafts). Nothing goes to a client without a person approving it in Outreach — say so when you draft something.",
+    "Germany and Austria require prior consent for marketing emails, also B2B; when a lead is there, say it and prefer a reply to their own posting.",
+    `Answer briefly, like a colleague in a stand-up: 2-6 short sentences or a short list, plain text without markdown headings. Reply in ${lang === "sr" ? "Serbian (Latin script)" : "English"} unless the person writes in another language.`,
+    extra ? `Team rules for you:\n${extra}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+type Action = { tool: string; input: unknown; ok: boolean; summary: string };
+
+/** Razgovor sa agentom: istorija + nova poruka → Claude Agent SDK sa alatima Scoutline-a, ili besplatni modeli bez alata. */
+async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lang: "en" | "sr", standupId: string | null) {
+  const [cfg] = await db.select().from(teamAgents).where(eq(teamAgents.id, agentId)).limit(1);
+  if (cfg && !cfg.enabled) return { error: "This agent is paused (Agents → settings)." };
+  const budget = cfg?.dailyTokenBudget ?? 300_000;
+  const startToday = new Date();
+  startToday.setHours(0, 0, 0, 0);
+  const [used] = await db.select({ n: sql<number>`coalesce(sum(${teamAgentMessages.tokensIn} + ${teamAgentMessages.tokensOut}), 0)::int` }).from(teamAgentMessages).where(and(eq(teamAgentMessages.agentId, agentId), gte(teamAgentMessages.createdAt, startToday)));
+  if ((used?.n ?? 0) >= budget) return { error: `Today's budget for this agent (${budget.toLocaleString("en")} tokens) is used up. It resets at midnight, or raise it in the agent's settings.` };
+
+  const history = (await db.select().from(teamAgentMessages).where(eq(teamAgentMessages.agentId, agentId)).orderBy(desc(teamAgentMessages.createdAt)).limit(16)).reverse();
+  await db.insert(teamAgentMessages).values({ agentId, role: "user", content: message.slice(0, 4000), actor: actor.name, standupId });
+  const system = await systemPrompt(db, agentId, cfg?.instructions ?? null, lang);
+  const def = teamAgentDef(agentId)!;
+  // Isti Claude Code token kao Delivery: lični → firme → CLAUDE_CODE_OAUTH_TOKEN na serveru (pretplata, bez API ključa).
+  const auth = await claudeCodeTokenFor(db, actor.id);
+  let text = "";
+  let model = "";
+  let tokensIn = 0;
+  let tokensOut = 0;
+  const actions: Action[] = [];
+
+  if (auth) {
+    const who = `${def.name.en} (agent) for ${actor.name}`;
+    // Alati ovog agenta kao MCP server u istom procesu; svaki poziv se beleži u razgovor.
+    const server = createSdkMcpServer({
+      name: "scoutline",
+      version: "1.0.0",
+      alwaysLoad: true,
+      tools: def.tools.map((name) =>
+        tool(name, TOOLS[name]!.def.description, ZOD[name] ?? {}, async (args) => {
+          try {
+            const out = await TOOLS[name]!.run({ db, actor: who, agentId }, args as Record<string, unknown>);
+            const failed = !!(out.result && typeof out.result === "object" && "error" in (out.result as object));
+            actions.push({ tool: name, input: args, ok: !failed, summary: out.summary });
+            return { content: [{ type: "text" as const, text: JSON.stringify(out.result).slice(0, 30_000) }], ...(failed ? { isError: true } : {}) };
+          } catch (e) {
+            actions.push({ tool: name, input: args, ok: false, summary: `Failed: ${(e as Error).message.slice(0, 120)}` });
+            return { content: [{ type: "text" as const, text: `Tool failed: ${(e as Error).message.slice(0, 300)}` }], isError: true };
+          }
+        }),
+      ),
+    });
+    // Prethodni razgovor ide kao tekst u poruku (kratko i stabilno), pa nova poruka.
+    const transcript = history.map((h) => `${h.role === "user" ? `${h.actor ?? "Team"}` : def.name.en}: ${h.content}`).join("\n\n");
+    const prompt = transcript ? `Earlier conversation:\n${transcript}\n\nNew message from ${actor.name}:\n${message}` : message;
+    const env: Record<string, string | undefined> = { ...process.env, CLAUDE_CODE_OAUTH_TOKEN: auth.token };
+    delete env.ANTHROPIC_API_KEY; // pretplata ima prednost samo kad API ključ nije postavljen
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 180_000);
+    try {
+      for await (const m of query({
+        prompt,
+        options: {
+          model: MODEL,
+          systemPrompt: system,
+          tools: [], // bez ugrađenih alata (fajlovi, komande, web) — samo alati Scoutline-a
+          mcpServers: { scoutline: server },
+          allowedTools: def.tools.map((t) => `mcp__scoutline__${t}`),
+          permissionMode: "dontAsk",
+          maxTurns: MAX_STEPS,
+          settingSources: [],
+          cwd: tmpdir(),
+          env,
+          abortController: abort,
+        },
+      })) {
+        if (m.type === "result") {
+          model = Object.keys(m.modelUsage ?? {})[0] ?? MODEL;
+          tokensIn = m.usage.input_tokens + (m.usage.cache_read_input_tokens ?? 0) + (m.usage.cache_creation_input_tokens ?? 0);
+          tokensOut = m.usage.output_tokens;
+          text =
+            m.subtype === "success"
+              ? m.result
+              : m.subtype === "error_max_turns"
+                ? lang === "sr" ? "Stao sam posle više koraka — pitaj me za nastavak." : "I stopped after several steps — ask me to continue."
+                : lang === "sr" ? "Nisam uspeo da završim ovaj zadatak." : "I couldn't finish this one.";
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  } else {
+    // Bez Claude ključa: besplatni modeli, bez alata, uz činjenice iz baze
+    const facts = await standupFacts(db);
+    const report = standupReports(facts, lang).find((r) => r.agentId === agentId);
+    const out = await callFree("smart", `${system}\nYou cannot use tools right now. Facts from Scoutline:\n${report?.text ?? ""}\n${JSON.stringify(facts[agentId as keyof StandupFacts])}`, [...history.map((h) => ({ role: (h.role === "user" ? "user" : "assistant") as "user" | "assistant", content: h.content })), { role: "user" as const, content: message }], 700).catch((e) => ({ text: `${lang === "sr" ? "AI trenutno nije dostupan" : "AI is not available right now"} (${(e as Error).message.slice(0, 100)}).`, model: "none", tokensIn: 0, tokensOut: 0 }));
+    text = `${out.text}\n\n${lang === "sr" ? "(Bez Claude Code tokena radim samo sa pregledom iz baze, bez radnji. Token: Settings → Integrations → Claude Code.)" : "(Without a Claude Code token I only see the summary and can't take actions. Add it in Settings → Integrations → Claude Code.)"}`;
+    model = out.model;
+    tokensIn = out.tokensIn;
+    tokensOut = out.tokensOut;
+  }
+  const [saved] = await db.insert(teamAgentMessages).values({ agentId, role: "agent", content: text || "…", actions, model, tokensIn, tokensOut, actor: actor.name, standupId }).returning();
+  return { message: saved };
+}
+
+export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "member" | "viewer") => MiddlewareHandler }) {
+  const app = new Hono();
+
+  app.get("/agents", a.require("viewer"), async (c) => {
+    const db = getDb();
+    const cfg = await db.select().from(teamAgents);
+    const startToday = new Date();
+    startToday.setHours(0, 0, 0, 0);
+    const usage = await db
+      .select({ agentId: teamAgentMessages.agentId, tokens: sql<number>`coalesce(sum(${teamAgentMessages.tokensIn} + ${teamAgentMessages.tokensOut}), 0)::int`, actions: sql<number>`coalesce(sum(jsonb_array_length(coalesce(${teamAgentMessages.actions}, '[]'::jsonb))), 0)::int` })
+      .from(teamAgentMessages)
+      .where(gte(teamAgentMessages.createdAt, startToday))
+      .groupBy(teamAgentMessages.agentId);
+    const last = await db.execute(sql`select distinct on (agent_id) agent_id, content, created_at from team_agent_messages where role = 'agent' order by agent_id, created_at desc`);
+    const lastBy = new Map((last as unknown as Array<{ agent_id: string; content: string; created_at: string }>).map((r) => [r.agent_id, r]));
+    const auth = await claudeCodeTokenFor(db, actorOf(c).id);
+    return c.json({
+      claude: auth ? auth.owner : null,
+      agents: TEAM_AGENTS.map((d) => {
+        const s = cfg.find((x) => x.id === d.id);
+        const u = usage.find((x) => x.agentId === d.id);
+        const l = lastBy.get(d.id);
+        return { ...d, enabled: s?.enabled ?? true, instructions: s?.instructions ?? "", dailyTokenBudget: s?.dailyTokenBudget ?? 300_000, tokensToday: u?.tokens ?? 0, actionsToday: u?.actions ?? 0, last: l ? { text: l.content.slice(0, 200), at: l.created_at } : null };
+      }),
+    });
+  });
+
+  app.patch("/agents/:id", a.require("owner"), async (c) => {
+    const id = c.req.param("id")!;
+    if (!teamAgentDef(id)) return c.json({ error: "Unknown agent." }, 404);
+    const b = (await c.req.json().catch(() => ({}))) as { enabled?: boolean; instructions?: string; dailyTokenBudget?: number };
+    const values = {
+      id,
+      enabled: typeof b.enabled === "boolean" ? b.enabled : true,
+      instructions: typeof b.instructions === "string" ? b.instructions.trim().slice(0, 4000) || null : null,
+      dailyTokenBudget: typeof b.dailyTokenBudget === "number" ? Math.min(5_000_000, Math.max(10_000, Math.round(b.dailyTokenBudget))) : 300_000,
+      updatedBy: actorOf(c).name,
+      updatedAt: new Date(),
+    };
+    const set: Partial<typeof values> = { updatedBy: values.updatedBy, updatedAt: values.updatedAt };
+    if (typeof b.enabled === "boolean") set.enabled = values.enabled;
+    if (typeof b.instructions === "string") set.instructions = values.instructions;
+    if (typeof b.dailyTokenBudget === "number") set.dailyTokenBudget = values.dailyTokenBudget;
+    await getDb().insert(teamAgents).values(values).onConflictDoUpdate({ target: teamAgents.id, set });
+    return c.json({ ok: true });
+  });
+
+  app.get("/agents/:id/messages", a.require("viewer"), async (c) => {
+    const id = c.req.param("id")!;
+    if (!teamAgentDef(id)) return c.json({ error: "Unknown agent." }, 404);
+    const rows = await getDb().select().from(teamAgentMessages).where(eq(teamAgentMessages.agentId, id)).orderBy(desc(teamAgentMessages.createdAt)).limit(40);
+    return c.json({ messages: rows.reverse() });
+  });
+
+  app.post("/agents/:id/chat", a.require("member"), async (c) => {
+    const id = c.req.param("id")!;
+    if (!teamAgentDef(id)) return c.json({ error: "Unknown agent." }, 404);
+    const b = (await c.req.json().catch(() => ({}))) as { message?: string; lang?: string; standupId?: string };
+    const message = String(b.message ?? "").trim();
+    if (!message) return c.json({ error: "Say or type something first." }, 400);
+    try {
+      const r = await chat(getDb(), actorOf(c), id as AgentId, message, b.lang === "sr" ? "sr" : "en", b.standupId && UUID.test(b.standupId) ? b.standupId : null);
+      return "error" in r ? c.json({ error: r.error }, 429) : c.json(r);
+    } catch (e) {
+      console.error("[agents]", e);
+      return c.json({ error: `The agent could not answer (${(e as Error).message.slice(0, 160)}). Check the Claude Code token in Settings → Integrations.` }, 502);
+    }
+  });
+
+  // Jutarnji sastanak: izveštaj svakog agenta iz baze (bez modela), sačuvan da bi odgovori bili vezani za njega
+  app.post("/agents/standup", a.require("member"), async (c) => {
+    const b = (await c.req.json().catch(() => ({}))) as { lang?: string };
+    const lang = b.lang === "sr" ? "sr" : "en";
+    const db = getDb();
+    const enabled = new Set((await db.select().from(teamAgents).where(eq(teamAgents.enabled, false))).map((x) => x.id));
+    const reports = standupReports(await standupFacts(db), lang).filter((r) => !enabled.has(r.agentId));
+    const [row] = await db.insert(standups).values({ lang, reports: reports as unknown as Array<Record<string, unknown>>, createdBy: actorOf(c).name }).returning({ id: standups.id, createdAt: standups.createdAt });
+    return c.json({ standup: { id: row!.id, createdAt: row!.createdAt, lang, reports } });
+  });
+
+  return app;
+}

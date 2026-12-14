@@ -1,0 +1,144 @@
+/**
+ * Faza 20 — tim agenata: uloge, ko koje alate sme da koristi i tekst jutarnjeg izveštaja (EN/SR) iz činjenica iz baze.
+ * Bez mreže i baze (koriste ga API i web). Izveštaj se pravi iz brojeva, ne iz modela — brz je, besplatan i tačan.
+ */
+export const TEAM_AGENT_IDS = ["scout", "qualifier", "writer", "inbox", "meetings", "pm"] as const;
+export type AgentId = (typeof TEAM_AGENT_IDS)[number];
+
+export interface AgentDef {
+  id: AgentId;
+  name: { en: string; sr: string };
+  role: { en: string; sr: string };
+  color: string; // Tailwind klasa za oznaku
+  tools: string[];
+}
+
+export const TEAM_AGENTS: AgentDef[] = [
+  { id: "scout", name: { en: "Scout", sr: "Tragač" }, role: { en: "Finds new leads and their contacts", sr: "Traži nove leadove i njihove kontakte" }, color: "bg-sky-500", tools: ["search_leads", "get_lead", "find_contacts", "add_lead_note"] },
+  { id: "qualifier", name: { en: "Qualifier", sr: "Proverivač" }, role: { en: "Checks leads and drops weak ones with a reason", sr: "Proverava leadove i odbacuje slabe uz razlog" }, color: "bg-amber-500", tools: ["search_leads", "get_lead", "add_lead_note", "hide_lead", "set_follow_up"] },
+  { id: "writer", name: { en: "Writer", sr: "Pisac" }, role: { en: "Writes first emails and proposals for approval", sr: "Piše prve poruke i ponude za odobrenje" }, color: "bg-violet-500", tools: ["search_leads", "get_lead", "draft_outreach", "list_outreach_queue"] },
+  { id: "inbox", name: { en: "Inbox", sr: "Prijemni" }, role: { en: "Reads replies and suggests the next step", sr: "Čita odgovore i predlaže sledeći korak" }, color: "bg-emerald-500", tools: ["list_replies", "get_lead", "set_follow_up", "add_lead_note"] },
+  { id: "meetings", name: { en: "Meetings", sr: "Sastanci" }, role: { en: "Keeps meeting outcomes and follow-ups on track", sr: "Prati zaključke sa sastanaka i podsetnike" }, color: "bg-rose-500", tools: ["list_meetings", "get_lead", "set_follow_up", "add_lead_note"] },
+  { id: "pm", name: { en: "Project lead", sr: "Vođa projekata" }, role: { en: "Watches projects, deadlines and overdue tasks", sr: "Prati projekte, rokove i zakasnele taskove" }, color: "bg-slate-500", tools: ["list_projects", "list_overdue_tasks"] },
+];
+
+export const teamAgentDef = (id: string) => TEAM_AGENTS.find((a) => a.id === id) ?? null;
+
+/** Činjenice za jutarnji izveštaj (API ih računa iz baze). */
+export interface StandupFacts {
+  scout: { newLeads: number; top: Array<{ id: string; title: string; company: string | null; score: number }>; contactsFound: number };
+  qualifier: { strongWithoutContacts: number; staleContacted: number };
+  writer: { draftsWaiting: number; strongWithoutEmail: number };
+  inbox: { unhandled: number; interested: number; latest: { from: string; cls: string; leadTitle: string | null } | null };
+  meetings: { lastWeek: number; dueFollowUps: number; overdueFollowUps: number };
+  pm: { activeProjects: number; overdueTasks: number; doneYesterday: number };
+}
+
+export interface StandupReport {
+  agentId: AgentId;
+  name: string;
+  text: string;
+  needsYou: string | null;
+  links: Array<{ label: string; href: string }>;
+}
+
+const n = (x: number, en: [string, string], sr: [string, string, string], lang: "en" | "sr") => {
+  if (lang === "en") return `${x} ${x === 1 ? en[0] : en[1]}`;
+  const m10 = x % 10;
+  const m100 = x % 100;
+  return `${x} ${m10 === 1 && m100 !== 11 ? sr[0] : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? sr[1] : sr[2]}`;
+};
+
+/** „Aktivan je 1 projekat“ / „Aktivna su 3 projekta“ / „Aktivno je 5 projekata“. */
+function srActive(x: number): string {
+  const m10 = x % 10;
+  const m100 = x % 100;
+  if (m10 === 1 && m100 !== 11) return `Aktivan je ${x} projekat`;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `Aktivna su ${x} projekta`;
+  return `Aktivno je ${x} projekata`;
+}
+
+/** Tekst izveštaja svakog agenta, redom, na engleskom ili srpskom. */
+export function standupReports(f: StandupFacts, lang: "en" | "sr"): StandupReport[] {
+  const L = lang === "sr";
+  const lead = (x: number) => n(x, ["lead", "leads"], ["lead", "leada", "leadova"], lang);
+  const out: StandupReport[] = [];
+  const name = (id: AgentId) => teamAgentDef(id)!.name[lang];
+
+  const top = f.scout.top[0];
+  out.push({
+    agentId: "scout",
+    name: name("scout"),
+    text: f.scout.newLeads
+      ? L
+        ? `Od juče imamo ${lead(f.scout.newLeads)}.${top ? ` Najbolji je ${top.company ? `${top.company}, ` : ""}„${top.title}“ sa ocenom ${top.score}.` : ""}${f.scout.contactsFound ? ` Za ${lead(f.scout.contactsFound)} sam našao kontakte.` : ""}`
+        : `Since yesterday we have ${lead(f.scout.newLeads)}.${top ? ` The best one is ${top.company ? `${top.company}, ` : ""}"${top.title}" with a score of ${top.score}.` : ""}${f.scout.contactsFound ? ` I found contacts for ${lead(f.scout.contactsFound)}.` : ""}`
+      : L
+        ? "Od juče nema novih leadova. Izvori rade, proveriću ponovo tokom dana."
+        : "No new leads since yesterday. Sources are running; I'll check again during the day.",
+    needsYou: null,
+    links: f.scout.top.slice(0, 3).map((t) => ({ label: `${t.score} · ${t.company ?? t.title}`.slice(0, 60), href: `#/?lead=${t.id}` })),
+  });
+
+  out.push({
+    agentId: "qualifier",
+    name: name("qualifier"),
+    text:
+      f.qualifier.strongWithoutContacts || f.qualifier.staleContacted
+        ? L
+          ? `${f.qualifier.strongWithoutContacts ? `${lead(f.qualifier.strongWithoutContacts)} sa ocenom 70+ još nema kontakt. ` : ""}${f.qualifier.staleContacted ? `${lead(f.qualifier.staleContacted)} čeka odgovor duže od nedelju dana.` : ""}`.trim()
+          : `${f.qualifier.strongWithoutContacts ? `${lead(f.qualifier.strongWithoutContacts)} scoring 70+ still ${f.qualifier.strongWithoutContacts === 1 ? "has" : "have"} no contact. ` : ""}${f.qualifier.staleContacted ? `${lead(f.qualifier.staleContacted)} ${f.qualifier.staleContacted === 1 ? "has" : "have"} been waiting for a reply for over a week.` : ""}`.trim()
+        : L
+          ? "Sve jake leadove smo obradili, nema zaostalih."
+          : "All strong leads are handled; nothing is left behind.",
+    needsYou: f.qualifier.strongWithoutContacts ? (L ? "Da li da tražim kontakte za njih?" : "Shall I look up their contacts?") : null,
+    links: [{ label: "Leads", href: "#/" }],
+  });
+
+  out.push({
+    agentId: "writer",
+    name: name("writer"),
+    text: L
+      ? `${f.writer.draftsWaiting ? `${n(f.writer.draftsWaiting, ["", ""], ["poruka čeka", "poruke čekaju", "poruka čeka"], "sr")} tvoje odobrenje.` : "Nijedna poruka ne čeka odobrenje."}${f.writer.strongWithoutEmail ? ` ${lead(f.writer.strongWithoutEmail)} sa kontaktom još nema poruku.` : ""}`
+      : `${f.writer.draftsWaiting ? `${n(f.writer.draftsWaiting, ["message is", "messages are"], ["", "", ""], "en")} waiting for your approval.` : "No messages are waiting for approval."}${f.writer.strongWithoutEmail ? ` ${lead(f.writer.strongWithoutEmail)} with a contact ${f.writer.strongWithoutEmail === 1 ? "has" : "have"} no email yet.` : ""}`,
+    needsYou: f.writer.draftsWaiting ? (L ? "Odobri ili izmeni poruke u Outreach-u." : "Approve or edit them in Outreach.") : f.writer.strongWithoutEmail ? (L ? "Da napišem nacrte?" : "Shall I write drafts?") : null,
+    links: [{ label: "Outreach", href: "#/outreach" }],
+  });
+
+  const latest = f.inbox.latest;
+  out.push({
+    agentId: "inbox",
+    name: name("inbox"),
+    text: f.inbox.unhandled
+      ? L
+        ? `Imamo ${n(f.inbox.unhandled, ["", ""], ["neobrađen odgovor", "neobrađena odgovora", "neobrađenih odgovora"], "sr")}${f.inbox.interested ? `, od toga ${f.inbox.interested} zainteresovan${f.inbox.interested === 1 ? "" : "ih"}` : ""}.${latest ? ` Poslednji je od ${latest.from}${latest.leadTitle ? ` za „${latest.leadTitle}“` : ""}.` : ""}`
+        : `We have ${n(f.inbox.unhandled, ["unhandled reply", "unhandled replies"], ["", "", ""], "en")}${f.inbox.interested ? `, ${f.inbox.interested} of them interested` : ""}.${latest ? ` The latest is from ${latest.from}${latest.leadTitle ? ` about "${latest.leadTitle}"` : ""}.` : ""}`
+      : L
+        ? "Nema novih odgovora."
+        : "No new replies.",
+    needsYou: f.inbox.interested ? (L ? "Zainteresovanima treba odgovor danas." : "The interested ones need an answer today.") : null,
+    links: [{ label: "Replies", href: "#/outreach?tab=replies" }],
+  });
+
+  out.push({
+    agentId: "meetings",
+    name: name("meetings"),
+    text: L
+      ? `${f.meetings.lastWeek ? `Ove nedelje smo imali ${n(f.meetings.lastWeek, ["", ""], ["sastanak", "sastanka", "sastanaka"], "sr")}.` : "Ove nedelje nije bilo sastanaka."}${f.meetings.dueFollowUps ? ` Danas je na redu ${n(f.meetings.dueFollowUps, ["", ""], ["podsetnik", "podsetnika", "podsetnika"], "sr")}.` : ""}${f.meetings.overdueFollowUps ? ` ${n(f.meetings.overdueFollowUps, ["", ""], ["podsetnik kasni", "podsetnika kasne", "podsetnika kasni"], "sr")}.` : ""}`
+      : `${f.meetings.lastWeek ? `We had ${n(f.meetings.lastWeek, ["meeting", "meetings"], ["", "", ""], "en")} this week.` : "No meetings this week."}${f.meetings.dueFollowUps ? ` ${n(f.meetings.dueFollowUps, ["follow-up is", "follow-ups are"], ["", "", ""], "en")} due today.` : ""}${f.meetings.overdueFollowUps ? ` ${n(f.meetings.overdueFollowUps, ["follow-up is", "follow-ups are"], ["", "", ""], "en")} overdue.` : ""}`,
+    needsYou: f.meetings.overdueFollowUps ? (L ? "Pogledaj zakasnele podsetnike u Pipeline-u." : "Check the overdue follow-ups in Pipeline.") : null,
+    links: [{ label: "Meetings", href: "#/meetings" }, { label: "Pipeline", href: "#/pipeline" }],
+  });
+
+  out.push({
+    agentId: "pm",
+    name: name("pm"),
+    text: L
+      ? `${f.pm.activeProjects ? `${srActive(f.pm.activeProjects)}.` : "Nema aktivnih projekata."}${f.pm.doneYesterday ? ` Juče je završeno ${n(f.pm.doneYesterday, ["", ""], ["task", "taska", "taskova"], "sr")}.` : ""}${f.pm.overdueTasks ? ` ${n(f.pm.overdueTasks, ["", ""], ["task kasni", "taska kasne", "taskova kasni"], "sr")} sa rokom.` : " Nijedan task ne kasni."}`
+      : `${f.pm.activeProjects ? `${n(f.pm.activeProjects, ["project is", "projects are"], ["", "", ""], "en")} active.` : "No active projects."}${f.pm.doneYesterday ? ` ${n(f.pm.doneYesterday, ["task was", "tasks were"], ["", "", ""], "en")} finished yesterday.` : ""}${f.pm.overdueTasks ? ` ${n(f.pm.overdueTasks, ["task is", "tasks are"], ["", "", ""], "en")} past the due date.` : " Nothing is overdue."}`,
+    needsYou: f.pm.overdueTasks ? (L ? "Zakasneli taskovi traže odluku: novi rok ili pomoć." : "Overdue tasks need a decision: a new date or help.") : null,
+    links: [{ label: "Projects", href: "#/delivery" }],
+  });
+
+  return out.map((r) => ({ ...r, text: r.text.replace(/\s+/g, " ").trim() }));
+}

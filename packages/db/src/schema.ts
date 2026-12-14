@@ -757,3 +757,42 @@ export const meetings = pgTable(
   },
   (t) => [index("meetings_lead_idx").on(t.leadId), index("meetings_held_idx").on(t.heldAt)],
 );
+
+/**
+ * Faza 20 — tim agenata (Tragač, Proverivač, Pisac, Prijemni, Sastanci, Vođa projekata). Uloge su u kodu; ovde su
+ * podešavanja tima (dodatna pravila, budžet), razgovori sa agentima (sa zapisom poziva alata) i jutarnji sastanci.
+ */
+export const teamAgents = pgTable("team_agents", {
+  id: text("id").primaryKey(), // scout | qualifier | writer | inbox | meetings | pm
+  enabled: boolean("enabled").default(true).notNull(),
+  instructions: text("instructions"), // dodatna pravila tima za ovog agenta
+  dailyTokenBudget: integer("daily_token_budget").default(300_000).notNull(),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const teamAgentMessages = pgTable(
+  "team_agent_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    agentId: text("agent_id").notNull(),
+    role: text("role").notNull(), // user | agent
+    content: text("content").notNull(),
+    actions: jsonb("actions").$type<Array<{ tool: string; input: unknown; ok: boolean; summary: string }>>(),
+    model: text("model"),
+    tokensIn: integer("tokens_in").default(0).notNull(),
+    tokensOut: integer("tokens_out").default(0).notNull(),
+    actor: text("actor"),
+    standupId: uuid("standup_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("team_agent_messages_agent_idx").on(t.agentId, t.createdAt)],
+);
+
+export const standups = pgTable("standups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  lang: text("lang").default("en").notNull(),
+  reports: jsonb("reports").$type<Array<Record<string, unknown>>>().notNull(),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
