@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Loader2, X } from "lucide-react";
-import { COUNTRY_GROUPS, RULE_LANGUAGES, SERVICE_CATEGORIES, WORK_FOR, type ScoringRules } from "@radar/shared";
+import { ArrowDown, ArrowUp, Loader2, RefreshCw, X } from "lucide-react";
+import { COUNTRY_GROUPS, LEARN_MIN_OUTCOMES, RULE_LANGUAGES, SERVICE_CATEGORIES, WORK_FOR, type OutcomeBoost, type ScoringRules } from "@radar/shared";
 import { useSessionUser } from "../lib/session";
 import { teamFetch } from "../lib/team";
 import { Card, btnPrimary, btnSecondary, input } from "../lib/ui";
@@ -141,9 +141,19 @@ export function ScoringSettings() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState<"preview" | "save" | "rescore" | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [learned, setLearned] = useState<OutcomeBoost | null>(null);
+  const [learning, setLearning] = useState(false);
   useEffect(() => {
-    void teamFetch<{ rules: ScoringRules }>("/settings/scoring").then((d) => (setSaved(d.rules), setR(d.rules)));
+    void teamFetch<{ rules: ScoringRules; learned: OutcomeBoost | null }>("/settings/scoring").then((d) => (setSaved(d.rules), setR(d.rules), setLearned(d.learned)));
   }, []);
+  const learnNow = async () => {
+    setLearning(true);
+    try {
+      setLearned((await teamFetch<{ learned: OutcomeBoost }>("/settings/scoring/learn", { method: "POST" })).learned);
+    } finally {
+      setLearning(false);
+    }
+  };
   const dirty = useMemo(() => !!r && !!saved && JSON.stringify(r) !== JSON.stringify(saved), [r, saved]);
   useEffect(() => setPreview(null), [r]);
   if (!r) return <div className="h-64 animate-pulse rounded-xl bg-surface-2" aria-busy="true" />;
@@ -261,6 +271,39 @@ export function ScoringSettings() {
           </div>
         </Card>
       </div>
+
+      <Card
+        title="What we learned"
+        sub="Leads like the ones you win, meet or reply to move up; leads like the ones you drop move down. At most ±10, and only from groups with enough outcomes."
+        actions={
+          <button className={btnSecondary} onClick={learnNow} disabled={learning} title="Recompute from today's outcomes">
+            {learning ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Recompute
+          </button>
+        }
+      >
+        <label className="mb-3 flex items-center gap-2 text-[15px]">
+          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={r.learning} disabled={ro} onChange={(e) => set({ learning: e.target.checked })} />
+          Use what we learned in scores
+        </label>
+        {!learned ? (
+          <p className="text-[15px] text-muted">Nothing computed yet. It runs every day; press Recompute to do it now.</p>
+        ) : learned.segments.length ? (
+          <ul className="divide-y divide-line">
+            {learned.segments.slice(0, 12).map((g) => (
+              <li key={`${g.dimension}:${g.value}`} className="flex items-center gap-3 py-2">
+                <span className={`num w-10 shrink-0 text-right text-[15px] font-semibold ${g.boost > 0 ? "text-success" : "text-danger"}`}>{g.boost > 0 ? `+${g.boost}` : `−${Math.abs(g.boost)}`}</span>
+                <span className="min-w-0 flex-1 truncate text-[15px]">{g.label}</span>
+                <span className="shrink-0 text-[13px] text-faint">{g.n} outcomes</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[15px] text-muted">
+            Not enough outcomes yet: a group needs {LEARN_MIN_OUTCOMES} (the largest has {learned.largest}). Every Won, Lost, reply, meeting, interview and “Not for us” counts — {learned.outcomes} so far.
+          </p>
+        )}
+        {learned && <p className="mt-2 text-[13px] text-faint">Computed {new Date(learned.computedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · applies to new leads, and to open leads after Save and rescore.</p>}
+      </Card>
 
       {preview && (
         <Card title="Preview" sub={`Open leads from the last 60 days: ${preview.considered.toLocaleString("en")}. Nothing has changed yet.`}>

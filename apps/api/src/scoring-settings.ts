@@ -1,7 +1,7 @@
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
-import { leads, loadScoringRules, rawItems, settings, type Db } from "@radar/db";
-import { DEFAULT_SCORING_RULES, applyScoringRules, mergeReasons, normalizeScoringRules, type Engagement, type ScoringRules } from "@radar/shared";
+import { computeOutcomeBoost, leads, loadOutcomeBoost, loadScoringRules, rawItems, settings, type Db } from "@radar/db";
+import { DEFAULT_SCORING_RULES, applyScoringRules, mergeReasons, normalizeScoringRules, type Engagement, type OutcomeBoost, type ScoringRules } from "@radar/shared";
 
 /**
  * Faza 23 — pravila ocenjivanja koja tim sam podešava (Settings → Scoring).
@@ -25,6 +25,7 @@ async function openLeads(db: Db) {
       engagement: leads.engagement,
       leadType: leads.leadType,
       budgetEur: leads.budgetEur,
+      source: rawItems.sourceId,
       score: leads.score,
       baseScore: leads.baseScore,
       why: leads.why,
@@ -36,14 +37,17 @@ async function openLeads(db: Db) {
 }
 type Row = Awaited<ReturnType<typeof openLeads>>[number];
 
-const evaluate = (r: Row, rules: ScoringRules) =>
-  applyScoringRules(r.baseScore ?? r.score ?? 0, { title: r.title, body: r.body, country: r.country, category: r.category, engagement: r.engagement as Engagement | null, leadType: r.leadType, budgetEur: r.budgetEur }, rules);
+const evaluate = (r: Row, rules: ScoringRules, learned: OutcomeBoost | null) =>
+  applyScoringRules(r.baseScore ?? r.score ?? 0, { title: r.title, body: r.body, country: r.country, category: r.category, engagement: r.engagement as Engagement | null, leadType: r.leadType, budgetEur: r.budgetEur, source: r.source }, rules, learned);
 
 export function scoringRoutes(getDb: () => Db, a: { require: (r: "owner" | "member" | "viewer") => MiddlewareHandler }) {
   const app = new Hono();
   const actor = (c: Context) => (c.get("actor" as never) as Actor | undefined) ?? { id: null, name: "team", role: "viewer" };
 
-  app.get("/settings/scoring", a.require("member"), async (c) => c.json({ rules: await loadScoringRules(getDb()), defaults: DEFAULT_SCORING_RULES }));
+  app.get("/settings/scoring", a.require("member"), async (c) => c.json({ rules: await loadScoringRules(getDb()), defaults: DEFAULT_SCORING_RULES, learned: await loadOutcomeBoost(getDb()) }));
+
+  // Učenje iz ishoda (Faza 26): izračunaj odmah (inače worker jednom dnevno)
+  app.post("/settings/scoring/learn", a.require("member"), async (c) => c.json({ learned: await computeOutcomeBoost(getDb()) }));
 
   app.put("/settings/scoring", a.require("owner"), async (c) => {
     const rules = normalizeScoringRules(await c.req.json().catch(() => ({})));
@@ -58,12 +62,13 @@ export function scoringRoutes(getDb: () => Db, a: { require: (r: "owner" | "memb
   app.post("/settings/scoring/preview", a.require("member"), async (c) => {
     const rules = normalizeScoringRules(await c.req.json().catch(() => ({})));
     const rows = await openLeads(getDb());
+    const learned = await loadOutcomeBoost(getDb());
     let before70 = 0;
     let after70 = 0;
     const moves: Array<{ id: string; title: string; company: string | null; from: number; to: number; reasons: string[] }> = [];
     for (const r of rows) {
       const now = r.score ?? 0;
-      const next = evaluate(r, rules);
+      const next = evaluate(r, rules, learned);
       if (now >= 70) before70++;
       if (next.score >= 70) after70++;
       if (next.score !== now) moves.push({ id: r.id, title: r.title, company: r.company, from: now, to: next.score, reasons: next.reasons });
@@ -83,9 +88,10 @@ export function scoringRoutes(getDb: () => Db, a: { require: (r: "owner" | "memb
     const db = getDb();
     const rules = await loadScoringRules(db);
     const rows = await openLeads(db);
+    const learned = await loadOutcomeBoost(db);
     const changed: Array<{ id: string; score: number; why: string[] }> = [];
     for (const r of rows) {
-      const next = evaluate(r, rules);
+      const next = evaluate(r, rules, learned);
       const why = mergeReasons(next.reasons, r.why);
       if (next.score !== r.score || JSON.stringify(why) !== JSON.stringify(r.why ?? [])) changed.push({ id: r.id, score: next.score, why });
     }

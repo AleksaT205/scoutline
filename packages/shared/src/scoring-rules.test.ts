@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SCORING_RULES, applyScoringRules, normalizeScoringRules, rulesSummary, type RuleLead } from "./scoring-rules";
+import { buildOutcomeBoost, type OutcomeRow } from "./outcome-boost";
 
 const lead = (over: Partial<RuleLead> = {}): RuleLead => ({ title: "React developer for a booking app", body: "Node.js API, TypeScript.", country: "DE", category: "fullstack_app", engagement: "freelance", leadType: "project", budgetEur: 5000, ...over });
 const rules = (over: Partial<ReturnType<typeof normalizeScoringRules>> = {}) => ({ ...DEFAULT_SCORING_RULES, ...over });
@@ -48,5 +49,14 @@ describe("pravila ocenjivanja (Faza 23)", () => {
     expect(n.wanted).toEqual({ team: true, freelance: false, employment: false });
     expect(rulesSummary(DEFAULT_SCORING_RULES)).toBe("");
     expect(rulesSummary({ ...n, techWeAvoid: ["SAP"] })).toContain("do NOT do (score these low): SAP");
+  });
+  it("učenje iz ishoda: plus za segment koji prolazi, a isključeno učenje vraća ocenu iz pravila", () => {
+    const r = (over: Partial<OutcomeRow>): OutcomeRow => ({ country: "DE", category: "fullstack_app", source: "himalayas", workFor: "freelance", budgetEur: 5000, value: 0, ...over });
+    const boost = buildOutcomeBoost([...Array.from({ length: 30 }, () => r({ country: "CH", value: 1 })), ...Array.from({ length: 30 }, () => r({ country: "US", value: -1 }))]);
+    const ch = lead({ country: "CH" });
+    const on = applyScoringRules(60, ch, DEFAULT_SCORING_RULES, boost);
+    expect(on.score).toBeGreaterThan(60);
+    expect(on.reasons[0]).toMatch(/learned: CH does better than average/);
+    expect(applyScoringRules(60, ch, { ...DEFAULT_SCORING_RULES, learning: false }, boost)).toEqual({ score: 60, reasons: [] });
   });
 });

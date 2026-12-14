@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
-import { leadEvents, leads, loadScoringRules, rawItems, settings, sources, type Db } from "@radar/db";
+import { leadEvents, leads, loadOutcomeBoost, loadScoringRules, rawItems, settings, sources, type Db } from "@radar/db";
 import { EMPLOYMENT_MAX_SCORE, detectCountry, detectEngagement, isPeriodicPay, leadTypeFor, normalizeAlerts, remoteFriendly, tierOf, titleKey, titleKeyIsSpecific, type AlertSettings, type Engagement, type LeadType } from "@radar/shared";
 import { aiActive, passesPrefilter, scoreItem } from "@radar/scoring";
 import type { Connector } from "../connectors/types.js";
@@ -143,6 +143,7 @@ export async function scorePending(db: Db, aiBatch: number) {
   let byAi = 0;
   const useAi = aiActive();
   const rules = rows.length ? await loadScoringRules(db) : undefined; // pravila tima (Faza 23)
+  const learned = rows.length ? await loadOutcomeBoost(db) : null; // naučeno iz ishoda (Faza 26)
   for (const { lead, raw } of rows) {
     const r = await scoreItem({
       title: raw.title,
@@ -157,6 +158,7 @@ export async function scorePending(db: Db, aiBatch: number) {
       deadline: raw.deadline,
       source: raw.sourceId,
       rules,
+      learned,
     });
     if (r.scoredBy === "rules" && lead.scoredBy === "rules") continue; // preocenjivanje AI-jem nije uspelo — zadrži postojeću ocenu
     if (r.scoredBy !== "rules") byAi++;

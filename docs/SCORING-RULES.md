@@ -34,3 +34,17 @@ Zato pregled i ponovno ocenjivanje rade odmah, nad bazom, bez novih AI poziva.
 - Novi leadovi (worker i ručno dodati) se odmah ocenjuju po sačuvanim pravilima.
 
 Lokalno (23.562 otvorenih leadova): pregled i ponovno ocenjivanje traju oko 2,5 s. Probna pravila (Nemačka ciljna, React/Node.js/TypeScript, stop „security clearance“) promenila su 1.621 ocenu, a leadova na 70+ je bilo 848 umesto 648. Povratak na podrazumevana pravila vratio je sve ocene.
+
+## Učenje iz ishoda (Faza 26)
+Ocene se pomeraju i prema onome što tim zaista uradi sa leadovima, malo i sa razlogom.
+
+- **Ishod leada** je jedan broj, najjači signal koji ima (`packages/shared/src/outcome-boost.ts`): Won +1 · sastanak ili intervju +0,75 · odgovor +0,5 · sačuvan iz Scout-ovog izbora +0,25 · Lost ili odbijen kandidat −0,5 · „Not for us“ −1. Won pobeđuje sve, „Not for us“ sve ostalo.
+- Signali dolaze iz statusa leada, Scout-ovih izbora (`scout_picks`) i prijava ljudi (`lead_candidates`) — `packages/db/src/outcome-boost.ts`.
+- **Grupe**: država, vrsta posla, izvor, za koga je posao (firma / freelance / zaposlenje) i raspon budžeta. Grupa se poredi sa prosekom svih ishoda.
+- Grupa utiče tek kad ima **bar 15 ishoda**, najviše **±6**, a ukupno na jedan lead najviše **±10**. Mala grupa se ublažava (15 ishoda daje pola razlike, 45 tri četvrtine).
+- Razlog ide u `why`, npr. „+6 learned: CH does better than average (30 outcomes)“ ili „−10 learned: US, ai integration vs. average“. Pri ponovnom ocenjivanju stari razlog se zamenjuje.
+- Naučeno se čuva u `settings.outcome_boost`. Worker ga računa jednom dnevno; dugme **Recompute** u Settings → Scoring (`POST /settings/scoring/learn`) računa odmah.
+- Prekidač **Use what we learned in scores** (`rules.learning`, podrazumevano uključen) važi za nove leadove, pregled i ponovno ocenjivanje. Isključen ne menja nijednu ocenu.
+- Kartica „What we learned“ pokazuje grupe sa uticajem ili koliko još ishoda treba.
+
+Lokalno (probni podaci, posle vraćeni): 30 leadova iz Švajcarske kao Won i 30 iz SAD kao Lost dali su CH +6, US −6, a pregled je promenio 14.670 ocena za najviše ±10. Široke grupe (izvor, vrsta posla) pomeraju mnogo leadova već sa malo ishoda, zato je ukupna granica ±10. Bez probnih podataka: 4 ishoda, nijedna grupa još ne utiče.

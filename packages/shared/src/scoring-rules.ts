@@ -1,5 +1,6 @@
 import { SERVICE_CATEGORIES } from "./categories.js";
 import { EMPLOYMENT_MAX_SCORE, workForOf, type Engagement, type WorkFor } from "./engagement.js";
+import { learnedBoost, type OutcomeBoost } from "./outcome-boost.js";
 
 /**
  * Pravila ocenjivanja firme (Faza 23): šta tim radi i šta ne. Primenjuju se posle osnovne ocene (AI ili pravila),
@@ -18,6 +19,7 @@ export interface ScoringRules {
   categories: string[]; // vrste posla koje radimo; prazno = sve
   stopPhrases: string[]; // izraz u oglasu odmah obara lead
   languages: string[]; // jezici na kojima radimo (ISO 639-1); prazno = bez provere
+  learning: boolean; // učenje iz ishoda (Faza 26): ±10 najviše, od 15 ishoda po segmentu
 }
 
 export const DEFAULT_SCORING_RULES: ScoringRules = {
@@ -32,6 +34,7 @@ export const DEFAULT_SCORING_RULES: ScoringRules = {
   categories: [],
   stopPhrases: [],
   languages: [],
+  learning: true,
 };
 
 /** Jezici koje pravila prepoznaju u oglasu („fluent German“, „Deutsch verhandlungssicher“, „français courant“…). */
@@ -77,6 +80,7 @@ export function normalizeScoringRules(input: unknown): ScoringRules {
     categories: uniq(v.categories, 20).filter((c) => (SERVICE_CATEGORIES as readonly string[]).includes(c) && c !== "not_relevant"),
     stopPhrases: uniq(v.stopPhrases, 40, (s) => s.slice(0, 80)),
     languages: uniq(v.languages, 15, (s) => s.toLowerCase()).filter((l) => l in RULE_LANGUAGES),
+    learning: typeof v.learning === "boolean" ? v.learning : true,
   };
 }
 
@@ -93,6 +97,7 @@ export interface RuleLead {
   engagement: Engagement | null;
   leadType?: string | null;
   budgetEur: number | null;
+  source?: string | null; // id izvora (za učenje iz ishoda)
 }
 export interface RuleResult {
   score: number;
@@ -120,7 +125,7 @@ function compile(rules: ScoringRules): Compiled {
 }
 
 /** Primeni pravila na osnovnu ocenu. Redosled: obaranje (stop, isključena država, ne tražimo) pa plusevi i minusi. */
-export function applyScoringRules(base: number, lead: RuleLead, rules: ScoringRules): RuleResult {
+export function applyScoringRules(base: number, lead: RuleLead, rules: ScoringRules, learned?: OutcomeBoost | null): RuleResult {
   const reasons: string[] = [];
   const text = `${lead.title}\n${(lead.body ?? "").slice(0, 4000)}`;
   const country = lead.country?.toUpperCase() ?? null;
@@ -167,6 +172,14 @@ export function applyScoringRules(base: number, lead: RuleLead, rules: ScoringRu
   if (needs) {
     s -= 15;
     reasons.push(`−15 asks for fluent ${needs[0]}`);
+  }
+  // Učenje iz ishoda (Faza 26): slični leadovi koje dobijamo ili odbacujemo
+  if (rules.learning && learned) {
+    const lb = learnedBoost(learned, { country, category: lead.category, source: lead.source ?? null, workFor: kind, budgetEur: lead.budgetEur });
+    if (lb.points) {
+      s += lb.points;
+      reasons.push(...lb.reasons);
+    }
   }
   const score = Math.max(0, Math.round(s));
   if (score <= cap) return { score, reasons: score === base ? [] : reasons };

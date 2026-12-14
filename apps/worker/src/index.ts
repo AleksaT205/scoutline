@@ -6,7 +6,7 @@ import { createDb, settings } from "@radar/db";
 import { CONNECTORS } from "./connectors/sources.js";
 import { aiConfigured } from "@radar/scoring";
 import { telegramConfigured } from "@radar/scoring";
-import { maybePickToday } from "./pipeline/picks.js";
+import { maybeLearn, maybePickToday } from "./pipeline/picks.js";
 import { clearRunRequest, ingest, lastSuccess, notifyNew, purgeExpired, registerSources, scorePending, sourceControls, backfillEngagement } from "./pipeline/run.js";
 import { githubConfigured, syncGithub } from "./pipeline/github.js";
 import { refreshRuntime } from "./runtime.js";
@@ -71,6 +71,7 @@ async function tick() {
       if (n) console.log(`[engagement] popunjeno ${n}${engagementDone ? " — gotovo" : ""}`);
     }
     // Faza 24: Scout-ov dnevni izbor (posle popunjavanja vrste angažmana, da stalni poslovi sigurno ne uđu)
+    await maybeLearn(db).catch((e) => console.warn("[learn]", (e as Error).message));
     if (engagementDone) await maybePickToday(db).catch((e) => console.warn("[scout]", (e as Error).message));
     await notifyNew(db);
     await purgeExpired(db);

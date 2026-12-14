@@ -1,4 +1,4 @@
-import { pickToday, type Db } from "@radar/db";
+import { computeOutcomeBoost, pickToday, type Db } from "@radar/db";
 import { belgradeDay } from "@radar/shared";
 import { sendTelegramText, telegramConfigured } from "@radar/scoring";
 
@@ -10,6 +10,16 @@ const DASHBOARD_URL = (process.env.DASHBOARD_URL ?? "https://scoutline-app.netli
 const esc = (s: string) => s.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]!);
 let doneFor = "";
 let startup = true;
+let learnedFor = "";
+
+/** Učenje iz ishoda (Faza 26): jednom dnevno (i pri pokretanju), pre jutarnjeg izbora. */
+export async function maybeLearn(db: Db) {
+  const { day } = belgradeDay();
+  if (learnedFor === day) return;
+  learnedFor = day;
+  const b = await computeOutcomeBoost(db);
+  console.log(`[learn] ${b.outcomes} ishoda, ${b.segments.length} segmenata utiče na ocenu`);
+}
 
 export async function maybePickToday(db: Db) {
   const { day, hour } = belgradeDay();

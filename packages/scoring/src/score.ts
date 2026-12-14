@@ -1,4 +1,4 @@
-import { DEFAULT_SCORING_RULES, EMPLOYMENT_MAX_SCORE, applyScoringRules, mergeReasons, rulesSummary, type ScoringRules, certainEngagement, detectEngagement, finalScore, isPeriodicPay, leadTypeFor, tierOf, type Engagement, type Industry, type LeadStatus, type LeadType, type ServiceCategory, type Tier } from "@radar/shared";
+import { DEFAULT_SCORING_RULES, EMPLOYMENT_MAX_SCORE, applyScoringRules, mergeReasons, rulesSummary, type OutcomeBoost, type ScoringRules, certainEngagement, detectEngagement, finalScore, isPeriodicPay, leadTypeFor, tierOf, type Engagement, type Industry, type LeadStatus, type LeadType, type ServiceCategory, type Tier } from "@radar/shared";
 import { scoreWithAi } from "./ai.js";
 import { CONTRACT, budgetFromSalary, scoreByRules } from "./rules.js";
 
@@ -34,6 +34,8 @@ export interface ScoreInput {
   source?: string | null;
   /** Pravila ocenjivanja firme (Faza 23); bez njih podrazumevana (ne menjaju ocenu). */
   rules?: ScoringRules;
+  /** Naučeno iz ishoda (Faza 26). */
+  learned?: OutcomeBoost | null;
 }
 
 export interface LeadScore {
@@ -97,7 +99,7 @@ export async function scoreItem(input: ScoreInput): Promise<LeadScore> {
   const raw = category === "not_relevant" || expired ? 0 : finalScore({ aiScore, tier: tier ?? "T2", remoteOk: leadType === "tender" ? null : remoteOk, budgetEur, leadType });
   const baseScore = employment ? Math.min(raw, EMPLOYMENT_MAX_SCORE) : raw;
   // Pravila tima (države, budžet, tehnologije, stop-izrazi…) — sa razlogom za svaku promenu
-  const applied = applyScoringRules(baseScore, { title: input.title, body: input.body, country, category, engagement, leadType, budgetEur }, teamRules);
+  const applied = applyScoringRules(baseScore, { title: input.title, body: input.body, country, category, engagement, leadType, budgetEur, source: input.source }, teamRules, input.learned);
   const score = applied.score;
   const offer = CATEGORY_TEXT[category] ?? "software projects";
   const title = input.title.slice(0, 80);

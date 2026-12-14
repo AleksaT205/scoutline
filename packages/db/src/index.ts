@@ -32,3 +32,4 @@ export * from "./github.js";
 export * from "./scoring-rules.js";
 export * from "./campaign-match.js";
 export * from "./scout-picks.js";
+export * from "./outcome-boost.js";
