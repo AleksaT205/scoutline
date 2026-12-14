@@ -9,7 +9,7 @@ const c = (over: Partial<PickCandidate> = {}): PickCandidate => ({ id: `l${++n}`
 describe("Scout-ov dnevni izbor", () => {
   it("pet najboljih, bar jedan freelance i bar jedan posao za firmu", () => {
     const list = [...Array.from({ length: 8 }, (_, k) => c({ score: 90 - k })), c({ score: 60, workFor: "freelance" }), c({ score: 55, workFor: "freelance" })];
-    const picks = choosePicks(list, { now: NOW });
+    const picks = choosePicks(list, { now: NOW, size: 5 });
     expect(picks).toHaveLength(5);
     expect(picks.filter((p) => p.lead.workFor === "freelance")).toHaveLength(1);
     expect(picks.filter((p) => p.lead.workFor === "team")).toHaveLength(4);

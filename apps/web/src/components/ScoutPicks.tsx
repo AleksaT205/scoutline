@@ -9,7 +9,7 @@ import { useDismiss } from "../lib/useDismiss";
 import { TypeBadge, flag } from "./ui";
 
 /**
- * Scout-ov dnevni izbor (Faza 24): pet najboljih prilika za danas, sa razlozima i radnjama Open, Save, Not for us.
+ * Scout-ov dnevni izbor (Faza 24): do deset najboljih prilika za danas, sa razlozima i radnjama Open, Save, Not for us.
  * „Not for us“ pamti razlog (pogrešna tehnologija, premali budžet, pogrešna država…) — iz toga Scoutline uči (Faza 26).
  */
 export type Pick = {
@@ -160,7 +160,7 @@ export function ScoutPicksHistory() {
   const q = useCached<{ days: Array<{ day: string; picks: Pick[] }> }>("/scout/picks?days=30", { staleMs: 30_000 });
   const update = (p: Pick) => q.setData((cur) => (cur ? { days: cur.days.map((d) => ({ ...d, picks: d.picks.map((x) => (x.id === p.id ? p : x)) })) } : cur));
   if (!q.data) return <div className="h-64 animate-pulse rounded-xl bg-surface-2" aria-busy="true" />;
-  if (!q.data.days.length) return <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-[15px] text-muted">No picks yet. Scout picks five leads every morning at 7:00.</p>;
+  if (!q.data.days.length) return <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-[15px] text-muted">No picks yet. Scout picks up to ten leads every morning at 7:00.</p>;
   return (
     <div className="space-y-4">
       {q.data.days.map((d) => (

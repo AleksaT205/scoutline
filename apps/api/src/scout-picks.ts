@@ -5,7 +5,7 @@ import { DISMISS_REASONS, belgradeDay } from "@radar/shared";
 import { setLeadSaved } from "./saved.js";
 
 /**
- * Faza 24 — Scout-ov dnevni izbor: 5 najboljih prilika svakog jutra (worker u 07:00 po Beogradu).
+ * Faza 24 — Scout-ov dnevni izbor: 10 najboljih prilika svakog jutra (worker u 07:00 po Beogradu).
  * Stranica Today ih prikazuje sa radnjama Open, Save i Not for us; istorija je na stranici Saved.
  * Izbor se ne upisuje u Saved — tamo ide samo kad neko klikne Save.
  */

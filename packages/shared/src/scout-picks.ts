@@ -1,13 +1,13 @@
 import { rankLeadsNow, type RankInput, type RankResult } from "./lead-rank.js";
 
 /**
- * Scout-ov dnevni izbor (Faza 24): 5 najboljih prilika, istim rangiranjem kao `best_leads`.
+ * Scout-ov dnevni izbor (Faza 24): 10 najboljih prilika, istim rangiranjem kao `best_leads`.
  * - samo posao za firmu (team) i freelance; stalni posao nikad
  * - bez leadova koji su bili u izboru poslednjih 7 dana i bez onih koje je tim odbacio
  * - bar jedan posao za firmu i bar jedan freelance, kad postoje
  * - jedna firma najviše jednom
  */
-export const PICKS_PER_DAY = 5;
+export const PICKS_PER_DAY = 10;
 export const PICK_REPEAT_DAYS = 7;
 export const DISMISS_REASONS = ["wrong_tech", "small_budget", "wrong_country", "not_for_us"] as const;
 export type DismissReason = (typeof DISMISS_REASONS)[number];
@@ -20,7 +20,7 @@ export function choosePicks<T extends PickCandidate>(candidates: T[], opts: { ex
   const pool = candidates.filter((c) => c.workFor !== "employment" && !opts.exclude?.has(c.id));
   const ranked = rankLeadsNow(pool, { now: opts.now, limit: Math.max(size * 8, 40), perCompany: 1 });
   const picks = ranked.slice(0, size);
-  // Raznovrsnost: ako u prvih pet nema neke od dve vrste, najbolji takav zamenjuje poslednjeg od vrste kojih ima više
+  // Raznovrsnost: ako u izabranima nema neke od dve vrste, najbolji takav zamenjuje poslednjeg od vrste kojih ima više
   for (const kind of ["freelance", "team"] as const) {
     if (picks.some((p) => p.lead.workFor === kind)) continue;
     const best = ranked.find((p) => p.lead.workFor === kind);

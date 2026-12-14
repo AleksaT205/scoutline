@@ -12,6 +12,7 @@ import { startSiteMonitor } from "./project-extras.js";
 import { startRouterJobs } from "./router-jobs.js";
 import { refreshRuntime } from "./runtime.js";
 import { ensureEnvOwner } from "./auth.js";
+import { ensureCompanyProfile } from "./company-seed.js";
 
 // Migracije baze se pokreću pri svakom startu (bezbedno — primenjuje samo nove).
 // src/ i dist/ su na istoj dubini, pa ista relativna putanja radi u razvoju i posle build-a.
@@ -27,6 +28,9 @@ await ensureEnvOwner(db).catch((e) => console.warn("[owner]", (e as Error).messa
 // Integracije (Settings → Integrations, inače env) — osvežavaju se na minut
 await refreshRuntime(db).catch((e) => console.warn("[integrations]", (e as Error).message));
 setInterval(() => void refreshRuntime(db).catch(() => undefined), 60_000);
+
+// Jednokratno: šta firma radi (pravila ocenjivanja) i ljudi u Talent — u pozadini, ne zadržava start
+void ensureCompanyProfile(db).catch((e) => console.warn("[setup]", (e as Error).message));
 
 const app = createApp(() => db);
 startWatchdog(() => db);

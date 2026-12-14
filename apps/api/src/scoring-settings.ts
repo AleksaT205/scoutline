@@ -40,6 +40,29 @@ type Row = Awaited<ReturnType<typeof openLeads>>[number];
 const evaluate = (r: Row, rules: ScoringRules, learned: OutcomeBoost | null) =>
   applyScoringRules(r.baseScore ?? r.score ?? 0, { title: r.title, body: r.body, country: r.country, category: r.category, engagement: r.engagement as Engagement | null, leadType: r.leadType, budgetEur: r.budgetEur, source: r.source }, rules, learned);
 
+/** Primeni sačuvana pravila (i naučeno) na otvorene leadove iz poslednjih 60 dana — ocena i razlozi. */
+export async function rescoreOpenLeads(db: Db): Promise<{ considered: number; changed: number }> {
+  const rules = await loadScoringRules(db);
+  const rows = await openLeads(db);
+  const learned = await loadOutcomeBoost(db);
+  const changed: Array<{ id: string; score: number; why: string[] }> = [];
+  for (const r of rows) {
+    const next = evaluate(r, rules, learned);
+    const why = mergeReasons(next.reasons, r.why);
+    if (next.score !== r.score || JSON.stringify(why) !== JSON.stringify(r.why ?? [])) changed.push({ id: r.id, score: next.score, why });
+  }
+  // Po 500 jednim upitom; svaki deo je zaseban, pa prekid ostavlja bazu ispravnom
+  for (let k = 0; k < changed.length; k += 500) {
+    const part = changed.slice(k, k + 500);
+    const values = sql.join(
+      part.map((x) => sql`(${x.id}::uuid, ${x.score}::int, ${JSON.stringify(x.why)}::jsonb)`),
+      sql`, `,
+    );
+    await db.execute(sql`update ${leads} as l set score = v.score, why = v.why, updated_at = now() from (values ${values}) as v(id, score, why) where l.id = v.id`);
+  }
+  return { considered: rows.length, changed: changed.length };
+}
+
 export function scoringRoutes(getDb: () => Db, a: { require: (r: "owner" | "member" | "viewer") => MiddlewareHandler }) {
   const app = new Hono();
   const actor = (c: Context) => (c.get("actor" as never) as Actor | undefined) ?? { id: null, name: "team", role: "viewer" };
@@ -84,28 +107,7 @@ export function scoringRoutes(getDb: () => Db, a: { require: (r: "owner" | "memb
   });
 
   // Primeni sačuvana pravila na otvorene leadove iz poslednjih 60 dana (ocena i razlozi)
-  app.post("/settings/scoring/rescore", a.require("owner"), async (c) => {
-    const db = getDb();
-    const rules = await loadScoringRules(db);
-    const rows = await openLeads(db);
-    const learned = await loadOutcomeBoost(db);
-    const changed: Array<{ id: string; score: number; why: string[] }> = [];
-    for (const r of rows) {
-      const next = evaluate(r, rules, learned);
-      const why = mergeReasons(next.reasons, r.why);
-      if (next.score !== r.score || JSON.stringify(why) !== JSON.stringify(r.why ?? [])) changed.push({ id: r.id, score: next.score, why });
-    }
-    // Po 500 jednim upitom; svaki deo je zaseban, pa prekid ostavlja bazu ispravnom
-    for (let k = 0; k < changed.length; k += 500) {
-      const part = changed.slice(k, k + 500);
-      const values = sql.join(
-        part.map((x) => sql`(${x.id}::uuid, ${x.score}::int, ${JSON.stringify(x.why)}::jsonb)`),
-        sql`, `,
-      );
-      await db.execute(sql`update ${leads} as l set score = v.score, why = v.why, updated_at = now() from (values ${values}) as v(id, score, why) where l.id = v.id`);
-    }
-    return c.json({ considered: rows.length, changed: changed.length });
-  });
+  app.post("/settings/scoring/rescore", a.require("owner"), async (c) => c.json(await rescoreOpenLeads(getDb())));
 
   return app;
 }

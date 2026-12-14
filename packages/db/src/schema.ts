@@ -870,7 +870,7 @@ export const talentCvs = pgTable(
   (t) => [index("talent_cvs_profile_idx").on(t.profileId)],
 );
 
-/** Scout-ov dnevni izbor (Faza 24): 5 najboljih prilika svakog jutra, odvojeno od ručno sačuvanih. */
+/** Scout-ov dnevni izbor (Faza 24): 10 najboljih prilika svakog jutra, odvojeno od ručno sačuvanih. */
 export const scoutPicks = pgTable(
   "scout_picks",
   {
