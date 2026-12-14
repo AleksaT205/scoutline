@@ -30,3 +30,5 @@ export async function migrateLocked(db: Db, migrationsFolder: string, url = proc
 }
 export * from "./github.js";
 export * from "./scoring-rules.js";
+export * from "./campaign-match.js";
+export * from "./scout-picks.js";

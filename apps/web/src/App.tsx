@@ -345,7 +345,7 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
           ) : page === "talent" ? (
             <TalentPage />
           ) : page === "today" ? (
-            <TodayPage leads={space === "delivery" ? [] : api.leads} />
+            <TodayPage />
           ) : page === "projects" ? (
             <ProjectsPage />
           ) : page === "project" && projectId ? (

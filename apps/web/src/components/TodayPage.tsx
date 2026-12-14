@@ -1,12 +1,11 @@
 import { ArrowRight, CalendarClock, MessageSquareReply, Send, Sunrise } from "lucide-react";
 import type { StandupFacts, StandupReport } from "@radar/shared";
-import type { UiLead } from "../data/demo";
 import { useCached } from "../lib/cache";
 import { useSessionUser } from "../lib/session";
-import { ScoreRing, flag } from "./ui";
+import { ScoutPicks } from "./ScoutPicks";
 
 /**
- * Početna stranica „Today“: prvo ono što čeka tebe (poruke, odgovori, podsetnici), pa najbolji novi leadovi i tim
+ * Početna stranica „Today“: prvo ono što čeka tebe (poruke, odgovori, podsetnici), pa Scout-ov izbor za danas i tim
  * agenata sa ulazom u jutarnji sastanak. Brojevi su isti kao na sastanku (GET /agents/today).
  */
 const AGENT_COLOR: Record<string, string> = { scout: "bg-sky-500", qualifier: "bg-amber-500", writer: "bg-violet-500", inbox: "bg-emerald-500", meetings: "bg-rose-500", pm: "bg-slate-500" };
@@ -32,15 +31,10 @@ function Todo({ icon, tone, value, label, cta, href }: { icon: React.ReactNode; 
   );
 }
 
-export function TodayPage({ leads }: { leads: UiLead[] | null }) {
+export function TodayPage() {
   const user = useSessionUser();
   const today = useCached<{ facts: StandupFacts; reports: StandupReport[] }>("/agents/today", { staleMs: 30_000, refreshMs: 60_000 });
   const f = today.data?.facts;
-  const dayAgo = Date.now() - 86_400_000;
-  // Samo prilike (firma i freelance) — oglasi za stalni posao ne ulaze (Faza 22)
-  const open = (leads ?? []).filter((l) => l.status !== "hidden" && l.leadType !== "hiring_signal" && l.engagement !== "employment");
-  const fresh = open.filter((l) => (l.createdAt ? Date.parse(l.createdAt) >= dayAgo : (l.postedMinutesAgo ?? 1e9) < 1440));
-  const best = [...(fresh.length >= 3 ? fresh : open)].sort((a, b) => b.score - a.score).slice(0, 5);
   const first = user?.name?.split(" ")[0];
   const date = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
@@ -64,32 +58,7 @@ export function TodayPage({ leads }: { leads: UiLead[] | null }) {
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <section className="rounded-2xl border border-line bg-surface">
-          <div className="flex items-center px-4 pt-4 pb-2 sm:px-5">
-            <h2 className="text-[16px] font-semibold">Best new leads</h2>
-            <a href="#/" className="ml-auto text-[15px] font-medium text-accent">
-              All leads
-            </a>
-          </div>
-          {!leads && <div className="m-4 h-40 animate-pulse rounded-xl bg-surface-2" />}
-          <ul>
-            {best.map((l) => (
-              <li key={l.id}>
-                <a href={`#/?lead=${l.id}`} className="flex items-center gap-3 border-t border-line px-4 py-3 hover:bg-surface-2 sm:px-5">
-                  <ScoreRing score={l.score} size={40} stroke={3} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{l.title}</span>
-                    <span className="block truncate text-[13px] text-muted">
-                      {flag(l.country)} {l.company}
-                    </span>
-                  </span>
-                  {l.budgetEur > 0 && <span className="num hidden shrink-0 text-[15px] text-muted sm:block">{l.budgetLabel}</span>}
-                </a>
-              </li>
-            ))}
-          </ul>
-          {leads && !best.length && <p className="px-5 pb-5 text-[15px] text-muted">No new leads yet today.</p>}
-        </section>
+        <ScoutPicks />
 
         <section className="flex flex-col rounded-2xl border border-line bg-surface">
           <div className="flex items-center px-4 pt-4 pb-1 sm:px-5">

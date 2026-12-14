@@ -869,3 +869,22 @@ export const talentCvs = pgTable(
   },
   (t) => [index("talent_cvs_profile_idx").on(t.profileId)],
 );
+
+/** Scout-ov dnevni izbor (Faza 24): 5 najboljih prilika svakog jutra, odvojeno od ručno sačuvanih. */
+export const scoutPicks = pgTable(
+  "scout_picks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    day: text("day").notNull(), // YYYY-MM-DD po Beogradu
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "cascade" }).notNull(),
+    place: integer("place").notNull(), // 1–5
+    reasons: jsonb("reasons").$type<string[]>().default([]).notNull(), // zašto sada (svežina, rok, budžet…)
+    fit: jsonb("fit").$type<string[]>().default([]).notNull(), // zašto nam odgovara (iz ocene leada)
+    status: text("status").default("new").notNull(), // new | saved | dismissed | applied
+    dismissReason: text("dismiss_reason"), // wrong_tech | small_budget | wrong_country | not_for_us (Faza 26)
+    updatedBy: text("updated_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("scout_picks_day_lead_idx").on(t.day, t.leadId), index("scout_picks_lead_idx").on(t.leadId)],
+);

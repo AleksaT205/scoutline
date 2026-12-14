@@ -189,6 +189,9 @@ importers:
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
+      '@radar/contacts':
+        specifier: workspace:*
+        version: link:../contacts
       '@radar/shared':
         specifier: workspace:*
         version: link:../shared

@@ -6,6 +6,9 @@ import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { setLeadSaved } from "./saved.js";
 import { getTalent, listTalent, talentForLead, toTalent } from "./talent.js";
+import { picksForDay } from "@radar/db";
+import { todaysPicks } from "./scout-picks.js";
+import { DISMISS_LABEL, belgradeDay, type DismissReason } from "@radar/shared";
 import { talentCvs } from "@radar/db";
 import {
   contactMarks, contactSearches, issues, leadEvents, leads, meetings, outreachMessages, outreachReplies, projects, rawItems, sources, standups, teamAgentMessages, teamAgents, type Db,
@@ -46,7 +49,11 @@ export async function standupFacts(db: Db, now = new Date()): Promise<StandupFac
     .where(and(gte(leads.createdAt, since), ne(leads.status, "hidden"), isNull(leads.duplicateOf), ne(leads.leadType, "hiring_signal")))
     .orderBy(desc(leads.score))
     .limit(60);
-  const top = rankLeadsNow(fresh.map((r) => ({ ...r, score: r.score ?? 0 })), { now: now.getTime(), limit: 3, perCompany: 1 }).map(({ lead }) => ({ id: lead.id, title: lead.title, company: lead.company, score: lead.score }));
+  // Ako je Scout već izabrao za danas (Faza 24), sastanak priča o tom izboru; inače o najboljim novim
+  const picked = (await picksForDay(db, belgradeDay(now).day)).filter((p) => p.status !== "dismissed").slice(0, 3);
+  const top = picked.length
+    ? picked.map((p) => ({ id: p.leadId, title: p.title, company: p.company, score: p.score ?? 0 }))
+    : rankLeadsNow(fresh.map((r) => ({ ...r, score: r.score ?? 0 })), { now: now.getTime(), limit: 3, perCompany: 1 }).map(({ lead }) => ({ id: lead.id, title: lead.title, company: lead.company, score: lead.score }));
   const withContacts = db.select({ id: contactSearches.leadId }).from(contactSearches).where(isNotNull(contactSearches.leadId));
   const latestReply = await db
     .select({ from: outreachReplies.fromEmail, cls: outreachReplies.class, leadTitle: rawItems.title })
@@ -199,6 +206,18 @@ const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const postedSince = (days: number) => sql`coalesce(${rawItems.postedAt}, ${leads.createdAt}) >= ${new Date(Date.now() - days * DAY).toISOString()}::timestamptz`;
 
 const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
+  todays_picks: {
+    def: {
+      name: "todays_picks",
+      description: "Scout's five picks for today (chosen every morning at 07:00 with the same ranking as best_leads, never repeating a lead from the last 7 days or one the team dismissed). Each pick has its place, why now, why it fits, and what the team did with it (new, saved, dismissed with a reason, applied). Use it first in the morning meeting and when someone asks what to work on today.",
+      input_schema: { type: "object", properties: {}, additionalProperties: false },
+    },
+    run: async ({ db }) => {
+      const picks = await todaysPicks(db);
+      const out = picks.map((p) => ({ place: p.place, leadId: p.leadId, title: p.title, company: p.company, country: p.country, type: p.leadType, workFor: p.engagement === "freelance" ? "freelance" : "team", score: p.score, budgetEur: p.budgetEur, deadline: p.deadline ? p.deadline.toISOString().slice(0, 10) : null, whyNow: p.reasons, whyItFits: p.fit, status: p.status, dismissed: p.dismissReason ? DISMISS_LABEL[p.dismissReason as DismissReason] : null, url: p.url }));
+      return { result: { day: belgradeDay().day, picks: out }, summary: out.length ? `Today's picks: ${out.length}` : "No picks for today" };
+    },
+  },
   best_leads: {
     def: {
       name: "best_leads",
@@ -576,6 +595,7 @@ const LEAD_FILTERS = {
 };
 const ZOD: Record<string, Record<string, z.ZodType>> = {
   search_leads: { ...LEAD_FILTERS, status: z.enum(["open", "new", "contacted", "replied", "meeting", "won", "lost"]).optional().describe("open = not won/lost"), sort: z.enum(["score", "newest", "budget", "deadline"]).optional(), includeExpired: z.boolean().optional().describe("Also leads whose deadline has passed"), limit: z.number().int().min(1).max(20).optional() },
+  todays_picks: {},
   best_leads: { ...LEAD_FILTERS, limit: z.number().int().min(1).max(15).optional().describe("How many, default 5"), includeInProgress: z.boolean().optional().describe("Also leads already contacted (default: only new)") },
   get_lead: { leadId },
   find_contacts: { leadId },
@@ -627,6 +647,7 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
 const PLAYBOOK: Partial<Record<AgentId, string>> = {
   scout: [
     "How you find leads:",
+    "- In the morning meeting and for 'what should we work on today' start with todays_picks: those are your five picks for today. Talk about them by place, and say which ones the team already saved or dismissed.",
     "- For 'best', 'top', 'newest', 'what should we go after' questions call best_leads first. It already ranks by score, freshness, open deadline, budget, contacts and campaigns, and leaves out expired and already-contacted leads. Pass every filter the person mentioned (countries, types, budget, source, days, category, campaign, person).",
     "- For lists, counts and specific lookups use search_leads with filters and sort; say the total it reports, not only how many you show.",
     "- If a filter returns nothing, say so and widen one filter at a time (more days, lower score, neighbouring countries), telling the person what you changed.",

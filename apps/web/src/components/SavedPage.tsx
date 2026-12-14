@@ -5,6 +5,8 @@ import { useCached } from "../lib/cache";
 import { SAVED_KEY, savedByLabel, since } from "../lib/saved";
 import { Segmented } from "../lib/ui";
 import { LeadDetail } from "./LeadDetail";
+import { ScoutPicksHistory } from "./ScoutPicks";
+import { useHashParam } from "../lib/hashParams";
 import { SaveButton } from "./SaveButton";
 import { ScoreRing, TypeBadge, flag } from "./ui";
 
@@ -15,6 +17,19 @@ import { ScoreRing, TypeBadge, flag } from "./ui";
 type Who = "all" | "agents" | "people";
 
 export function SavedPage() {
+  const [view, setView] = useHashParam<"saved" | "picks">("tab", "saved", ["saved", "picks"]);
+  return (
+    <>
+      <h1 className="sr-only">Saved</h1>
+      <div className="mb-4">
+        <Segmented value={view} onChange={setView} options={[["saved", "Saved"], ["picks", "Scout's picks"]]} />
+      </div>
+      {view === "picks" ? <ScoutPicksHistory /> : <SavedList />}
+    </>
+  );
+}
+
+function SavedList() {
   const q = useCached<{ items?: UiLead[] }>(SAVED_KEY, { staleMs: 15_000, refreshMs: 60_000 });
   const items = q.data?.items ?? null;
   const [who, setWho] = useState<Who>("all");
@@ -59,7 +74,6 @@ export function SavedPage() {
 
   return (
     <>
-      <h1 className="sr-only">Saved</h1>
       <div className="mb-4">
         <Segmented
           value={who}

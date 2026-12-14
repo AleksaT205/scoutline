@@ -10,17 +10,9 @@ import { campaignBrief, funnelRates, normalizeRules, outcomeInsights, type Campa
 type Actor = { id: string | null; name: string; role: string };
 const actorOf = (c: Context) => (c.get("actor" as never) as Actor | undefined) ?? { id: null, name: "team", role: "viewer" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const esc = (k: string) => k.replace(/[%_\\]/g, (m) => `\\${m}`);
-
-/** Uslovi koji lead svrstavaju u kampanju (koriste ih i alati agenata). */
-export function campaignWhere(rules: CampaignRules): SQL[] {
-  const w: SQL[] = [ne(leads.status, "hidden"), isNull(leads.duplicateOf), gte(leads.score, rules.minScore)];
-  if (rules.countries.length) w.push(inArray(leads.country, rules.countries));
-  if (rules.leadTypes.length) w.push(inArray(leads.leadType, rules.leadTypes as Array<"tender">));
-  if (rules.categories.length) w.push(inArray(leads.category, rules.categories as Array<"mobile">));
-  if (rules.keywords.length) w.push(or(...rules.keywords.flatMap((k) => [ilike(rawItems.title, `%${esc(k)}%`), ilike(rawItems.companyName, `%${esc(k)}%`), ilike(rawItems.body, `%${esc(k)}%`)]))!);
-  return w;
-}
+/** Uslovi kampanje i provera „lead je u kampanji“ su u @radar/db (koristi ih i Scout-ov dnevni izbor). */
+export { campaignWhere, leadsInActiveCampaigns } from "@radar/db";
+import { campaignWhere } from "@radar/db";
 
 const n = (cond: SQL) => sql<number>`count(*) filter (where ${cond})::int`;
 const FUNNEL = {
@@ -43,22 +35,6 @@ async function funnel(db: Db, rules: CampaignRules): Promise<Funnel> {
 export async function campaignBriefs(db: Db): Promise<string[]> {
   const rows = await db.select().from(campaigns).where(eq(campaigns.status, "active")).orderBy(desc(campaigns.updatedAt)).limit(8);
   return rows.map((c) => `${campaignBrief({ name: c.name, offer: c.offer, rules: normalizeRules(c.rules) })}${c.notes ? ` Rules: ${c.notes.replace(/\s+/g, " ").slice(0, 300)}` : ""}`);
-}
-
-/** Koji od datih leadova odgovaraju nekoj aktivnoj kampanji (za rangiranje „najbolje sada“). */
-export async function leadsInActiveCampaigns(db: Db, ids: string[]): Promise<Set<string>> {
-  const out = new Set<string>();
-  if (!ids.length) return out;
-  const rows = await db.select().from(campaigns).where(eq(campaigns.status, "active")).limit(8);
-  for (const c of rows) {
-    const hit = await db
-      .select({ id: leads.id })
-      .from(leads)
-      .innerJoin(rawItems, eq(leads.rawItemId, rawItems.id))
-      .where(and(inArray(leads.id, ids), ...campaignWhere(normalizeRules(c.rules))));
-    hit.forEach((h) => out.add(h.id));
-  }
-  return out;
 }
 
 /** Pravila kampanje po imenu ili id-ju (za alat agenata). */

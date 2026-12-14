@@ -6,12 +6,14 @@
 
 | Agent | Posao | Alati (samo nad bazom Scoutline-a) |
 |---|---|---|
-| **Tragač** (Scout) | traži nove leadove i njihove kontakte | best_leads, search_leads, get_lead, find_contacts, add_lead_note, save_lead, list_talent, match_talent |
-| **Proverivač** (Qualifier) | proverava leadove, odbacuje slabe uz razlog | best_leads, search_leads, get_lead, add_lead_note, hide_lead, set_follow_up, save_lead, list_talent, match_talent |
-| **Pisac** (Writer) | piše prve poruke za odobrenje | best_leads, search_leads, get_lead, draft_outreach, list_outreach_queue, save_lead, list_talent, get_talent, match_talent, save_tailored_cv |
+| **Tragač** (Scout) | traži nove leadove i njihove kontakte | todays_picks, best_leads, search_leads, get_lead, find_contacts, add_lead_note, save_lead, list_talent, match_talent |
+| **Proverivač** (Qualifier) | proverava leadove, odbacuje slabe uz razlog | todays_picks, best_leads, search_leads, get_lead, add_lead_note, hide_lead, set_follow_up, save_lead, list_talent, match_talent |
+| **Pisac** (Writer) | piše prve poruke za odobrenje | todays_picks, best_leads, search_leads, get_lead, draft_outreach, list_outreach_queue, save_lead, list_talent, get_talent, match_talent, save_tailored_cv |
 | **Prijemni** (Inbox) | čita odgovore, predlaže sledeći korak | list_replies, get_lead, set_follow_up, add_lead_note, save_lead |
 | **Sastanci** (Meetings) | prati zaključke sa sastanaka i podsetnike | list_meetings, get_lead, set_follow_up, add_lead_note, save_lead |
 | **Vođa projekata** (Project lead) | prati projekte, rokove i zakasnele taskove | list_projects, list_overdue_tasks |
+
+**Današnji izbor (`todays_picks`):** pet leadova koje Scout bira svako jutro u 07:00, sa razlozima i statusom (sačuvan, odbačen uz razlog). Na jutarnjem sastanku Scout kreće od njega. Vidi [SCOUT-PICKS.md](SCOUT-PICKS.md).
 
 **Najbolji leadovi sada (`best_leads`):** rang lista za pitanja „šta je najbolje / najnovije / šta da jurimo“. Osnova je ocena leada, a na nju idu: svežina oglasa, otvoren rok (prošao rok se izbacuje, rok ispod 3 dana spušta), naveden budžet, nađen kontakt i aktivna kampanja. Ne nudi leadove koji su već u obradi, nikad ne nudi stalni posao, a oglase za posao samo kad se traže, i najviše dva po firmi. Uz svaki lead vraća razloge. Logika je u `packages/shared/src/lead-rank.ts` (testirana), a isti rang bira „najbolji lead“ na jutarnjem sastanku.
 
