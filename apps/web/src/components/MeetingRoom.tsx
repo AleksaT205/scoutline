@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Captions, Hand, Loader2, MessageSquare, Mic, MicOff, PhoneOff, Send, SkipForward, Volume2, VolumeX } from "lucide-react";
-import { routeMeetingMessage, type AgentId, type StandupReport } from "@radar/shared";
+import { routeMeetingMessage, speechText, type AgentId, type StandupReport } from "@radar/shared";
 import { API_URL } from "../lib/api";
 import { authHeaders, teamFetch } from "../lib/team";
 import { useVoice } from "../lib/voice";
@@ -172,7 +172,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
           /* mreža — pređi na glas pregledača */
         }
       }
-      if (!played && my === run.current) await browserSpeak(text, lang);
+      if (!played && my === run.current) await browserSpeak(speechText(text, lang), lang);
     }
     if (my === run.current) setSpeaker(null);
     return my === run.current;

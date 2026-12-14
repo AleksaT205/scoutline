@@ -49,7 +49,7 @@ describe("jutarnji sastanak", () => {
   });
 });
 
-import { agentSsml, handoffLine, routeMeetingMessage } from "./agents.js";
+import { agentSsml, handoffLine, routeMeetingMessage, speechText } from "./agents.js";
 
 describe("sastanak uživo", () => {
   it("poruka ide agentu po imenu, pa po temi, a kratak odgovor onome ko je pitao", () => {
@@ -67,7 +67,9 @@ describe("sastanak uživo", () => {
     const ssml = agentSsml("scout", "Imamo 5 leadova & <b>jedan</b> jak: https://x.rs/a", "sr");
     expect(ssml).toContain("name='sr-Latn-RS-NicholasNeural'");
     expect(ssml).toContain("xml:lang='sr-Latn-RS'");
-    expect(ssml).toContain("Imamo 5 leadova &amp; &lt;b&gt;jedan&lt;/b&gt; jak:");
+    expect(ssml).toContain("Imamo 5 lidova &amp; &lt;b&gt;jedan&lt;/b&gt; jak:");
+    expect(speechText("986 leadova sa ocenom 70+ još nema kontakt. Qualifier, ti nastavljaš.", "sr")).toBe("986 lidova sa ocenom 70 i više još nema kontakt. kvalifajer, ti nastavljaš.");
+    expect(speechText("5 leads scoring 70+", "en")).toBe("5 leads scoring 70+");
     expect(ssml).not.toContain("https://");
   });
 });

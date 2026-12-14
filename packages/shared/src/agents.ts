@@ -192,10 +192,25 @@ export const AGENT_VOICES: Record<AgentId, { sr: [voice: string, pitch: string, 
 
 const xml = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]!);
 
+/** Engleske reči koje se u srpskoj rečenici izgovaraju „po naški“ (glas ih inače čita slovo po slovo ili pogrešno). */
+const SR_SAY: Array<[RegExp, string]> = [
+  [/\bproject lead\b/gi, "prodžekt lid"], [/\bscout\b/gi, "skaut"], [/\bqualifier\b/gi, "kvalifajer"], [/\bwriter\b/gi, "rajter"], [/\binbox\b/gi, "inboks"],
+  [/\bmeetings\b/gi, "mitings"], [/\boutreach(-u|-a)?\b/gi, "autrič$1"], [/\bpipeline(-u|-a)?\b/gi, "pajplajn$1"], [/\bfollow[- ]?up\b/gi, "folou ap"],
+  [/\blead(a|u|ova|ove|ovi|ovima|om)?\b/gi, "lid$1"], [/\btask(a|u|ova|ove|ovi|ovima|om)?\b/gi, "task$1"], [/\bemail\b/gi, "imejl"], [/\bclaude code\b/gi, "klod kod"],
+  [/(\d+)\s*\+/g, "$1 i više"], [/(\d+)\s*%/g, "$1 posto"], [/€\s?(\d[\d.,]*)\s?k\b/gi, "$1 hiljada evra"], [/€\s?(\d[\d.,]*)/g, "$1 evra"], [/[„“”"]/g, ""],
+];
+
+/** Tekst pripremljen za izgovor (titlovi i transkript ostaju originalni). */
+export function speechText(text: string, lang: "en" | "sr"): string {
+  let t = text.replace(/https?:\/\/\S+/g, "").replace(/[*_#`]/g, "").replace(/\(([^)]{0,80})\)/g, ", $1,").replace(/\s+/g, " ").trim();
+  if (lang === "sr") for (const [rx, to] of SR_SAY) t = t.replace(rx, to);
+  return t.slice(0, 1500);
+}
+
 /** SSML za jednog agenta. Tekst se čisti od oznaka i linkova koji se ne izgovaraju. */
 export function agentSsml(agentId: AgentId, text: string, lang: "en" | "sr"): string {
   const [voice, pitch, rate] = AGENT_VOICES[agentId][lang];
   const locale = voice.split("-").slice(0, -1).join("-");
-  const clean = text.replace(/https?:\/\/\S+/g, "").replace(/[*_#`]/g, "").replace(/\s+/g, " ").trim().slice(0, 1500);
+  const clean = speechText(text, lang);
   return `<speak version='1.0' xml:lang='${locale}'><voice name='${voice}'><prosody pitch='${pitch}' rate='${rate}'>${xml(clean)}</prosody></voice></speak>`;
 }
