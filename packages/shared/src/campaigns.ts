@@ -74,7 +74,7 @@ export function outcomeInsights(segments: Segment[]): { overall: { contacted: nu
   const rate = pct(replied, contacted);
   const insights: Insight[] = [];
   if (contacted < 10) {
-    insights.push({ kind: "thin", dimension: "country", value: "", contacted, replied, text: `Only ${contacted} leads have been contacted so far. Patterns become reliable after a few dozen — keep sending and logging replies.` });
+    insights.push({ kind: "thin", dimension: "country", value: "", contacted, replied, text: `Only ${contacted} leads contacted so far. Patterns show after a few dozen.` });
     return { overall: { contacted, replied, rate }, insights };
   }
   for (const s of segments) {

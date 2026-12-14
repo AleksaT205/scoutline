@@ -131,33 +131,33 @@ export function CommandPalette({ open, onClose, onToggleTheme }: { open: boolean
               else if (e.key === "Escape") (e.preventDefault(), onClose());
             }}
             placeholder="Search tasks, projects, leads… or type a command"
-            className="h-[52px] w-full bg-transparent text-[14px] outline-none placeholder:text-faint"
+            className="h-[52px] w-full bg-transparent text-[16px] outline-none placeholder:text-faint"
           />
-          <kbd className="hidden rounded border border-line px-1.5 py-0.5 text-[11px] text-faint sm:inline">Esc</kbd>
+          <kbd className="hidden rounded border border-line px-1.5 py-0.5 text-[12px] text-faint sm:inline">Esc</kbd>
         </div>
         <div ref={list} className="max-h-[56vh] overflow-y-auto overflow-x-hidden p-1.5">
-          {items.length === 0 && <div className="px-3 py-8 text-center text-[13px] text-faint">{q.trim().length < 2 ? "Type to search" : "Nothing found"}</div>}
+          {items.length === 0 && <div className="px-3 py-8 text-center text-[15px] text-faint">{q.trim().length < 2 ? "Type to search" : "Nothing found"}</div>}
           {items.map((it, i) => {
             const head = it.group !== lastGroup ? ((lastGroup = it.group), it.group) : null;
             return (
               <div key={it.id}>
-                {head && <div className="px-2.5 pb-1 pt-2.5 text-[11px] font-medium uppercase tracking-wider text-faint">{head}</div>}
+                {head && <div className="px-2.5 pb-1 pt-2.5 text-[12px] font-medium uppercase tracking-wider text-faint">{head}</div>}
                 <button
                   data-i={i}
                   onMouseMove={() => setActive(i)}
                   onClick={() => choose(it)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] ${i === active ? "bg-surface-2 text-fg" : "text-muted"}`}
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[15px] ${i === active ? "bg-surface-2 text-fg" : "text-muted"}`}
                 >
                   <span className="shrink-0 text-faint">{it.icon}</span>
                   <span className="min-w-0 flex-1 truncate text-fg">{it.label}</span>
-                  {it.hint && <span className="num max-w-[40%] truncate text-[12px] text-faint">{it.hint}</span>}
+                  {it.hint && <span className="num max-w-[40%] truncate text-[13px] text-faint">{it.hint}</span>}
                   {i === active && <ArrowRight size={13} className="shrink-0 text-faint" />}
                 </button>
               </div>
             );
           })}
         </div>
-        <div className="hidden items-center gap-3 border-t border-line px-4 py-2 text-[11px] text-faint sm:flex">
+        <div className="hidden items-center gap-3 border-t border-line px-4 py-2 text-[12px] text-faint sm:flex">
           <span>↑↓ to move</span>
           <span>Enter to open</span>
           <span className="ml-auto">⌘K anywhere</span>

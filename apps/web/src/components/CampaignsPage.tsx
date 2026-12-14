@@ -42,7 +42,7 @@ function FunnelBar({ f }: { f: Funnel }) {
       {steps.map(([label, v], i) => (
         <div key={label}>
           <div className="text-[18px] font-semibold tabular-nums">{v.toLocaleString("en")}</div>
-          <div className="text-[11px] text-faint">{label}</div>
+          <div className="text-[12px] text-faint">{label}</div>
           <div className="mt-1 h-1 rounded-full bg-surface-2">
             <div className="h-1 rounded-full bg-accent" style={{ width: `${i === 0 ? 100 : Math.round((v / max) * 100)}%` }} />
           </div>
@@ -58,7 +58,7 @@ function Chips<T extends string>({ all, value, onChange, label }: { all: readonl
       {all.map((v) => {
         const on = value.includes(v);
         return (
-          <button key={v} type="button" onClick={() => onChange(on ? value.filter((x) => x !== v) : [...value, v])} className={`h-[26px] rounded-full px-2.5 text-[12px] ${on ? "bg-accent-soft text-accent ring-1 ring-accent/40" : "bg-surface-2 text-muted hover:text-fg"}`}>
+          <button key={v} type="button" onClick={() => onChange(on ? value.filter((x) => x !== v) : [...value, v])} className={`h-[26px] rounded-full px-2.5 text-[13px] ${on ? "bg-accent-soft text-accent ring-1 ring-accent/40" : "bg-surface-2 text-muted hover:text-fg"}`}>
             {label(v)}
           </button>
         );
@@ -101,7 +101,7 @@ function Editor({ initial, onSaved, onCancel }: { initial: Campaign | null; onSa
       setBusy(false);
     }
   };
-  const lab = "mb-1 block text-[12px] text-muted";
+  const lab = "mb-1 block text-[13px] text-muted";
   return (
     <Card title={initial ? "Edit campaign" : "New campaign"} sub="A campaign is one niche: who you go after and what you offer them. Leads that fit the rules belong to it automatically.">
       <div className="space-y-3">
@@ -132,11 +132,11 @@ function Editor({ initial, onSaved, onCancel }: { initial: Campaign | null; onSa
           <Chips all={SERVICE_CATEGORIES.filter((c) => c !== "not_relevant")} value={rules.categories} onChange={(v) => setRules({ ...rules, categories: v })} label={(v) => CATEGORY_LABEL[v]} />
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-[12px] text-muted">
+          <label className="flex items-center gap-2 text-[13px] text-muted">
             Minimum score
             <input className={`${input} w-[80px]`} type="number" min={0} max={100} value={rules.minScore} onChange={(e) => setRules({ ...rules, minScore: Number(e.target.value) })} />
           </label>
-          <span className="text-[12px] text-muted">
+          <span className="text-[13px] text-muted">
             {preview ? (
               <>
                 Fits <b className="text-fg">{preview.matched.toLocaleString("en")}</b> leads now ({preview.fresh.toLocaleString("en")} not contacted yet)
@@ -150,7 +150,7 @@ function Editor({ initial, onSaved, onCancel }: { initial: Campaign | null; onSa
           <span className={lab}>Rules for the team and agents in this campaign (optional)</span>
           <textarea className={`${field} min-h-[56px] py-2`} placeholder="e.g. Only companies with 20–200 people. Skip recruiting agencies. Write in German for DE and AT." value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
-        {err && <p className="text-[12px] text-danger">{err}</p>}
+        {err && <p className="text-[13px] text-danger">{err}</p>}
         <div className="flex gap-2">
           <button className={btnPrimary} disabled={busy || !name.trim()} onClick={() => void save()}>
             {busy ? <Loader2 size={14} className="animate-spin" /> : null} {initial ? "Save" : "Create campaign"}
@@ -167,12 +167,12 @@ function Editor({ initial, onSaved, onCancel }: { initial: Campaign | null; onSa
 function LeadList({ title, rows, empty }: { title: string; rows: LeadRow[]; empty: string }) {
   return (
     <div>
-      <div className="mb-1 text-[12px] uppercase tracking-wider text-faint">{title}</div>
+      <div className="mb-1 text-[13px] uppercase tracking-wider text-faint">{title}</div>
       {rows.length ? (
         <ul>
           {rows.map((l) => (
             <li key={l.id}>
-              <a href={`#/?lead=${l.id}`} className="flex items-center gap-2 border-b border-line py-1.5 text-[13px] last:border-0 hover:bg-surface-2">
+              <a href={`#/?lead=${l.id}`} className="flex items-center gap-2 border-b border-line py-1.5 text-[15px] last:border-0 hover:bg-surface-2">
                 <span className="w-7 shrink-0 text-right font-semibold tabular-nums">{l.score ?? "–"}</span>
                 <span className="shrink-0">{flag(l.country)}</span>
                 <span className="min-w-0 flex-1 truncate">
@@ -186,7 +186,7 @@ function LeadList({ title, rows, empty }: { title: string; rows: LeadRow[]; empt
           ))}
         </ul>
       ) : (
-        <p className="text-[13px] text-muted">{empty}</p>
+        <p className="text-[15px] text-muted">{empty}</p>
       )}
     </div>
   );
@@ -251,21 +251,21 @@ function Detail({ id, editable, owner, onEdit, onChanged, onClose }: { id: strin
     >
       <div className="space-y-4">
         <FunnelBar f={c.funnel} />
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
           <span>Reply rate {c.rates.reply}%</span>
           <span>Meeting rate {c.rates.meeting}%</span>
           <span>Win rate {c.rates.win}%</span>
           <span>{c.funnel.positive} interested replies</span>
           <span>{c.funnel.lost} lost</span>
         </div>
-        <div className="flex flex-wrap gap-1.5 text-[12px]">
+        <div className="flex flex-wrap gap-1.5 text-[13px]">
           {r.countries.map((x) => <Badge key={x}>{flag(x)} {x}</Badge>)}
           {r.leadTypes.map((x) => <Badge key={x}>{TYPE_META[x as keyof typeof TYPE_META]?.label ?? x}</Badge>)}
           {r.categories.map((x) => <Badge key={x}>{CATEGORY_LABEL[x as keyof typeof CATEGORY_LABEL] ?? x}</Badge>)}
           {r.keywords.map((x) => <Badge key={x} tone="accent">{x}</Badge>)}
           <Badge>score {r.minScore}+</Badge>
         </div>
-        {c.notes && <p className="whitespace-pre-line rounded-lg border border-line bg-bg p-2.5 text-[12px] text-muted">{c.notes}</p>}
+        {c.notes && <p className="whitespace-pre-line rounded-lg border border-line bg-bg p-2.5 text-[13px] text-muted">{c.notes}</p>}
         <div className="grid gap-4 lg:grid-cols-2">
           <LeadList title="Best next leads" rows={d.next} empty="No untouched leads fit the rules. Widen them, or wait for new leads." />
           <LeadList title="In progress" rows={d.active} empty="Nobody contacted yet in this campaign." />
@@ -288,16 +288,16 @@ function WhatWorks() {
           <Lightbulb size={15} /> What works
         </span>
       }
-      sub={`From outcomes so far: ${d.overall.contacted} leads contacted, ${d.overall.replied} replied (${d.overall.rate}%). Segments are compared with that average; small samples are not judged.`}
+      sub={`${d.overall.contacted} contacted · ${d.overall.replied} replied (${d.overall.rate}%)`}
     >
       <ul className="space-y-1.5">
         {d.insights.map((i, k) => (
-          <li key={k} className="flex items-start gap-2 text-[13px]">
+          <li key={k} className="flex items-start gap-2 text-[15px]">
             {i.kind === "works" ? <TrendingUp size={14} className="mt-0.5 shrink-0 text-success" /> : i.kind === "weak" ? <TrendingDown size={14} className="mt-0.5 shrink-0 text-danger" /> : <Lightbulb size={14} className="mt-0.5 shrink-0 text-muted" />}
             <span className={i.kind === "thin" ? "text-muted" : ""}>{i.text}</span>
           </li>
         ))}
-        {!d.insights.length && <li className="text-[13px] text-muted">No segment stands out from the average yet.</li>}
+        {!d.insights.length && <li className="text-[15px] text-muted">No segment stands out from the average yet.</li>}
       </ul>
     </Card>
   );
@@ -319,10 +319,10 @@ export function CampaignsPage() {
   return (
     <div className="mx-auto max-w-[1040px] space-y-4">
       <div className="grid grid-cols-3 gap-3">
-        {([["Interested replies", t.positive], ["Meetings", t.meetings], ["Won", t.won]] as const).map(([label, v]) => (
-          <div key={label} className="rounded-xl border border-line bg-surface p-4">
+        {([["Interested", t.positive], ["Meetings", t.meetings], ["Won", t.won]] as const).map(([label, v]) => (
+          <div key={label} className="rounded-xl border border-line bg-surface px-4 py-3">
             <div className="text-[26px] font-semibold tabular-nums">{v}</div>
-            <div className="text-[12px] text-muted">{label} · all leads</div>
+            <div className="text-[13px] text-muted">{label}</div>
           </div>
         ))}
       </div>
@@ -346,7 +346,7 @@ export function CampaignsPage() {
         <EmptyState
           icon={<Target size={18} />}
           title="No campaigns yet"
-          text="Pick one niche and one offer, e.g. “Swiss fintech — mobile apps”. Scoutline shows how many leads fit, tracks replies, meetings and wins for it, and the agents work on it first."
+          text="One niche and one offer, e.g. “Swiss fintech — mobile apps”. The agents work on it first."
           action={editable ? <button className={btnPrimary} onClick={() => setEditing("new")}><Plus size={14} /> New campaign</button> : undefined}
         />
       ) : (
@@ -361,8 +361,8 @@ export function CampaignsPage() {
           }
         >
           <div className="overflow-x-auto">
-            <table className="w-full text-[13px]">
-              <thead className="text-left text-[12px] text-faint">
+            <table className="w-full text-[15px]">
+              <thead className="text-left text-[13px] text-faint">
                 <tr>
                   <th className="py-1.5 pr-3 font-normal">Campaign</th>
                   {["Matched", "Contacted", "Replied", "Meetings", "Won", "Reply rate"].map((h) => (

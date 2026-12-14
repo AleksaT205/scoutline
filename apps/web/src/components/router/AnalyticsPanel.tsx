@@ -44,9 +44,9 @@ type Dim = (typeof DIMS)[number][0];
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-xl border border-line bg-surface px-4 py-3">
-      <div className="text-[12px] text-muted">{label}</div>
-      <div className="num mt-1 text-[20px] font-semibold leading-tight tracking-tight">{value}</div>
-      {hint && <div className="mt-0.5 text-[12px] text-faint">{hint}</div>}
+      <div className="text-[13px] text-muted">{label}</div>
+      <div className="num mt-1 text-[22px] font-semibold leading-tight tracking-tight">{value}</div>
+      {hint && <div className="mt-0.5 text-[13px] text-faint">{hint}</div>}
     </div>
   );
 }
@@ -94,9 +94,9 @@ export function AnalyticsPanel({ clients }: { clients: Array<{ id: string; name:
 
       <Card title="Speed and reliability" sub="First byte = how fast an answer starts; total = until the last token. Fallback = the group failed and LiteLLM used the next one.">
         <div className="-mx-4 overflow-x-auto sm:-mx-5">
-          <table className="w-full min-w-[620px] border-collapse text-[13px]">
+          <table className="w-full min-w-[620px] border-collapse text-[15px]">
             <thead>
-              <tr className="border-y border-line text-left text-[12px] text-faint">
+              <tr className="border-y border-line text-left text-[13px] text-faint">
                 <th className="px-4 py-2 font-medium sm:pl-5">Group</th>
                 <th className="px-2 py-2 text-right font-medium">Requests</th>
                 <th className="px-2 py-2 text-right font-medium">First byte p50 / p95</th>
@@ -133,7 +133,7 @@ export function AnalyticsPanel({ clients }: { clients: Array<{ id: string; name:
           </table>
         </div>
         {data && data.models.length > 0 && (
-          <details className="mt-3 text-[12px]">
+          <details className="mt-3 text-[13px]">
             <summary className="cursor-pointer text-muted">By actual model (LiteLLM)</summary>
             <ul className="mt-2 divide-y divide-line rounded-lg border border-line bg-bg">
               {data.models.map((m) => (
@@ -153,9 +153,9 @@ export function AnalyticsPanel({ clients }: { clients: Array<{ id: string; name:
 
       <Card title="Cost breakdown" actions={<Segmented value={dim} onChange={setDim} options={DIMS} className="max-w-full overflow-x-auto" />}>
         <div className="-mx-4 overflow-x-auto sm:-mx-5">
-          <table className="w-full min-w-[620px] border-collapse text-[13px]">
+          <table className="w-full min-w-[620px] border-collapse text-[15px]">
             <thead>
-              <tr className="border-y border-line text-left text-[12px] text-faint">
+              <tr className="border-y border-line text-left text-[13px] text-faint">
                 <th className="px-4 py-2 font-medium sm:pl-5">{DIMS.find(([k]) => k === dim)![1]}</th>
                 <th className="px-2 py-2 text-right font-medium">Requests</th>
                 <th className="px-2 py-2 text-right font-medium">Tokens</th>
@@ -185,7 +185,7 @@ export function AnalyticsPanel({ clients }: { clients: Array<{ id: string; name:
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-[12px] text-faint">
+        <p className="mt-3 text-[13px] text-faint">
           “Saved” compares with what the request would cost without routing: the requested model's list price (Anthropic prices as of {data?.pricesAsOf ?? "—"}), or a premium-model price for “auto”. Free tiers bill nothing.
         </p>
       </Card>
@@ -194,10 +194,10 @@ export function AnalyticsPanel({ clients }: { clients: Array<{ id: string; name:
         <div className="grid gap-4 lg:grid-cols-3">
           {shadowTotal > 0 && (
             <Card title="Shadow mode" sub="Requests were sent as asked; this is what the router would have done.">
-              <div className="num text-[20px] font-semibold">
-                {shadowChanged.toLocaleString()} <span className="text-[13px] font-normal text-muted">of {shadowTotal.toLocaleString()} would change</span>
+              <div className="num text-[22px] font-semibold">
+                {shadowChanged.toLocaleString()} <span className="text-[15px] font-normal text-muted">of {shadowTotal.toLocaleString()} would change</span>
               </div>
-              <ul className="mt-2 space-y-1 text-[12px]">
+              <ul className="mt-2 space-y-1 text-[13px]">
                 {data.shadow.map((s) => (
                   <li key={s.chosen + s.applied} className="flex items-center gap-1.5">
                     <GroupTag g={s.applied} /> → <GroupTag g={s.chosen} /> <span className="num ml-auto text-muted">{s.requests}</span>
@@ -208,7 +208,7 @@ export function AnalyticsPanel({ clients }: { clients: Array<{ id: string; name:
           )}
           {data.blocked.length > 0 && (
             <Card title="Blocked requests">
-              <ul className="space-y-1.5 text-[12px]">
+              <ul className="space-y-1.5 text-[13px]">
                 {data.blocked.map((b) => (
                   <li key={b.reason} className="flex gap-2">
                     <span className="min-w-0 flex-1 text-muted">{b.reason}</span>
@@ -220,8 +220,8 @@ export function AnalyticsPanel({ clients }: { clients: Array<{ id: string; name:
           )}
           {data.repeats.prompts > 0 && (
             <Card title="Repeated requests" sub="Identical requests sent more than once — the cache answers these for free.">
-              <div className="num text-[20px] font-semibold">
-                {data.repeats.extraRequests.toLocaleString()} <span className="text-[13px] font-normal text-muted">repeats of {data.repeats.prompts} prompts</span>
+              <div className="num text-[22px] font-semibold">
+                {data.repeats.extraRequests.toLocaleString()} <span className="text-[15px] font-normal text-muted">repeats of {data.repeats.prompts} prompts</span>
               </div>
             </Card>
           )}

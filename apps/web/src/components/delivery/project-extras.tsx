@@ -21,8 +21,8 @@ function Section({ icon, title, sub, actions, children }: { icon: React.ReactNod
         <span className="mt-0.5 text-accent">{icon}</span>
         {/* min-w: kad pored teksta nema mesta za radnje, radnje prelaze u novi red (tekst se ne lomi reč po reč) */}
         <div className="min-w-[190px] flex-1">
-          <h3 className="text-[14px] font-semibold">{title}</h3>
-          {sub && <p className="mt-0.5 text-[12px] text-muted">{sub}</p>}
+          <h3 className="text-[16px] font-semibold">{title}</h3>
+          {sub && <p className="mt-0.5 text-[13px] text-muted">{sub}</p>}
         </div>
         {actions}
       </div>
@@ -67,7 +67,7 @@ export function DocsCard({ projectId }: { projectId: string }) {
     <Section
       icon={<FileText size={15} />}
       title="Docs"
-      sub="How to run it, decisions, contacts. Pages marked “AI” are given to Claude when it works on this project. Don't store passwords here."
+      sub="Pages marked “AI” are given to Claude. No passwords here."
       actions={
         canEdit(user) && !edit ? (
           <button onClick={() => setEdit({ id: "", title: "", body: "", shareWithAi: true, updatedAt: "", updatedBy: null })} className={btnSm}>
@@ -79,9 +79,9 @@ export function DocsCard({ projectId }: { projectId: string }) {
       {edit ? (
         <div className="space-y-2">
           <input className={input} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} placeholder="Page title, e.g. “How to run locally”" autoFocus />
-          <textarea className={`${field} min-h-[220px] py-2 font-mono text-[13px]`} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} placeholder={"Markdown — e.g.\n## Setup\n1. pnpm install\n2. pnpm dev"} />
+          <textarea className={`${field} min-h-[220px] py-2 font-mono text-[15px]`} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} placeholder={"Markdown — e.g.\n## Setup\n1. pnpm install\n2. pnpm dev"} />
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 text-[13px] text-muted">
+            <label className="inline-flex items-center gap-1.5 text-[15px] text-muted">
               <input type="checkbox" checked={edit.shareWithAi} onChange={(e) => setEdit({ ...edit, shareWithAi: e.target.checked })} className="accent-[var(--accent)]" /> Give to Claude as context
             </label>
             <span className="ml-auto" />
@@ -94,15 +94,15 @@ export function DocsCard({ projectId }: { projectId: string }) {
           </div>
         </div>
       ) : list.length === 0 ? (
-        <p className="text-[13px] text-faint">{docs.data ? "No pages yet." : "Loading…"}</p>
+        <p className="text-[15px] text-faint">{docs.data ? "No pages yet." : "Loading…"}</p>
       ) : (
         <div className="grid gap-3 md:grid-cols-[200px_minmax(0,1fr)]">
           <ul className="flex gap-1 overflow-x-auto md:block md:space-y-0.5">
             {list.map((d) => (
               <li key={d.id} className="shrink-0">
-                <button onClick={() => setOpen(d.id)} className={`flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-[13px] ${(cur?.id ?? list[0]!.id) === d.id ? "bg-surface-2 text-fg" : "text-muted hover:text-fg"}`}>
+                <button onClick={() => setOpen(d.id)} className={`flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-[15px] ${(cur?.id ?? list[0]!.id) === d.id ? "bg-surface-2 text-fg" : "text-muted hover:text-fg"}`}>
                   <span className="truncate">{d.title}</span>
-                  {d.shareWithAi && <span className="ml-auto rounded bg-accent-soft px-1 text-[11px] text-accent">AI</span>}
+                  {d.shareWithAi && <span className="ml-auto rounded bg-accent-soft px-1 text-[12px] text-accent">AI</span>}
                 </button>
               </li>
             ))}
@@ -112,8 +112,8 @@ export function DocsCard({ projectId }: { projectId: string }) {
             return (
               <article className="min-w-0 rounded-lg border border-line bg-bg p-3">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <h4 className="text-[14px] font-semibold">{d.title}</h4>
-                  <span className="text-[12px] text-faint">
+                  <h4 className="text-[16px] font-semibold">{d.title}</h4>
+                  <span className="text-[13px] text-faint">
                     {d.updatedBy ?? "—"} · {ago(d.updatedAt)}
                   </span>
                   {canEdit(user) && (
@@ -136,7 +136,7 @@ export function DocsCard({ projectId }: { projectId: string }) {
                     </span>
                   )}
                 </div>
-                <div className="text-[13px] text-muted">{d.body ? <Md text={d.body} /> : <span className="text-faint">Empty page.</span>}</div>
+                <div className="text-[15px] text-muted">{d.body ? <Md text={d.body} /> : <span className="text-faint">Empty page.</span>}</div>
               </article>
             );
           })()}
@@ -163,17 +163,17 @@ export function ReleaseNotesCard({ projectId }: { projectId: string }) {
     <Section
       icon={<Sparkles size={15} />}
       title="Release notes"
-      sub="What got done — from merged pull requests and finished tasks. Polish it into client language and copy it into an email or the status update."
+      sub="From merged pull requests and finished tasks."
       actions={<Segmented value={days} onChange={setDays} options={[["7", "7 days"], ["14", "14 days"], ["30", "30 days"]]} />}
     >
       {!data.data ? (
         <div className="h-16 animate-pulse rounded-lg bg-surface-2" />
       ) : empty ? (
-        <p className="text-[13px] text-faint">Nothing merged or finished in this period.</p>
+        <p className="text-[15px] text-faint">Nothing merged or finished in this period.</p>
       ) : (
         <>
-          <div className={`rounded-lg border border-line bg-bg p-3 text-[13px] text-muted ${busy ? "opacity-50" : ""}`}>{polished ? <Md text={polished} /> : <Md text={plain} />}</div>
-          {err && <p className="mt-2 text-[12px] text-danger">{err}</p>}
+          <div className={`rounded-lg border border-line bg-bg p-3 text-[15px] text-muted ${busy ? "opacity-50" : ""}`}>{polished ? <Md text={polished} /> : <Md text={plain} />}</div>
+          {err && <p className="mt-2 text-[13px] text-danger">{err}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {canEdit(user) && (
               <>
@@ -192,7 +192,7 @@ export function ReleaseNotesCard({ projectId }: { projectId: string }) {
                     }
                   }}
                   disabled={busy}
-                  className="inline-flex h-[28px] items-center gap-1.5 rounded-md bg-accent-soft px-2.5 text-[12px] font-medium text-accent hover:opacity-90 disabled:opacity-60"
+                  className="inline-flex h-[34px] items-center gap-1.5 rounded-md bg-accent-soft px-2.5 text-[13px] font-medium text-accent hover:opacity-90 disabled:opacity-60"
                 >
                   {busy ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />} Polish with AI
                 </button>
@@ -256,7 +256,7 @@ export function SiteHealthCard({ projectId, onEdit }: { projectId: string; onEdi
       {!d ? (
         <div className="h-12 animate-pulse rounded-lg bg-surface-2" />
       ) : !d.url ? (
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-faint">
+        <div className="flex flex-wrap items-center gap-2 text-[15px] text-faint">
           No site address yet.
           {canEdit(user) && (
             <button onClick={onEdit} className="text-accent hover:underline">
@@ -266,16 +266,16 @@ export function SiteHealthCard({ projectId, onEdit }: { projectId: string; onEdi
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[15px]">
             <a href={d.url} target="_blank" rel="noreferrer" className="num truncate text-muted hover:text-fg">
               {d.url.replace(/^https?:\/\//, "")}
             </a>
             {d.last ? <Badge tone={d.last.ok ? "success" : "danger"}>{d.last.ok ? "Up" : "Down"}</Badge> : <Badge>Waiting for the first check</Badge>}
             {d.last?.ok && d.last.ms !== null && <span className="num text-muted">{d.last.ms} ms</span>}
             {d.uptime !== null && <span className="text-muted">Uptime 7 days: <b className="num text-fg">{d.uptime}%</b></span>}
-            {d.last && <span className="text-[12px] text-faint">checked {ago(d.last.at)}</span>}
+            {d.last && <span className="text-[13px] text-faint">checked {ago(d.last.at)}</span>}
           </div>
-          {d.last && !d.last.ok && d.last.error && <p className="mt-1.5 text-[12px] text-danger">{d.last.error}</p>}
+          {d.last && !d.last.ok && d.last.error && <p className="mt-1.5 text-[13px] text-danger">{d.last.error}</p>}
           {d.recent.length > 1 && (
             <div className="mt-3 flex h-6 items-end gap-[2px]" aria-label="Last checks">
               {d.recent.map((r, i) => (
@@ -354,7 +354,7 @@ export function InvoicesCard({ projectId }: { projectId: string }) {
     >
       {draft && (
         <div className="mb-3 space-y-2 rounded-lg border border-line bg-bg p-3">
-          <div className="text-[12px] text-faint">
+          <div className="text-[13px] text-faint">
             Period {fmtDay(draft.from)} – {fmtDay(draft.to)}
           </div>
           {draft.items.map((x, i) => (
@@ -363,7 +363,7 @@ export function InvoicesCard({ projectId }: { projectId: string }) {
               <input className={`${input} num`} inputMode="decimal" value={x.qty || ""} onChange={(e) => setLine(i, "qty", e.target.value)} placeholder="Qty" aria-label="Quantity" />
               <input className={input} value={x.unit} onChange={(e) => setLine(i, "unit", e.target.value)} placeholder="h" aria-label="Unit" />
               <input className={`${input} num`} inputMode="decimal" value={x.unitPrice || ""} onChange={(e) => setLine(i, "unitPrice", e.target.value)} placeholder="Price €" aria-label="Unit price in euros" />
-              <button onClick={() => setDraft({ ...draft, items: draft.items.filter((_, j) => j !== i) })} className="inline-grid size-[34px] place-items-center rounded-lg text-faint hover:text-danger" aria-label="Remove line">
+              <button onClick={() => setDraft({ ...draft, items: draft.items.filter((_, j) => j !== i) })} className="inline-grid size-[40px] place-items-center rounded-lg text-faint hover:text-danger" aria-label="Remove line">
                 <X size={14} />
               </button>
             </div>
@@ -371,14 +371,14 @@ export function InvoicesCard({ projectId }: { projectId: string }) {
           <button onClick={() => setDraft({ ...draft, items: [...draft.items, { description: "", qty: 1, unit: "pcs", unitPrice: 0 }] })} className={btnSm}>
             <Plus size={12} /> Add line
           </button>
-          <textarea className={`${field} min-h-[56px] py-2 text-[13px]`} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} placeholder="Note on the invoice (optional)" />
+          <textarea className={`${field} min-h-[56px] py-2 text-[15px]`} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} placeholder="Note on the invoice (optional)" />
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 text-[13px] text-muted">
+            <label className="inline-flex items-center gap-1.5 text-[15px] text-muted">
               Due in
               <input className={`${input} num w-16`} inputMode="numeric" value={draft.dueDays} onChange={(e) => setDraft({ ...draft, dueDays: Number(e.target.value) || 0 })} />
               days
             </label>
-            <span className="num ml-auto text-[14px] font-semibold">{eur(total(draft.items))}</span>
+            <span className="num ml-auto text-[16px] font-semibold">{eur(total(draft.items))}</span>
             <button onClick={() => setDraft(null)} className={btnSecondary}>
               Cancel
             </button>
@@ -386,15 +386,15 @@ export function InvoicesCard({ projectId }: { projectId: string }) {
               {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Create
             </button>
           </div>
-          {err && <p className="text-[12px] text-danger">{err}</p>}
+          {err && <p className="text-[13px] text-danger">{err}</p>}
         </div>
       )}
       {list.length === 0 && !draft ? (
-        <p className="text-[13px] text-faint">{q.data ? "No invoices yet." : q.error ?? "Loading…"}</p>
+        <p className="text-[15px] text-faint">{q.data ? "No invoices yet." : q.error ?? "Loading…"}</p>
       ) : (
         <ul className="divide-y divide-line">
           {list.map((inv) => (
-            <li key={inv.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-[13px]">
+            <li key={inv.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-[15px]">
               <span className="num font-medium">#{inv.number}</span>
               <span className="text-faint">{fmtDay(inv.issuedAt)}</span>
               <span className="num">{eur(inv.totalEur)}</span>
@@ -404,7 +404,7 @@ export function InvoicesCard({ projectId }: { projectId: string }) {
                   await teamFetch(`/delivery/invoices/${inv.id}`, { method: "PATCH", body: JSON.stringify({ status: e.target.value }) });
                   await q.reload();
                 }}
-                className={`h-[28px] rounded-md border border-line bg-bg px-1.5 text-[12px] ${inv.status === "paid" ? "text-success" : inv.status === "sent" ? "text-warning" : "text-muted"}`}
+                className={`h-[34px] rounded-md border border-line bg-bg px-1.5 text-[13px] ${inv.status === "paid" ? "text-success" : inv.status === "sent" ? "text-warning" : "text-muted"}`}
                 aria-label="Invoice status"
               >
                 <option value="draft">Draft</option>
@@ -458,7 +458,7 @@ function InvoicePrint({ id, onClose }: { id: string; onClose: () => void }) {
           Close
         </button>
       </div>
-      <div className="print-area mx-auto max-w-[800px] rounded-xl bg-white p-8 text-[13px] text-zinc-800 shadow-float sm:p-12 print:max-w-none print:rounded-none print:shadow-none">
+      <div className="print-area mx-auto max-w-[800px] rounded-xl bg-white p-8 text-[15px] text-zinc-800 shadow-float sm:p-12 print:max-w-none print:rounded-none print:shadow-none">
         {!d ? (
           <div className="h-40 animate-pulse rounded bg-zinc-100" />
         ) : (
@@ -466,28 +466,28 @@ function InvoicePrint({ id, onClose }: { id: string; onClose: () => void }) {
             <div className="flex flex-wrap items-start justify-between gap-6">
               <div>
                 {d.organization.logoUrl && <img src={d.organization.logoUrl} alt="" className="mb-2 h-10 w-auto" />}
-                <div className="text-[16px] font-semibold text-zinc-900">{d.organization.name || "Your company"}</div>
-                <div className="mt-1 whitespace-pre-line text-[12px] leading-relaxed text-zinc-500">{d.organization.invoiceDetails}</div>
-                <div className="text-[12px] text-zinc-500">{[d.organization.website, d.organization.email].filter(Boolean).join(" · ")}</div>
+                <div className="text-[18px] font-semibold text-zinc-900">{d.organization.name || "Your company"}</div>
+                <div className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-zinc-500">{d.organization.invoiceDetails}</div>
+                <div className="text-[13px] text-zinc-500">{[d.organization.website, d.organization.email].filter(Boolean).join(" · ")}</div>
               </div>
               <div className="text-right">
-                <div className="text-[20px] font-semibold tracking-tight text-zinc-900">Invoice</div>
+                <div className="text-[22px] font-semibold tracking-tight text-zinc-900">Invoice</div>
                 <div className="num mt-1 text-zinc-600">#{d.invoice.number}</div>
-                <div className="mt-2 text-[12px] text-zinc-500">Issued {fmtDay(d.invoice.issuedAt)}</div>
-                <div className="text-[12px] text-zinc-500">Due {fmtDay(d.invoice.dueAt)}</div>
+                <div className="mt-2 text-[13px] text-zinc-500">Issued {fmtDay(d.invoice.issuedAt)}</div>
+                <div className="text-[13px] text-zinc-500">Due {fmtDay(d.invoice.dueAt)}</div>
               </div>
             </div>
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               <div>
-                <div className="text-[11px] uppercase tracking-wider text-zinc-400">Bill to</div>
+                <div className="text-[12px] uppercase tracking-wider text-zinc-400">Bill to</div>
                 <div className="mt-1 font-medium text-zinc-900">{d.customer?.name ?? "—"}</div>
-                <div className="text-[12px] text-zinc-500">{[d.customer?.contactName, d.customer?.contactEmail, d.customer?.country].filter(Boolean).join(" · ")}</div>
+                <div className="text-[13px] text-zinc-500">{[d.customer?.contactName, d.customer?.contactEmail, d.customer?.country].filter(Boolean).join(" · ")}</div>
               </div>
               <div className="sm:text-right">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-400">Project</div>
+                <div className="text-[12px] uppercase tracking-wider text-zinc-400">Project</div>
                 <div className="mt-1 font-medium text-zinc-900">{d.project?.name ?? "—"}</div>
                 {d.invoice.periodFrom && d.invoice.periodTo && (
-                  <div className="text-[12px] text-zinc-500">
+                  <div className="text-[13px] text-zinc-500">
                     {fmtDay(d.invoice.periodFrom)} – {fmtDay(d.invoice.periodTo)}
                   </div>
                 )}
@@ -495,7 +495,7 @@ function InvoicePrint({ id, onClose }: { id: string; onClose: () => void }) {
             </div>
             <table className="mt-8 w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-zinc-200 text-[11px] uppercase tracking-wider text-zinc-400">
+                <tr className="border-b border-zinc-200 text-[12px] uppercase tracking-wider text-zinc-400">
                   <th className="py-2 font-normal">Description</th>
                   <th className="py-2 text-right font-normal">Qty</th>
                   <th className="py-2 text-right font-normal">Price</th>
@@ -517,11 +517,11 @@ function InvoicePrint({ id, onClose }: { id: string; onClose: () => void }) {
             </table>
             <div className="mt-4 flex justify-end">
               <div className="w-60 border-t-2 border-zinc-900 pt-2 text-right">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-400">Total</div>
-                <div className="num text-[20px] font-semibold text-zinc-900">{eur(d.invoice.totalEur)}</div>
+                <div className="text-[12px] uppercase tracking-wider text-zinc-400">Total</div>
+                <div className="num text-[22px] font-semibold text-zinc-900">{eur(d.invoice.totalEur)}</div>
               </div>
             </div>
-            {d.invoice.notes && <p className="mt-8 whitespace-pre-line text-[12px] text-zinc-500">{d.invoice.notes}</p>}
+            {d.invoice.notes && <p className="mt-8 whitespace-pre-line text-[13px] text-zinc-500">{d.invoice.notes}</p>}
           </>
         )}
       </div>

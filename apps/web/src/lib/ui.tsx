@@ -4,29 +4,30 @@ import { Check, ChevronDown } from "lucide-react";
 
 /**
  * Zajednički izgled kontrola — jedno mesto za sve stranice.
- * Dve veličine: md = 34px (glavna dugmad, polja, padajući meniji), sm = 28px (dugmad u redovima, čipovi, tabovi).
+ * Dve veličine: md = 40px (glavna dugmad, polja, padajući meniji), sm = 34px (dugmad u redovima, čipovi, tabovi).
  * Zaobljenje: md → rounded-lg, sm → rounded-md. Boje samo iz tokena (index.css).
  *
- * Veličine slova (samo ove): 11 oznake i brojači · 12 sporedni tekst i kontrole od 28px · 13 osnovni tekst i kontrole od 34px ·
- * 14 naslovi kartica, opis stranice i duži tekst · 16 naslovi dijaloga · 20 / 24 / 28 naslovi i velike brojke.
+ * Veličine slova (samo ove): 12 oznake i brojači · 13 sporedni tekst i kontrole od 34px · 15 osnovni tekst i kontrole od 40px ·
+ * 16 naslovi kartica i duži tekst · 18 naslovi dijaloga · 22 / 26 / 30 naslovi i velike brojke.
+ * Na telefonu su polja za unos 16px (index.css), da iOS ne uvećava stranicu pri kucanju.
  */
-export const btnPrimary = "inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-fg px-3.5 text-[13px] font-medium text-bg hover:opacity-90 disabled:opacity-40";
-export const btnSecondary = "inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3 text-[13px] font-medium hover:bg-surface-2 disabled:opacity-50";
-export const btnGhost = "inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50";
-export const btnDanger = "inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-danger px-3.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-40";
-export const btnSm = "inline-flex h-[28px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 text-[12px] font-medium hover:bg-surface-2 disabled:opacity-50";
-export const btnSmPrimary = "inline-flex h-[28px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-fg px-2.5 text-[12px] font-medium text-bg hover:opacity-90 disabled:opacity-40";
-/** Dugme samo sa ikonicom (34×34). */
-export const btnIcon = "inline-grid size-[34px] shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50";
+export const btnPrimary = "inline-flex h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-fg px-3.5 text-[15px] font-medium text-bg hover:opacity-90 disabled:opacity-40";
+export const btnSecondary = "inline-flex h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3 text-[15px] font-medium hover:bg-surface-2 disabled:opacity-50";
+export const btnGhost = "inline-flex h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[15px] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50";
+export const btnDanger = "inline-flex h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-danger px-3.5 text-[15px] font-medium text-white hover:opacity-90 disabled:opacity-40";
+export const btnSm = "inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 text-[13px] font-medium hover:bg-surface-2 disabled:opacity-50";
+export const btnSmPrimary = "inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-fg px-2.5 text-[13px] font-medium text-bg hover:opacity-90 disabled:opacity-40";
+/** Dugme samo sa ikonicom (40×40). */
+export const btnIcon = "inline-grid size-[40px] shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50";
 
-/** Polje bez visine (za textarea); `input` je polje od 34px. */
-export const field = "w-full rounded-lg border border-line bg-bg px-3 text-[13px] outline-none placeholder:text-faint focus:border-accent/60 disabled:opacity-60";
-export const input = `h-[34px] ${field}`;
-export const select = "h-[34px] rounded-lg border border-line bg-bg px-2 text-[13px] outline-none focus:border-accent/60 disabled:opacity-60";
+/** Polje bez visine (za textarea); `input` je polje od 40px. */
+export const field = "w-full rounded-lg border border-line bg-bg px-3 text-[15px] outline-none placeholder:text-faint focus:border-accent/60 disabled:opacity-60";
+export const input = `h-[40px] ${field}`;
+export const select = "h-[40px] rounded-lg border border-line bg-bg px-2 text-[15px] outline-none focus:border-accent/60 disabled:opacity-60";
 
 /** Prekidač (tabovi u okviru): okvir + dugme po stanju. */
 export const segWrap = "inline-flex rounded-lg border border-line bg-surface p-0.5";
-export const segItem = (on: boolean) => `inline-flex h-[28px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[12px] ${on ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`;
+export const segItem = (on: boolean) => `inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[13px] ${on ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`;
 
 export function Segmented<T extends string>({ value, onChange, options, full, className = "" }: { value: T; onChange: (v: T) => void; options: ReadonlyArray<readonly [T, ReactNode]>; full?: boolean; className?: string }) {
   return (
@@ -47,8 +48,8 @@ export function Card({ title, sub, actions, children, className = "" }: { title?
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            {title && <h2 className="text-[14px] font-semibold">{title}</h2>}
-            {sub && <p className="mt-0.5 text-[13px] text-muted">{sub}</p>}
+            {title && <h2 className="text-[16px] font-semibold">{title}</h2>}
+            {sub && <p className="mt-0.5 text-[15px] text-muted">{sub}</p>}
           </div>
           {actions}
         </div>
@@ -63,8 +64,8 @@ export function EmptyState({ icon, title, text, action }: { icon?: ReactNode; ti
   return (
     <div className="grid place-items-center rounded-xl border border-dashed border-line px-6 py-12 text-center">
       {icon && <div className="mb-2 text-faint">{icon}</div>}
-      <div className="text-[14px] font-medium">{title}</div>
-      {text && <p className="mt-1 max-w-md text-[13px] text-muted">{text}</p>}
+      <div className="text-[16px] font-medium">{title}</div>
+      {text && <p className="mt-1 max-w-md text-[15px] text-muted">{text}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -79,7 +80,7 @@ const TONES = {
 } as const;
 /** Oznaka stanja (pilula). */
 export function Badge({ tone = "neutral", children, className = "" }: { tone?: keyof typeof TONES; children: ReactNode; className?: string }) {
-  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-px text-[11px] font-medium ${TONES[tone]} ${className}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-px text-[12px] font-medium ${TONES[tone]} ${className}`}>{children}</span>;
 }
 
 // ── Padajuća lista ───────────────────────────────────────────────────────────
@@ -213,7 +214,7 @@ export function Select({ value, onChange, children, className = "", disabled, ti
           >
             {options.map((o, i) => (
               <Fragment key={`${o.value}:${i}`}>
-                {o.group && o.group !== options[i - 1]?.group && <div className="px-2 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wider text-faint">{o.group}</div>}
+                {o.group && o.group !== options[i - 1]?.group && <div className="px-2 pb-1 pt-1.5 text-[12px] font-medium uppercase tracking-wider text-faint">{o.group}</div>}
                 <button
                   type="button"
                   role="option"
@@ -223,14 +224,14 @@ export function Select({ value, onChange, children, className = "", disabled, ti
                   tabIndex={-1}
                   onMouseEnter={() => setHi(i)}
                   onClick={() => pick(o)}
-                  className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] disabled:opacity-40 ${i === hi ? "bg-surface-2 text-fg" : "text-muted"}`}
+                  className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[15px] disabled:opacity-40 ${i === hi ? "bg-surface-2 text-fg" : "text-muted"}`}
                 >
                   <span className="min-w-0 flex-1 truncate">{o.label}</span>
                   {i === current && <Check size={13} strokeWidth={2.5} className="shrink-0 text-accent" />}
                 </button>
               </Fragment>
             ))}
-            {options.length === 0 && <div className="px-2 py-1.5 text-[12px] text-faint">Nothing to choose</div>}
+            {options.length === 0 && <div className="px-2 py-1.5 text-[13px] text-faint">Nothing to choose</div>}
           </div>,
           document.body,
         )}

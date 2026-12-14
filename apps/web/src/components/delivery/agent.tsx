@@ -81,13 +81,13 @@ function UsageBar({ s }: { s: Summary }) {
   const Row = ({ label, w, weekly }: { label: string; w: { pct: number; resetsAt: string | null }; weekly?: boolean }) => (
     <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_4.5rem] items-center gap-3">
       <div className="min-w-0">
-        <div className="text-[13px] text-fg">{label}</div>
-        <div className="truncate text-[11px] text-faint">{resetIn(w.resetsAt, weekly)}</div>
+        <div className="text-[15px] text-fg">{label}</div>
+        <div className="truncate text-[12px] text-faint">{resetIn(w.resetsAt, weekly)}</div>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
         <div className={`h-full rounded-full ${w.pct >= 90 ? "bg-danger" : w.pct >= 70 ? "bg-warning" : "bg-accent"}`} style={{ width: `${Math.min(100, Math.max(w.pct ? 2 : 0, w.pct))}%` }} />
       </div>
-      <div className="num text-right text-[12px] text-muted">{w.pct}% used</div>
+      <div className="num text-right text-[13px] text-muted">{w.pct}% used</div>
     </div>
   );
   return (
@@ -99,24 +99,24 @@ function UsageBar({ s }: { s: Summary }) {
           {d.opusWeek && d.opusWeek.pct > 0 && <Row label="This week · Opus" w={d.opusWeek} weekly />}
         </>
       ) : d?.reason === "no_token" ? (
-        <div className="text-[12px] text-faint">Add your Claude Code token in Settings → Integrations — Claude runs only on your own subscription.</div>
+        <div className="text-[13px] text-faint">Add your Claude Code token in Settings → Integrations — Claude runs only on your own subscription.</div>
       ) : null}
       {/* Limiti plana (sesija / nedelja) dolaze samo ako ih Anthropic da za ovaj token; token iz `claude setup-token` ih ne dobija — tada samo pregled meseca */}
-      <div className="flex flex-wrap items-center gap-2 text-[11px] text-faint">
+      <div className="flex flex-wrap items-center gap-2 text-[12px] text-faint">
         <span>
           This month: {s.month.runs} tasks · {s.month.sessions} sessions · {s.month.merged} merged
         </span>
         {(s.sessions?.length ?? 0) > 0 && (
-          <button type="button" onClick={() => setShowSessions(!showSessions)} className="ml-auto text-[12px] text-muted hover:text-fg">
+          <button type="button" onClick={() => setShowSessions(!showSessions)} className="ml-auto text-[13px] text-muted hover:text-fg">
             {showSessions ? "Hide sessions" : "Sessions"}
           </button>
         )}
       </div>
       {showSessions && s.sessions && (
         <div className="max-h-[280px] overflow-auto rounded-lg border border-line bg-surface">
-          <table className="w-full min-w-[520px] text-[12px]">
+          <table className="w-full min-w-[520px] text-[13px]">
             <thead>
-              <tr className="text-left text-[11px] text-faint">
+              <tr className="text-left text-[12px] text-faint">
                 <th className="px-2 py-1.5 font-normal">When</th>
                 <th className="px-2 py-1.5 font-normal">Task</th>
                 <th className="px-2 py-1.5 font-normal">Who</th>
@@ -219,7 +219,7 @@ function ModelSelect({ value, onChange, className = "" }: { value: string; onCha
           /* ništa */
         }
       }}
-      className={`h-[34px] min-w-0 rounded-md border border-line bg-surface px-2 text-[13px] ${className}`}
+      className={`h-[40px] min-w-0 rounded-md border border-line bg-surface px-2 text-[15px] ${className}`}
       aria-label="Claude model"
       title="Model for this task. Opus is strongest (uses more of your subscription), Haiku is fastest."
     >
@@ -258,7 +258,7 @@ function EffortSelect({ value, onChange, className = "" }: { value: string; onCh
           /* ništa */
         }
       }}
-      className={`h-[34px] min-w-0 rounded-md border border-line bg-surface px-2 text-[13px] ${className}`}
+      className={`h-[40px] min-w-0 rounded-md border border-line bg-surface px-2 text-[15px] ${className}`}
       aria-label="Effort"
       title="How hard Claude thinks before working. Auto picks it from the task: questions → Low, normal work → Medium, redesigns and refactors → High. Higher = better results, slower, uses more of your subscription."
     >
@@ -271,7 +271,7 @@ function EffortSelect({ value, onChange, className = "" }: { value: string; onCh
   );
 }
 /** Dugme samo sa ikonicom, iste visine kao polja (34px). */
-const iconBtn = "inline-grid size-[34px] shrink-0 place-items-center rounded-md border border-line bg-surface text-muted hover:text-fg [&>span]:hidden";
+const iconBtn = "inline-grid size-[40px] shrink-0 place-items-center rounded-md border border-line bg-surface text-muted hover:text-fg [&>span]:hidden";
 const repoQ = (repo: string) => `repo=${encodeURIComponent(repo)}`;
 /** Pregled grane u StackBlitz-u (aplikacije sa build korakom). */
 export const previewUrl = (repo: string, branch: string) => `https://stackblitz.com/github/${repo}/tree/${encodeURIComponent(branch)}`;
@@ -327,28 +327,28 @@ export function LocalWorkDialog({ open, onClose, projectId, repo, issueId, promp
   }, [open, model, effort]);
   return (
     <Dialog open={open} onClose={onClose} title="Work locally with Claude Code" width={680}>
-      <div className="space-y-3 px-4 py-4 text-[13px]">
+      <div className="space-y-3 px-4 py-4 text-[15px]">
         <p className="text-muted">Claude Code runs on your computer, in your terminal — you talk to it directly and see the site live on localhost. When it's done it opens a pull request, and you merge it here into {d?.main ?? "main"}.</p>
         {err && <ErrorNote>{err}</ErrorNote>}
         {!d && !err && <div className="h-40 animate-pulse rounded-lg bg-surface-2" />}
         {d && (
           <>
-            <div className="flex flex-wrap items-center gap-2 text-[13px]">
+            <div className="flex flex-wrap items-center gap-2 text-[15px]">
               <span className="text-muted">Branch</span>
               <code className="num rounded bg-surface-2 px-1.5 py-0.5 text-fg">{d.branch}</code>
               <span className="text-faint">from {d.main}</span>
-              {d.task && <span className="rounded-full bg-accent-soft px-2 py-px text-[11px] text-accent">{d.task} → In progress</span>}
+              {d.task && <span className="rounded-full bg-accent-soft px-2 py-px text-[12px] text-accent">{d.task} → In progress</span>}
               <span className="ml-auto flex gap-2">
                 <ModelSelect value={model} onChange={setModel} />
                 <EffortSelect value={effort} onChange={setEffort} />
               </span>
             </div>
-            <ol className="list-decimal space-y-1 pl-5 text-[13px] text-muted">
+            <ol className="list-decimal space-y-1 pl-5 text-[15px] text-muted">
               <li>Copy the command and paste it into Terminal. It gets the code into <code className="num text-fg">{d.folder}</code>, creates the branch and starts Claude with the task and the project's plan.</li>
               <li>Work with Claude there. It starts a local preview (e.g. <code className="num">localhost:3000</code>) — open it and ask for changes.</li>
               <li>Say <b className="text-fg">“done, push and open the PR”</b>. The PR shows up in Scoutline (Code → Pull requests and on the task) — review, Preview, Merge → {d.main}. The task moves to Done.</li>
             </ol>
-            <pre className="num max-h-56 overflow-auto rounded-lg border border-line bg-bg p-3 text-[12px] leading-relaxed text-fg">{d.command.split("\n").slice(0, 5).join("\n")}{"\n"}…</pre>
+            <pre className="num max-h-56 overflow-auto rounded-lg border border-line bg-bg p-3 text-[13px] leading-relaxed text-fg">{d.command.split("\n").slice(0, 5).join("\n")}{"\n"}…</pre>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={async () => {
@@ -360,7 +360,7 @@ export function LocalWorkDialog({ open, onClose, projectId, repo, issueId, promp
               >
                 {copied ? <Check size={14} /> : <Play size={14} />} {copied ? "Copied — paste into Terminal" : "Copy command"}
               </button>
-              <span className="text-[12px] text-faint">Needs Git, the GitHub CLI signed in (<code className="num">gh auth login</code>) and Claude Code (<code className="num">claude</code>).</span>
+              <span className="text-[13px] text-faint">Needs Git, the GitHub CLI signed in (<code className="num">gh auth login</code>) and Claude Code (<code className="num">claude</code>).</span>
             </div>
           </>
         )}
@@ -396,19 +396,19 @@ export function ClaudeSetup({ projectId, repo, compact, quiet, chip }: { project
     }
   };
   if (s.error) return <ErrorNote>{s.error}</ErrorNote>;
-  if (!d) return quiet ? null : chip ? <span className="h-[28px] w-28 animate-pulse rounded-full bg-surface-2" /> : <div className="h-12 animate-pulse rounded-xl bg-surface-2" />;
+  if (!d) return quiet ? null : chip ? <span className="h-[34px] w-28 animate-pulse rounded-full bg-surface-2" /> : <div className="h-12 animate-pulse rounded-xl bg-surface-2" />;
   if (ready && quiet && !open) return null;
   if (ready && chip && !open)
     return (
-      <button onClick={() => setOpen(true)} className="inline-flex h-[28px] items-center gap-1.5 rounded-full bg-success-soft px-2.5 text-[12px] font-medium text-success hover:opacity-90" title="Claude is set up on this repo — click for details">
+      <button onClick={() => setOpen(true)} className="inline-flex h-[34px] items-center gap-1.5 rounded-full bg-success-soft px-2.5 text-[13px] font-medium text-success hover:opacity-90" title="Claude is set up on this repo — click for details">
         <Check size={12} strokeWidth={3} /> Claude ready
       </button>
     );
   if (ready && compact && !open)
     return (
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-success/30 bg-success-soft/40 px-3 py-2 text-[13px]">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-success/30 bg-success-soft/40 px-3 py-2 text-[15px]">
         <Check size={14} className="text-success" /> Claude is set up on <span className="num">{d.repo}</span>
-        <button onClick={() => setOpen(true)} className="ml-auto text-[12px] text-muted hover:text-fg">
+        <button onClick={() => setOpen(true)} className="ml-auto text-[13px] text-muted hover:text-fg">
           Details
         </button>
       </div>
@@ -417,8 +417,8 @@ export function ClaudeSetup({ projectId, repo, compact, quiet, chip }: { project
     <li className="flex items-start gap-2.5">
       <span className={`mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full ${ok ? "bg-success-soft text-success" : warn ? "bg-warning/15 text-warning" : "bg-danger/10 text-danger"}`}>{ok ? <Check size={11} strokeWidth={3} /> : <CircleAlert size={11} />}</span>
       <span className="min-w-0">
-        <span className="block text-[13px]">{title}</span>
-        {hint && <span className="block text-[12px] text-faint">{hint}</span>}
+        <span className="block text-[15px]">{title}</span>
+        {hint && <span className="block text-[13px] text-faint">{hint}</span>}
       </span>
     </li>
   );
@@ -426,13 +426,13 @@ export function ClaudeSetup({ projectId, repo, compact, quiet, chip }: { project
     <section className={`rounded-xl border border-line bg-surface p-4 ${chip ? "order-last w-full basis-full bg-bg" : ""}`}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Bot size={15} className="text-accent" />
-        <span className="text-[14px] font-semibold">Claude on {d.repo}</span>
-        <span className={`rounded-full px-2 py-px text-[11px] ${ready ? "bg-success-soft text-success" : "bg-warning/15 text-warning"}`}>{ready ? "Ready" : "Needs setup"}</span>
+        <span className="text-[16px] font-semibold">Claude on {d.repo}</span>
+        <span className={`rounded-full px-2 py-px text-[12px] ${ready ? "bg-success-soft text-success" : "bg-warning/15 text-warning"}`}>{ready ? "Ready" : "Needs setup"}</span>
         <button onClick={() => void s.reload()} className="ml-auto text-faint hover:text-fg" aria-label="Check again" title="Check again">
           <RefreshCw size={13} className={s.refreshing ? "animate-spin" : ""} />
         </button>
         {(compact || chip || quiet) && ready && (
-          <button onClick={() => setOpen(false)} className="text-[12px] text-muted hover:text-fg">
+          <button onClick={() => setOpen(false)} className="text-[13px] text-muted hover:text-fg">
             Hide
           </button>
         )}
@@ -469,13 +469,13 @@ export function ClaudeSetup({ projectId, repo, compact, quiet, chip }: { project
           <button onClick={() => void run()} disabled={busy || !d.access} className={btnPrimary}>
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Wrench size={14} />} Set up automatically
           </button>
-          <span className="text-[12px] text-faint">Writes the workflow file and the secret for you.</span>
+          <span className="text-[13px] text-faint">Writes the workflow file and the secret for you.</span>
         </div>
       )}
       {notes.length > 0 && (
         <ul className="mt-2 space-y-1">
           {notes.map((n) => (
-            <li key={n} className="text-[12px] text-warning">
+            <li key={n} className="text-[13px] text-warning">
               {n}
             </li>
           ))}
@@ -488,7 +488,7 @@ export function ClaudeSetup({ projectId, repo, compact, quiet, chip }: { project
 // ── Ask AI na projektu: „Build with Claude“ (radi u repou) ili „Ask“ (samo odgovara) ──
 export function ProjectAI({ projectId, hasRepo }: { projectId: string; hasRepo: boolean }) {
   const [mode, setMode] = useHashParam<"build" | "ask">("ai", hasRepo ? "build" : "ask", ["build", "ask"]);
-  const seg = (on: boolean) => `inline-flex h-[28px] flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-[12px] sm:flex-none ${on ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`;
+  const seg = (on: boolean) => `inline-flex h-[34px] flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] sm:flex-none ${on ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`;
   return (
     <div className="space-y-3">
       <div className="flex w-full rounded-lg border border-line bg-surface p-0.5 sm:inline-flex sm:w-auto">
@@ -499,7 +499,7 @@ export function ProjectAI({ projectId, hasRepo }: { projectId: string; hasRepo: 
           Ask a question
         </button>
       </div>
-      {mode === "ask" ? <AskPanel projectId={projectId} hasRepo={hasRepo} /> : hasRepo ? <BuildPanel projectId={projectId} /> : <div className="rounded-xl border border-dashed border-line px-6 py-12 text-center text-[13px] text-muted">Link a GitHub repo first (Code tab) — then Claude can make changes and open pull requests from here.</div>}
+      {mode === "ask" ? <AskPanel projectId={projectId} hasRepo={hasRepo} /> : hasRepo ? <BuildPanel projectId={projectId} /> : <div className="rounded-xl border border-dashed border-line px-6 py-12 text-center text-[15px] text-muted">Link a GitHub repo first (Code tab) — then Claude can make changes and open pull requests from here.</div>}
     </div>
   );
 }
@@ -553,8 +553,8 @@ function BuildPanel({ projectId }: { projectId: string }) {
       <section className="rounded-xl border border-line bg-surface">
         {(repos.data?.repos.length ?? 0) > 1 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-            <span className="text-[13px] text-muted">Repository</span>
-            <Select value={repo} onChange={(e) => (setRepo(e.target.value), setSel(null))} className="ml-auto h-[28px] rounded-md border border-line bg-bg px-2 text-[12px]" aria-label="Repository">
+            <span className="text-[15px] text-muted">Repository</span>
+            <Select value={repo} onChange={(e) => (setRepo(e.target.value), setSel(null))} className="ml-auto h-[34px] rounded-md border border-line bg-bg px-2 text-[13px]" aria-label="Repository">
               {repos.data!.repos.map((r) => (
                 <option key={r.full} value={r.full}>
                   {r.full}
@@ -581,7 +581,7 @@ function BuildPanel({ projectId }: { projectId: string }) {
                 onChange={(e) => setPrompt(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && (e.preventDefault(), void start())}
                 placeholder="What should Claude build or fix? e.g. “Add a contact page with a map and opening hours, mobile friendly.” — paste a screenshot with ⌘V, or talk"
-                className="h-24 w-full resize-none rounded-lg border border-line bg-bg px-3 pb-10 pt-2 text-[14px] outline-none placeholder:text-faint focus:border-accent/60"
+                className="h-24 w-full resize-none rounded-lg border border-line bg-bg px-3 pb-10 pt-2 text-[16px] outline-none placeholder:text-faint focus:border-accent/60"
               />
               <VoiceButton value={prompt} onChange={setPrompt} size="sm" className="absolute bottom-2 right-2" />
             </div>
@@ -605,10 +605,10 @@ function BuildPanel({ projectId }: { projectId: string }) {
                 </button>
               </div>
             </div>
-            <p className="mt-2 text-[12px] leading-snug text-faint">
+            <p className="mt-2 text-[13px] leading-snug text-faint">
               <span className="hidden sm:inline">⌘ Enter to start · </span>Runs on your Claude subscription via GitHub Actions — usually 3–15 min.
             </p>
-            {note && <p className="mt-1.5 text-[12px] text-muted">{note}</p>}
+            {note && <p className="mt-1.5 text-[13px] text-muted">{note}</p>}
             {error && (
               <div className="mt-2">
                 <ErrorNote>{error}</ErrorNote>
@@ -628,18 +628,18 @@ function BuildPanel({ projectId }: { projectId: string }) {
             ))}
           </div>
         ) : runs.data.runs.length === 0 ? (
-          <div className="px-4 py-10 text-center text-[13px] text-faint">No Claude tasks yet. Describe one above — you'll follow it here.</div>
+          <div className="px-4 py-10 text-center text-[15px] text-faint">No Claude tasks yet. Describe one above — you'll follow it here.</div>
         ) : (
           <ul className="divide-y divide-line">
             {runs.data.runs.map((r) => (
               <li key={r.id}>
                 <button onClick={() => setSel(sel === r.id ? null : r.id)} className={`flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left hover:bg-surface-2 ${sel === r.id ? "bg-surface-2" : ""}`}>
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{r.title}</span>
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-px text-[11px] ${STATUS[r.status].cls}`}>
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{r.title}</span>
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-px text-[12px] ${STATUS[r.status].cls}`}>
                     {r.status === "working" && <Loader2 size={10} className="animate-spin" />}
                     {STATUS[r.status].label}
                   </span>
-                  <span className="w-full text-[12px] text-faint sm:w-auto">
+                  <span className="w-full text-[13px] text-faint sm:w-auto">
                     {r.by ?? "—"} · {ago(r.createdAt)}
                     {r.model && r.model !== "default" ? ` · ${r.model[0]!.toUpperCase()}${r.model.slice(1)}` : ""}
                     {r.minutes ? ` · ${r.minutes} min` : ""}
@@ -730,13 +730,13 @@ function RunThread({ projectId, repo, run, onChanged, onDeleted }: { projectId: 
   return (
     <div className="space-y-3 border-t border-line bg-bg px-4 py-3">
       {pr && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[15px]">
           {pr.state === "merged" ? <GitMerge size={14} className="text-accent" /> : <GitPullRequest size={14} className={pr.state === "open" ? "text-success" : "text-faint"} />}
           <a href={pr.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 basis-[60%] truncate hover:underline">
             <span className="num text-faint">#{pr.number}</span> {pr.title ?? pr.branch}
           </a>
           <PreviewButton projectId={projectId} repo={repo} branch={pr.branch} />
-          <a href={previewUrl(repo, pr.branch)} target="_blank" rel="noreferrer" className="text-[12px] text-muted hover:text-fg" title="For apps with a build step (React, Next…)">
+          <a href={previewUrl(repo, pr.branch)} target="_blank" rel="noreferrer" className="text-[13px] text-muted hover:text-fg" title="For apps with a build step (React, Next…)">
             StackBlitz ↗
           </a>
           {pr.state !== "open" && pr.branchExists && canEdit(user) && (
@@ -773,7 +773,7 @@ function RunThread({ projectId, repo, run, onChanged, onDeleted }: { projectId: 
         {messages.map((m) =>
           m.role === "assistant" ? (
             <div key={m.id} className="max-w-[95%] rounded-2xl rounded-bl-md border border-line bg-surface px-3.5 py-2">
-              <div className="mb-1 flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted">
+              <div className="mb-1 flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted">
                 <Bot size={12} className="text-accent" /> Claude · {ago(m.createdAt)}
                 {m.meta.ms ? <span>· took {fmtMin(m.meta.ms)}</span> : null}
                 {m.meta.ok === false && <span className="text-danger">· stopped</span>}
@@ -783,11 +783,11 @@ function RunThread({ projectId, repo, run, onChanged, onDeleted }: { projectId: 
                   </a>
                 )}
               </div>
-              <div className="text-[13px]">
+              <div className="text-[15px]">
                 <Md text={tidy(m.body)} />
               </div>
               {(m.meta.commits?.length || m.meta.steps?.length) ? (
-                <details className="mt-1.5 text-[12px] text-muted">
+                <details className="mt-1.5 text-[13px] text-muted">
                   <summary className="cursor-pointer select-none hover:text-fg">
                     {[m.meta.commits?.length ? `${m.meta.commits.length} commit${m.meta.commits.length > 1 ? "s" : ""}` : "", m.meta.steps?.length ? `${m.meta.steps.length} steps` : ""].filter(Boolean).join(" · ")}
                   </summary>
@@ -801,7 +801,7 @@ function RunThread({ projectId, repo, run, onChanged, onDeleted }: { projectId: 
                     </ul>
                   ) : null}
                   {m.meta.steps?.length ? (
-                    <ul className="num mt-1.5 max-h-40 space-y-0.5 overflow-y-auto text-[11px] text-faint">
+                    <ul className="num mt-1.5 max-h-40 space-y-0.5 overflow-y-auto text-[12px] text-faint">
                       {m.meta.steps.map((st, k) => (
                         <li key={k} className="truncate">
                           {st}
@@ -818,8 +818,8 @@ function RunThread({ projectId, repo, run, onChanged, onDeleted }: { projectId: 
               )}
             </div>
           ) : (
-            <div key={m.id} className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2 text-[13px]">
-              <div className="mb-0.5 text-[11px] text-muted">
+            <div key={m.id} className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2 text-[15px]">
+              <div className="mb-0.5 text-[12px] text-muted">
                 {m.author ?? "You"} · {ago(m.createdAt)}
               </div>
               {(() => {
@@ -836,7 +836,7 @@ function RunThread({ projectId, repo, run, onChanged, onDeleted }: { projectId: 
         )}
         {!t.data && <div className="h-16 animate-pulse rounded-lg bg-surface-2" />}
         {working && (
-          <div className="inline-flex items-center gap-2 text-[13px] text-muted">
+          <div className="inline-flex items-center gap-2 text-[15px] text-muted">
             <Loader2 size={13} className="animate-spin" /> Claude is working — this updates by itself.
           </div>
         )}
@@ -857,7 +857,7 @@ function RunThread({ projectId, repo, run, onChanged, onDeleted }: { projectId: 
             </div>
           )}
           <div className="relative w-full min-w-0 sm:w-auto sm:flex-1">
-            <input value={reply} onPaste={att.onPaste} onChange={(e) => setReply(e.target.value)} placeholder={pr?.state === "open" ? "Ask Claude to change something in this PR…" : "Reply to Claude — e.g. “go ahead and build it”"} className="h-[34px] w-full min-w-0 rounded-lg border border-line bg-surface pl-3 pr-[72px] text-[13px] outline-none placeholder:text-faint focus:border-accent/60" />
+            <input value={reply} onPaste={att.onPaste} onChange={(e) => setReply(e.target.value)} placeholder={pr?.state === "open" ? "Ask Claude to change something in this PR…" : "Reply to Claude — e.g. “go ahead and build it”"} className="h-[40px] w-full min-w-0 rounded-lg border border-line bg-surface pl-3 pr-[72px] text-[15px] outline-none placeholder:text-faint focus:border-accent/60" />
             <VoiceButton value={reply} onChange={setReply} size="sm" className="absolute right-1 top-1/2 -translate-y-1/2" />
           </div>
           <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
@@ -870,8 +870,8 @@ function RunThread({ projectId, repo, run, onChanged, onDeleted }: { projectId: 
           </div>
         </form>
       )}
-      {msg && <p className={`text-[12px] ${msg.ok ? "text-success" : "text-danger"}`}>{msg.text}</p>}
-      <div className="flex flex-wrap items-center gap-3 text-[12px] text-faint">
+      {msg && <p className={`text-[13px] ${msg.ok ? "text-success" : "text-danger"}`}>{msg.text}</p>}
+      <div className="flex flex-wrap items-center gap-3 text-[13px] text-faint">
         {t.data?.run.jobUrl && (
           <a href={t.data.run.jobUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-fg">
             Job log <ExternalLink size={11} />

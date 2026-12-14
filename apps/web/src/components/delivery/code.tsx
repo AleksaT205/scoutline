@@ -73,21 +73,21 @@ function ActivityChart({ weeks: all }: { weeks: Insights["weeks"] }) {
     <section className="rounded-xl border border-line bg-surface p-4">
       <div className="mb-3 flex flex-wrap items-start gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <div className="text-[13px] font-semibold">Activity per week</div>
+          <div className="text-[15px] font-semibold">Activity per week</div>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <span>
-              <span className="num text-[20px] font-semibold leading-none">{sum("commits")}</span> <span className="text-[12px] text-muted">commits</span>
+              <span className="num text-[22px] font-semibold leading-none">{sum("commits")}</span> <span className="text-[13px] text-muted">commits</span>
             </span>
             <span>
-              <span className="num text-[20px] font-semibold leading-none">{sum("merged")}</span> <span className="text-[12px] text-muted">PRs merged</span>
+              <span className="num text-[22px] font-semibold leading-none">{sum("merged")}</span> <span className="text-[13px] text-muted">PRs merged</span>
             </span>
-            <span className="text-[12px] text-muted">
+            <span className="text-[13px] text-muted">
               <span className="num text-fg">{sum("opened")}</span> opened
             </span>
           </div>
-          <div className="mt-0.5 text-[12px] text-faint">{cur ? `Week of ${label(cur.week)}` : weeks[0] ? `Since ${label(weeks[0].week)}` : "\u00a0"}</div>
+          <div className="mt-0.5 text-[13px] text-faint">{cur ? `Week of ${label(cur.week)}` : weeks[0] ? `Since ${label(weeks[0].week)}` : "\u00a0"}</div>
         </div>
-        <span className="ml-auto inline-flex items-center gap-3 pt-0.5 text-[11px] text-faint">
+        <span className="ml-auto inline-flex items-center gap-3 pt-0.5 text-[12px] text-faint">
           <span className="inline-flex items-center gap-1">
             <span className="size-2 rounded-sm bg-accent" /> commits
           </span>
@@ -109,14 +109,14 @@ function ActivityChart({ weeks: all }: { weeks: Insights["weeks"] }) {
           >
             {(["commits", "merged"] as const).map((k) => (
               <span key={k} className="flex h-full w-full max-w-[14px] flex-col items-center justify-end">
-                {few && w[k] > 0 && <span className="num mb-0.5 text-[11px] leading-none text-muted">{w[k]}</span>}
+                {few && w[k] > 0 && <span className="num mb-0.5 text-[12px] leading-none text-muted">{w[k]}</span>}
                 <span className={`w-full rounded-t-[3px] ${k === "commits" ? "bg-accent" : "bg-line-2"}`} style={{ height: `${w[k] ? Math.max(3, (w[k] / max) * 82) : 0}%` }} />
               </span>
             ))}
           </button>
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[11px] text-faint">
+      <div className="mt-1.5 flex justify-between text-[12px] text-faint">
         <span>{weeks[0] ? label(weeks[0].week) : ""}</span>
         <span>this week</span>
       </div>
@@ -129,7 +129,7 @@ function InsightsView({ projectId }: { projectId: string }) {
   const { data, error } = useLoad<Insights>(`/delivery/projects/${projectId}/insights${fresh ? `?fresh=1&t=${fresh}` : ""}`);
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!data) return <div className="h-48 animate-pulse rounded-xl bg-surface-2" />;
-  if (!data.configured) return <p className="text-[13px] text-muted">Add a GitHub repo to the project to see activity.</p>;
+  if (!data.configured) return <p className="text-[15px] text-muted">Add a GitHub repo to the project to see activity.</p>;
   const max = Math.max(1, ...data.weeks.map((w) => Math.max(w.commits, w.opened + w.merged)));
   const t = data.totals;
   return (
@@ -144,27 +144,27 @@ function InsightsView({ projectId }: { projectId: string }) {
           ["CI passing", t.ciSuccessPct === null ? "—" : `${t.ciSuccessPct}%`],
         ].map(([l, v]) => (
           <div key={String(l)} className="rounded-xl border border-line bg-surface px-3 py-3">
-            <div className="truncate text-[12px] text-muted">{l}</div>
-            <div className="num mt-1 text-[20px] font-semibold">{v}</div>
+            <div className="truncate text-[13px] text-muted">{l}</div>
+            <div className="num mt-1 text-[22px] font-semibold">{v}</div>
           </div>
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <ActivityChart weeks={data.weeks} />
         <section className="rounded-xl border border-line bg-surface p-4">
-          <div className="mb-2 text-[13px] font-semibold">Who's shipping</div>
+          <div className="mb-2 text-[15px] font-semibold">Who's shipping</div>
           <ul className="space-y-1.5">
             {data.people.map((p) => (
-              <li key={p.login} className="flex items-center gap-2 text-[13px]">
+              <li key={p.login} className="flex items-center gap-2 text-[15px]">
                 <span className="min-w-0 flex-1 truncate">{p.login}</span>
                 <span className="num text-muted">{p.commits} commits</span>
                 <span className="num text-faint">{p.prs} PRs</span>
               </li>
             ))}
-            {data.people.length === 0 && <li className="text-[13px] text-faint">No activity in the last 12 weeks.</li>}
+            {data.people.length === 0 && <li className="text-[15px] text-faint">No activity in the last 12 weeks.</li>}
           </ul>
           {data.lastRun && (
-            <a href={data.lastRun.url} target="_blank" rel="noreferrer" className="mt-3 flex items-center gap-2 border-t border-line pt-2 text-[12px] text-muted hover:text-fg">
+            <a href={data.lastRun.url} target="_blank" rel="noreferrer" className="mt-3 flex items-center gap-2 border-t border-line pt-2 text-[13px] text-muted hover:text-fg">
               {data.lastRun.conclusion === "success" ? <Check size={13} className="text-success" /> : <CircleAlert size={13} className="text-warning" />}
               Last CI: {data.lastRun.name} · {data.lastRun.conclusion} · {ago(data.lastRun.at)}
             </a>
@@ -173,29 +173,29 @@ function InsightsView({ projectId }: { projectId: string }) {
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-line bg-surface p-4">
-          <div className="mb-2 text-[13px] font-semibold">Pull requests waiting longest</div>
+          <div className="mb-2 text-[15px] font-semibold">Pull requests waiting longest</div>
           <ul className="space-y-1.5">
             {data.openPrs.slice(0, 8).map((p) => (
               <li key={`${p.repo}#${p.number}`}>
-                <a href={p.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-[13px] hover:text-fg">
+                <a href={p.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-[15px] hover:text-fg">
                   <GitPullRequest size={13} className={p.draft ? "text-faint" : "text-success"} />
                   <span className="min-w-0 flex-1 truncate text-muted">{p.title}</span>
-                  <span className={`num shrink-0 text-[12px] ${p.ageDays > 7 ? "text-warning" : "text-faint"}`}>{p.ageDays}d</span>
+                  <span className={`num shrink-0 text-[13px] ${p.ageDays > 7 ? "text-warning" : "text-faint"}`}>{p.ageDays}d</span>
                 </a>
               </li>
             ))}
-            {data.openPrs.length === 0 && <li className="text-[13px] text-faint">No open pull requests.</li>}
+            {data.openPrs.length === 0 && <li className="text-[15px] text-faint">No open pull requests.</li>}
           </ul>
         </section>
         <section className="rounded-xl border border-line bg-surface p-4">
-          <div className="mb-2 text-[13px] font-semibold">Milestones</div>
+          <div className="mb-2 text-[15px] font-semibold">Milestones</div>
           <ul className="space-y-2.5">
             {data.milestones.map((m) => {
               const total = m.open + m.closed;
               const pct = total ? Math.round((m.closed / total) * 100) : 0;
               return (
                 <li key={`${m.repo}:${m.title}`}>
-                  <div className="mb-1 flex items-baseline justify-between text-[13px]">
+                  <div className="mb-1 flex items-baseline justify-between text-[15px]">
                     <span className="truncate">{m.title}</span>
                     <span className="num text-muted">
                       {pct}% · {m.closed}/{total}
@@ -208,11 +208,11 @@ function InsightsView({ projectId }: { projectId: string }) {
                 </li>
               );
             })}
-            {data.milestones.length === 0 && <li className="text-[13px] text-faint">No open milestones on GitHub.</li>}
+            {data.milestones.length === 0 && <li className="text-[15px] text-faint">No open milestones on GitHub.</li>}
           </ul>
         </section>
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-faint">
+      <div className="flex flex-wrap items-center gap-2 text-[13px] text-faint">
         From GitHub · {data.repos.join(", ")} · updated {ago(data.at)}
         <button onClick={() => setFresh(Date.now())} className="inline-flex items-center gap-1 text-muted hover:text-fg">
           <RefreshCw size={11} /> Refresh
@@ -313,7 +313,7 @@ function PullsView({ projectId, repo }: { projectId: string; repo: string }) {
         ))}
       </div>
       {canEdit(user) && (
-        <label className="inline-flex items-center gap-1.5 text-[12px] text-muted" title="After a merge, the PR's branch is deleted on GitHub (never the main or a protected branch)">
+        <label className="inline-flex items-center gap-1.5 text-[13px] text-muted" title="After a merge, the PR's branch is deleted on GitHub (never the main or a protected branch)">
           <input
             type="checkbox"
             checked={delBranch}
@@ -337,16 +337,16 @@ function PullsView({ projectId, repo }: { projectId: string; repo: string }) {
   return (
     <div className="space-y-2">
       {filters}
-      {msg && <div className={`rounded-lg border px-3 py-2 text-[13px] ${msg.ok ? "border-success/40 bg-success-soft text-success" : "border-danger/40 bg-danger/10 text-danger"}`}>{msg.text}</div>}
+      {msg && <div className={`rounded-lg border px-3 py-2 text-[15px] ${msg.ok ? "border-success/40 bg-success-soft text-success" : "border-danger/40 bg-danger/10 text-danger"}`}>{msg.text}</div>}
       {list.map((p) => (
         <div key={p.number} className={`rounded-xl border border-line bg-surface p-3 ${p.state && p.state !== "open" ? "opacity-90" : ""}`}>
           <div className="flex items-start gap-2.5">
             {p.state === "merged" ? <GitMerge size={15} className="mt-0.5 shrink-0 text-accent" /> : <GitPullRequest size={15} className={`mt-0.5 shrink-0 ${p.state === "closed" ? "text-danger" : p.draft ? "text-faint" : "text-success"}`} />}
             <div className="min-w-0 flex-1">
-              <a href={p.url} target="_blank" rel="noreferrer" className="block truncate text-[14px] font-medium hover:underline">
+              <a href={p.url} target="_blank" rel="noreferrer" className="block truncate text-[16px] font-medium hover:underline">
                 {p.title}
               </a>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
                 <span className="num">#{p.number}</span>
                 {p.issueKey && <span className="num rounded bg-accent-soft px-1.5 text-accent">{p.issueKey}</span>}
                 <span>
@@ -354,20 +354,20 @@ function PullsView({ projectId, repo }: { projectId: string; repo: string }) {
                 </span>
                 <PreviewButton projectId={projectId} repo={repo} branch={p.branch} className="inline-flex items-center gap-1 text-accent hover:underline disabled:opacity-50" />
                 {p.draft && <span className="text-faint">draft</span>}
-                {p.state === "merged" && <span className="rounded-full bg-accent-soft px-2 py-px text-[11px] text-accent">merged {p.mergedAt ? ago(p.mergedAt) : ""}</span>}
-                {p.state === "closed" && <span className="rounded-full bg-danger/10 px-2 py-px text-[11px] text-danger">closed {p.closedAt ? ago(p.closedAt) : ""}</span>}
+                {p.state === "merged" && <span className="rounded-full bg-accent-soft px-2 py-px text-[12px] text-accent">merged {p.mergedAt ? ago(p.mergedAt) : ""}</span>}
+                {p.state === "closed" && <span className="rounded-full bg-danger/10 px-2 py-px text-[12px] text-danger">closed {p.closedAt ? ago(p.closedAt) : ""}</span>}
                 {p.state && p.state !== "open" && (p.branchExists ? (
                   canEdit(user) && (
-                    <button onClick={() => void deleteBranch(p)} disabled={!!busy} className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-px text-[11px] text-muted hover:border-danger/50 hover:text-danger disabled:opacity-50">
+                    <button onClick={() => void deleteBranch(p)} disabled={!!busy} className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-px text-[12px] text-muted hover:border-danger/50 hover:text-danger disabled:opacity-50">
                       {busy === `${p.number}:delete` ? <Loader2 size={10} className="animate-spin" /> : <Trash2 size={10} />} Delete branch
                     </button>
                   )
                 ) : (
-                  <span className="text-[11px] text-faint">branch deleted</span>
+                  <span className="text-[12px] text-faint">branch deleted</span>
                 ))}
               </div>
               {(p.state ?? "open") === "open" && (
-              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px]">
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px]">
                 {p.checks && p.checks.total > 0 ? (
                   <span className={p.checks.failed ? "text-danger" : p.checks.pending ? "text-warning" : "text-success"}>
                     {p.checks.failed ? `✕ ${p.checks.failed} check(s) failed` : p.checks.pending ? `● ${p.checks.pending} check(s) running` : `✓ ${p.checks.ok} checks passed`}
@@ -399,14 +399,14 @@ function PullsView({ projectId, repo }: { projectId: string; repo: string }) {
               <button disabled={!!busy || p.approved} onClick={() => void act(p.number, "approve")} className={small}>
                 {busy === `${p.number}:approve` ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Approve
               </button>
-              <button disabled={!!busy || p.draft} onClick={() => void act(p.number, "merge")} className="inline-flex h-[28px] items-center gap-1.5 rounded-md bg-fg px-2.5 text-[12px] font-medium text-bg disabled:opacity-40" title={p.draft ? "Draft PRs can't be merged" : "Squash and merge"}>
+              <button disabled={!!busy || p.draft} onClick={() => void act(p.number, "merge")} className="inline-flex h-[34px] items-center gap-1.5 rounded-md bg-fg px-2.5 text-[13px] font-medium text-bg disabled:opacity-40" title={p.draft ? "Draft PRs can't be merged" : "Squash and merge"}>
                 {busy === `${p.number}:merge` ? <Loader2 size={12} className="animate-spin" /> : <GitMerge size={12} />} Merge
               </button>
             </div>
           )}
         </div>
       ))}
-      {list.length === 0 && <div className="rounded-xl border border-dashed border-line px-6 py-10 text-center text-[13px] text-faint">No {filter === "all" ? "" : `${filter} `}pull requests in {repo}.</div>}
+      {list.length === 0 && <div className="rounded-xl border border-dashed border-line px-6 py-10 text-center text-[15px] text-faint">No {filter === "all" ? "" : `${filter} `}pull requests in {repo}.</div>}
     </div>
   );
 }
@@ -442,24 +442,24 @@ function BranchesView({ projectId, repo }: { projectId: string; repo: string }) 
             }
           }}
         >
-          <input className={`${inp} num h-[34px] w-full max-w-[320px]`} value={name} onChange={(e) => setName(e.target.value)} placeholder={`new branch from ${data.defaultBranch}, e.g. feature/login`} />
+          <input className={`${inp} num h-[40px] w-full max-w-[320px]`} value={name} onChange={(e) => setName(e.target.value)} placeholder={`new branch from ${data.defaultBranch}, e.g. feature/login`} />
           <button disabled={busy || !name.trim()} className={small}>
             {busy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Create branch
           </button>
-          <span className="self-center text-[12px] text-faint">Tip: open a task → “Create branch” names it after the task.</span>
+          <span className="self-center text-[13px] text-faint">Tip: open a task → “Create branch” names it after the task.</span>
         </form>
       )}
-      {msg && <div className="text-[13px] text-muted">{msg}</div>}
+      {msg && <div className="text-[15px] text-muted">{msg}</div>}
       <div className="overflow-hidden rounded-xl border border-line bg-surface">
         {data.branches.map((b) => (
-          <div key={b.name} className="flex items-center gap-2.5 border-b border-line px-3 py-2 text-[13px] last:border-0">
+          <div key={b.name} className="flex items-center gap-2.5 border-b border-line px-3 py-2 text-[15px] last:border-0">
             <GitBranch size={13} className={b.isDefault ? "text-accent" : "text-faint"} />
             <a href={`https://github.com/${repo}/tree/${encodeURIComponent(b.name)}`} target="_blank" rel="noreferrer" className="num min-w-0 flex-1 truncate hover:underline">
               {b.name}
             </a>
-            {b.isDefault && <span className="rounded-full bg-accent-soft px-2 py-px text-[11px] text-accent">default</span>}
-            {b.protected && <span className="text-[11px] text-faint">protected</span>}
-            {b.pr && <span className={`text-[12px] ${b.pr.merged ? "text-accent" : b.pr.state === "open" ? "text-success" : "text-faint"}`}>PR #{b.pr.number} {b.pr.merged ? "merged" : b.pr.state}</span>}
+            {b.isDefault && <span className="rounded-full bg-accent-soft px-2 py-px text-[12px] text-accent">default</span>}
+            {b.protected && <span className="text-[12px] text-faint">protected</span>}
+            {b.pr && <span className={`text-[13px] ${b.pr.merged ? "text-accent" : b.pr.state === "open" ? "text-success" : "text-faint"}`}>PR #{b.pr.number} {b.pr.merged ? "merged" : b.pr.state}</span>}
             {canEdit(user) && !b.isDefault && b.pr && b.pr.state === "closed" && (
               <button
                 onClick={async () => {
@@ -480,7 +480,7 @@ function BranchesView({ projectId, repo }: { projectId: string; repo: string }) 
           </div>
         ))}
       </div>
-      {stale.length > 0 && <p className="text-[12px] text-faint">{stale.length} branch(es) have a merged or closed PR — safe to delete.</p>}
+      {stale.length > 0 && <p className="text-[13px] text-faint">{stale.length} branch(es) have a merged or closed PR — safe to delete.</p>}
     </div>
   );
 }
@@ -494,12 +494,12 @@ function ActionsView({ projectId, repo }: { projectId: string; repo: string }) {
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!data) return <div className="h-32 animate-pulse rounded-xl bg-surface-2" />;
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
       <section className="rounded-xl border border-line bg-surface p-4">
-        <div className="mb-2 text-[13px] font-semibold">Workflows</div>
+        <div className="mb-2 text-[15px] font-semibold">Workflows</div>
         <ul className="space-y-1.5">
           {data.workflows.map((w) => (
-            <li key={w.id} className="flex items-center gap-2 text-[13px]">
+            <li key={w.id} className="flex items-center gap-2 text-[15px]">
               <span className="min-w-0 flex-1 truncate">{w.name}</span>
               {canEdit(user) && w.canRun ? (
                 <button
@@ -522,16 +522,16 @@ function ActionsView({ projectId, repo }: { projectId: string; repo: string }) {
                   {busy === w.id ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />} Run
                 </button>
               ) : (
-                <span className="text-[11px] text-faint" title="Add `workflow_dispatch:` to the workflow's `on:` to run it from here">{w.active ? "auto only" : "disabled"}</span>
+                <span className="text-[12px] text-faint" title="Add `workflow_dispatch:` to the workflow's `on:` to run it from here">{w.active ? "auto only" : "disabled"}</span>
               )}
             </li>
           ))}
-          {data.workflows.length === 0 && <li className="text-[13px] text-faint">No GitHub Actions workflows in this repo.</li>}
+          {data.workflows.length === 0 && <li className="text-[15px] text-faint">No GitHub Actions workflows in this repo.</li>}
         </ul>
-        {msg && <p className="mt-2 text-[12px] text-muted">{msg}</p>}
+        {msg && <p className="mt-2 text-[13px] text-muted">{msg}</p>}
       </section>
       <section className="rounded-xl border border-line bg-surface p-4">
-        <div className="mb-2 flex items-center text-[13px] font-semibold">
+        <div className="mb-2 flex items-center text-[15px] font-semibold">
           Recent runs
           <button onClick={reload} className="ml-auto text-faint hover:text-fg" aria-label="Refresh runs">
             <RefreshCw size={12} />
@@ -540,16 +540,16 @@ function ActionsView({ projectId, repo }: { projectId: string; repo: string }) {
         <ul className="space-y-1.5">
           {data.runs.map((r) => (
             <li key={r.id}>
-              <a href={r.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-[13px] hover:text-fg">
+              <a href={r.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-[15px] hover:text-fg">
                 {r.status !== "completed" ? <Loader2 size={13} className="animate-spin text-warning" /> : r.conclusion === "success" ? <Check size={13} className="text-success" /> : <X size={13} className="text-danger" />}
                 <span className="min-w-0 flex-1 truncate text-muted">
                   {r.name} <span className="text-faint">· {r.branch}</span>
                 </span>
-                <span className="shrink-0 text-[11px] text-faint">{ago(r.at)}</span>
+                <span className="shrink-0 text-[12px] text-faint">{ago(r.at)}</span>
               </a>
             </li>
           ))}
-          {data.runs.length === 0 && <li className="text-[13px] text-faint">No runs yet.</li>}
+          {data.runs.length === 0 && <li className="text-[15px] text-faint">No runs yet.</li>}
         </ul>
       </section>
     </div>
@@ -587,7 +587,7 @@ function DeployView({ projectId }: { projectId: string }) {
                   reload();
                 }
               }}
-              className="inline-flex h-[28px] items-center gap-1.5 rounded-md bg-fg px-3 text-[12px] font-medium text-bg disabled:opacity-50"
+              className="inline-flex h-[34px] items-center gap-1.5 rounded-md bg-fg px-3 text-[13px] font-medium text-bg disabled:opacity-50"
             >
               {busy === h.id ? <Loader2 size={13} className="animate-spin" /> : <Rocket size={13} />} Deploy {h.name}
             </button>
@@ -606,9 +606,9 @@ function DeployView({ projectId }: { projectId: string }) {
             )}
           </div>
         ))}
-        {data.hooks.length === 0 && <p className="text-[13px] text-muted">No deploy buttons yet{owner ? " — add one below." : " — ask the owner to add one."}</p>}
+        {data.hooks.length === 0 && <p className="text-[15px] text-muted">No deploy buttons yet{owner ? " — add one below." : " — ask the owner to add one."}</p>}
       </div>
-      {msg && <div className={`rounded-lg border px-3 py-2 text-[13px] ${msg.ok ? "border-success/40 bg-success-soft text-success" : "border-danger/40 bg-danger/10 text-danger"}`}>{msg.text}</div>}
+      {msg && <div className={`rounded-lg border px-3 py-2 text-[15px] ${msg.ok ? "border-success/40 bg-success-soft text-success" : "border-danger/40 bg-danger/10 text-danger"}`}>{msg.text}</div>}
       {owner && (
         <form
           className="grid gap-2 rounded-xl border border-line bg-surface p-4 sm:grid-cols-[1fr_2fr]"
@@ -623,11 +623,11 @@ function DeployView({ projectId }: { projectId: string }) {
             }
           }}
         >
-          <div className="text-[13px] font-semibold sm:col-span-2">Add a deploy button</div>
-          <input className={`${field} h-[34px]`} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Name, e.g. production" />
-          <input className={`${field} num h-[34px]`} value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="Coolify deploy webhook or Netlify build hook URL" />
-          <input className={`${field} num h-[34px] sm:col-span-2`} type="password" value={f.token} onChange={(e) => setF({ ...f, token: e.target.value })} placeholder="Coolify API token (only for Coolify; leave empty for Netlify)" />
-          <p className="text-[12px] text-faint sm:col-span-2">Coolify: resource → Webhooks → Deploy webhook + Keys & Tokens → API token. Netlify: Site → Build & deploy → Build hooks. Stored encrypted.</p>
+          <div className="text-[15px] font-semibold sm:col-span-2">Add a deploy button</div>
+          <input className={`${field} h-[40px]`} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Name, e.g. production" />
+          <input className={`${field} num h-[40px]`} value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="Coolify deploy webhook or Netlify build hook URL" />
+          <input className={`${field} num h-[40px] sm:col-span-2`} type="password" value={f.token} onChange={(e) => setF({ ...f, token: e.target.value })} placeholder="Coolify API token (only for Coolify; leave empty for Netlify)" />
+          <p className="text-[13px] text-faint sm:col-span-2">Coolify: resource → Webhooks → Deploy webhook + Keys & Tokens → API token. Netlify: Site → Build & deploy → Build hooks. Stored encrypted.</p>
           <div className="sm:col-span-2">
             <button disabled={!f.name.trim() || !f.url.trim()} className={small}>
               <Plus size={12} /> Add
@@ -636,18 +636,18 @@ function DeployView({ projectId }: { projectId: string }) {
         </form>
       )}
       <section className="rounded-xl border border-line bg-surface p-4">
-        <div className="mb-2 text-[13px] font-semibold">Deploy history</div>
+        <div className="mb-2 text-[15px] font-semibold">Deploy history</div>
         <ul className="space-y-1.5">
           {data.history.map((d) => (
-            <li key={d.id} className="flex items-center gap-2 text-[13px]">
+            <li key={d.id} className="flex items-center gap-2 text-[15px]">
               {d.ok ? <Check size={13} className="text-success" /> : <X size={13} className="text-danger" />}
               <span className="min-w-0 flex-1 truncate text-muted">
                 {d.hookName} · {d.actor} <span className="text-faint">· {d.message}</span>
               </span>
-              <span className="shrink-0 text-[11px] text-faint">{ago(d.createdAt)}</span>
+              <span className="shrink-0 text-[12px] text-faint">{ago(d.createdAt)}</span>
             </li>
           ))}
-          {data.history.length === 0 && <li className="text-[13px] text-faint">No deploys yet.</li>}
+          {data.history.length === 0 && <li className="text-[15px] text-faint">No deploys yet.</li>}
         </ul>
       </section>
     </div>
@@ -671,7 +671,7 @@ export function CodeTab({ projectId, initialSection }: { projectId: string; init
     if (repos.data?.repos.length && !repos.data.repos.find((r) => r.full === repo)) setRepo(repos.data.repos[0]!.full);
   }, [repos.data, repo]);
   const list = repos.data?.repos ?? [];
-  const seg = (on: boolean) => `h-[28px] whitespace-nowrap rounded-md px-2.5 text-[12px] ${on ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`;
+  const seg = (on: boolean) => `h-[34px] whitespace-nowrap rounded-md px-2.5 text-[13px] ${on ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`;
   return (
     <div className="space-y-4">
       {/* Zaglavlje: repo (izbor ako ih je više), stanje Claude-a i upravljanje repoima — sve u jednom redu */}
@@ -679,7 +679,7 @@ export function CodeTab({ projectId, initialSection }: { projectId: string; init
         <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
           <GitBranch size={14} className="shrink-0 text-faint" />
           {list.length > 1 ? (
-            <Select value={repo} onChange={(e) => setRepo(e.target.value)} className="h-[28px] min-w-0 max-w-full rounded-md border border-line bg-bg px-2 text-[12px]" aria-label="Repository">
+            <Select value={repo} onChange={(e) => setRepo(e.target.value)} className="h-[34px] min-w-0 max-w-full rounded-md border border-line bg-bg px-2 text-[13px]" aria-label="Repository">
               {list.map((r) => (
                 <option key={r.full} value={r.full}>
                   {r.full}
@@ -688,7 +688,7 @@ export function CodeTab({ projectId, initialSection }: { projectId: string; init
               ))}
             </Select>
           ) : (
-            <span className={`min-w-0 truncate text-[13px] font-medium ${repo ? "num" : ""}`}>{repo || "No repo linked yet"}</span>
+            <span className={`min-w-0 truncate text-[15px] font-medium ${repo ? "num" : ""}`}>{repo || "No repo linked yet"}</span>
           )}
           {repo && (
             <a href={`https://github.com/${repo}`} target="_blank" rel="noreferrer" className="text-faint hover:text-fg" aria-label={`Open ${repo} on GitHub`} title="Open on GitHub">
@@ -706,7 +706,7 @@ export function CodeTab({ projectId, initialSection }: { projectId: string; init
         {(manage || list.length === 0) && canEdit(user) && (
           <div className="space-y-2 border-t border-line px-3 py-3">
             {list.map((r) => (
-              <div key={r.full} className="flex items-center gap-2 text-[13px]">
+              <div key={r.full} className="flex items-center gap-2 text-[15px]">
                 <span className="num min-w-0 flex-1 truncate">{r.full}</span>
                 <span className="text-faint">{r.primary ? "main" : (r.label ?? "")}</span>
                 {!r.primary && (
@@ -739,8 +739,8 @@ export function CodeTab({ projectId, initialSection }: { projectId: string; init
                 }
               }}
             >
-              <input className={`${inp} num h-[34px] w-full sm:w-72`} value={adding.repo} onChange={(e) => setAdding({ ...adding, repo: e.target.value })} placeholder={list.length ? "owner/repo or GitHub link" : "Paste a GitHub link…"} aria-label="GitHub repo link or owner/repo" />
-              <input className={`${inp} h-[34px] min-w-0 flex-1 sm:w-40 sm:flex-none`} value={adding.label} onChange={(e) => setAdding({ ...adding, label: e.target.value })} placeholder="Label, e.g. frontend" aria-label="Repo label, e.g. frontend" />
+              <input className={`${inp} num h-[40px] w-full sm:w-72`} value={adding.repo} onChange={(e) => setAdding({ ...adding, repo: e.target.value })} placeholder={list.length ? "owner/repo or GitHub link" : "Paste a GitHub link…"} aria-label="GitHub repo link or owner/repo" />
+              <input className={`${inp} h-[40px] min-w-0 flex-1 sm:w-40 sm:flex-none`} value={adding.label} onChange={(e) => setAdding({ ...adding, label: e.target.value })} placeholder="Label, e.g. frontend" aria-label="Repo label, e.g. frontend" />
               <button disabled={!adding.repo.trim()} className={btnSecondary}>
                 <Plus size={13} /> {list.length ? "Add repo" : "Link repo"}
               </button>
@@ -750,7 +750,7 @@ export function CodeTab({ projectId, initialSection }: { projectId: string; init
       </div>
       {err && <ErrorNote>{err}</ErrorNote>}
       {list.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line px-6 py-12 text-center text-[13px] text-muted">Paste the GitHub link above — you'll get activity, pull requests, branches, Actions, run-in-browser and Claude, all from here.</div>
+        <div className="rounded-xl border border-dashed border-line px-6 py-12 text-center text-[15px] text-muted">Paste the GitHub link above — you'll get activity, pull requests, branches, Actions, run-in-browser and Claude, all from here.</div>
       ) : (
         <>
           {/* Tabovi po grupama: kod · automatizacija · pokretanje · pravila za AI */}

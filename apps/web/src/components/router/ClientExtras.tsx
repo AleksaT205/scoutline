@@ -55,7 +55,7 @@ export function ClientSettings({ client, onChanged }: { client: RouterClient; on
         onChange={(v) => setS((x) => ({ ...x, confidential: v, allowedGroups: v ? ["local"] : x.allowedGroups.filter((g) => g !== "local").length ? x.allowedGroups : ["fast", "smart"] }))}
       />
       <div>
-        <div className="mb-1.5 text-[12px] text-muted">Allowed model groups</div>
+        <div className="mb-1.5 text-[13px] text-muted">Allowed model groups</div>
         <div className="flex flex-wrap gap-1.5">
           {GROUPS.map(([g, label, hint]) => {
             const on = s.allowedGroups.includes(g);
@@ -67,7 +67,7 @@ export function ClientSettings({ client, onChanged }: { client: RouterClient; on
                 title={locked ? "Confidential clients can't use free cloud tiers" : hint}
                 disabled={disabled || locked}
                 onClick={() => setS((x) => ({ ...x, allowedGroups: on ? x.allowedGroups.filter((y) => y !== g) : [...x.allowedGroups, g] }))}
-                className={`h-[28px] rounded-md border px-2.5 font-mono text-[12px] disabled:opacity-40 ${on && !locked ? "border-accent/60 bg-accent-soft text-accent" : "border-line bg-surface text-muted hover:text-fg"}`}
+                className={`h-[34px] rounded-md border px-2.5 font-mono text-[13px] disabled:opacity-40 ${on && !locked ? "border-accent/60 bg-accent-soft text-accent" : "border-line bg-surface text-muted hover:text-fg"}`}
                 aria-pressed={on && !locked}
               >
                 {label}
@@ -75,7 +75,7 @@ export function ClientSettings({ client, onChanged }: { client: RouterClient; on
             );
           })}
         </div>
-        <p className="mt-1 text-[12px] text-faint">Enforced on the key itself (LiteLLM), not only here. Local works once Ollama runs on the server.</p>
+        <p className="mt-1 text-[13px] text-faint">Enforced on the key itself (LiteLLM), not only here. Local works once Ollama runs on the server.</p>
       </div>
       <Toggle label="Shadow mode" hint="Send requests as asked and only record what the router would choose — to show savings before switching on." checked={s.shadow} disabled={disabled} onChange={(v) => setS((x) => ({ ...x, shadow: v }))} />
       <Toggle label="Mask secrets" hint="Replace API keys, tokens and .env passwords with [REDACTED] before a request reaches a free cloud tier." checked={s.maskSecrets} disabled={disabled} onChange={(v) => setS((x) => ({ ...x, maskSecrets: v }))} />
@@ -155,36 +155,36 @@ export function ClientMembers({ client }: { client: RouterClient }) {
     <div className="space-y-2">
       {created && (
         <div className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-2.5">
-          <div className="flex items-start gap-2 text-[12px] text-warning">
+          <div className="flex items-start gap-2 text-[13px] text-warning">
             <AlertTriangle size={13} className="mt-0.5 shrink-0" /> Key for {created.name} — shown only once.
           </div>
           <div className="flex items-center gap-2 rounded-md border border-line bg-bg px-2 py-1.5">
-            <code className="num min-w-0 flex-1 truncate text-[12px]">{created.apiKey}</code>
+            <code className="num min-w-0 flex-1 truncate text-[13px]">{created.apiKey}</code>
             <CopyButton text={created.apiKey} />
           </div>
         </div>
       )}
       {active.length > 0 ? (
-        <ul className="divide-y divide-line rounded-lg border border-line bg-bg text-[13px]">
+        <ul className="divide-y divide-line rounded-lg border border-line bg-bg text-[15px]">
           {active.map((m) => {
             const pct = Math.min(100, (m.spendUsd / m.monthlyBudgetUsd) * 100);
             return (
               <li key={m.id} className="flex items-center gap-2 px-2.5 py-1.5">
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{m.name}</div>
-                  <div className="num text-[11px] text-faint">
+                  <div className="num text-[12px] text-faint">
                     {m.keyPreview} · {m.requests} req
                   </div>
                 </div>
                 <div className="w-24 shrink-0">
-                  <div className="num text-right text-[11px] text-muted">
+                  <div className="num text-right text-[12px] text-muted">
                     {usd(m.spendUsd)} / {usd(m.monthlyBudgetUsd)}
                   </div>
                   <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-surface-2">
                     <div className={`h-full rounded-full ${pct > 90 ? "bg-danger" : pct > 70 ? "bg-warning" : "bg-accent"}`} style={{ width: `${pct}%` }} />
                   </div>
                 </div>
-                <button onClick={() => void revoke(m)} disabled={busy !== null} className="grid size-[28px] shrink-0 place-items-center rounded-md text-muted hover:bg-danger/10 hover:text-danger" aria-label={`Revoke ${m.name}'s key`} title="Revoke key">
+                <button onClick={() => void revoke(m)} disabled={busy !== null} className="grid size-[34px] shrink-0 place-items-center rounded-md text-muted hover:bg-danger/10 hover:text-danger" aria-label={`Revoke ${m.name}'s key`} title="Revoke key">
                   {busy === m.id ? <Loader2 size={12} className="animate-spin" /> : <ShieldOff size={13} />}
                 </button>
               </li>
@@ -192,7 +192,7 @@ export function ClientMembers({ client }: { client: RouterClient }) {
           })}
         </ul>
       ) : (
-        list && <p className="text-[12px] text-muted">No engineer keys yet. Give each engineer their own key and budget (e.g. for Claude Code); the client budget still caps the total.</p>
+        list && <p className="text-[13px] text-muted">No engineer keys yet. Give each engineer their own key and budget (e.g. for Claude Code); the client budget still caps the total.</p>
       )}
       {client.status === "active" && (
         <form
@@ -204,10 +204,10 @@ export function ClientMembers({ client }: { client: RouterClient }) {
         >
           <input className={`${input} min-w-0 flex-1`} placeholder="Engineer name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Engineer name" />
           <div className="flex items-center gap-1">
-            <span className="text-[13px] text-muted">$</span>
+            <span className="text-[15px] text-muted">$</span>
             <input className={`${input} num w-20`} type="number" min={1} max={client.monthlyBudgetUsd} value={budget} onChange={(e) => setBudget(e.target.value)} aria-label="Monthly budget (USD)" />
           </div>
-          <button disabled={busy !== null || !name.trim() || !(Number(budget) > 0)} className="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium hover:bg-surface-2 disabled:opacity-40">
+          <button disabled={busy !== null || !name.trim() || !(Number(budget) > 0)} className="inline-flex h-[40px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[15px] font-medium hover:bg-surface-2 disabled:opacity-40">
             {busy === "add" ? <Loader2 size={13} className="animate-spin" /> : <UserPlus size={13} />} Add key
           </button>
         </form>
@@ -238,7 +238,7 @@ export function ReportButton({ client }: { client: { id: string; name: string } 
   };
   return (
     <div className="flex items-center gap-2">
-      <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="num h-[28px] rounded-md border border-line bg-bg px-2 text-[12px] outline-none focus:border-accent/60" aria-label="Report month" />
+      <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="num h-[34px] rounded-md border border-line bg-bg px-2 text-[13px] outline-none focus:border-accent/60" aria-label="Report month" />
       <button onClick={() => void download()} disabled={busy} className={btnSm}>
         {busy ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Monthly report (CSV)
       </button>

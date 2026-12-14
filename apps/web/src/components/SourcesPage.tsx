@@ -104,17 +104,14 @@ export function SourcesPage() {
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-end gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Sources</h1>
-          <p className="mt-0.5 text-[14px] text-muted">Where leads come from. Every source uses an official API, open data, RSS or your own email alerts — and respects its terms.</p>
-        </div>
-        <button onClick={() => window.dispatchEvent(new Event("open-add-lead"))} className="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium hover:bg-surface-2 sm:ml-auto">
+      <div className="mb-5 flex flex-wrap items-center justify-end gap-2">
+        <h1 className="sr-only">Sources</h1>
+        <button onClick={() => window.dispatchEvent(new Event("open-add-lead"))} className="inline-flex h-[40px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[15px] font-medium hover:bg-surface-2 sm:ml-auto">
           <Plus size={14} /> Add a lead manually
         </button>
       </div>
 
-      {error && <div className="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</div>}
+      {error && <div className="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[15px] text-danger">{error}</div>}
 
       <section className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
         {[
@@ -123,11 +120,11 @@ export function SourcesPage() {
           ["New in last 24 h", "New · 24 h", items ? today.toLocaleString() : "—"],
         ].map(([label, short, value]) => (
           <div key={label} className="rounded-xl border border-line bg-surface px-3 py-3 sm:px-4 sm:py-4">
-            <div className="truncate text-[12px] text-muted sm:text-[13px]" title={label}>
+            <div className="truncate text-[13px] text-muted sm:text-[15px]" title={label}>
               <span className="sm:hidden">{short}</span>
               <span className="hidden sm:inline">{label}</span>
             </div>
-            <div className="num mt-1 text-[20px] font-semibold leading-tight tracking-tight sm:mt-1.5 sm:text-[28px]">{value}</div>
+            <div className="num mt-1 text-[22px] font-semibold leading-tight tracking-tight sm:mt-1.5 sm:text-[28px]">{value}</div>
           </div>
         ))}
       </section>
@@ -141,8 +138,8 @@ export function SourcesPage() {
               <div className="flex items-center gap-2">
                 <span className="grid size-7 place-items-center rounded-md bg-surface-2 text-muted ring-1 ring-line">{s.kind === "email" ? <Mail size={13} /> : <Rss size={13} />}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14px] font-medium">{s.name}</div>
-                  <div className="truncate text-[12px] text-muted">{meta?.note ?? s.kind}</div>
+                  <div className="truncate text-[16px] font-medium">{s.name}</div>
+                  <div className="truncate text-[13px] text-muted">{meta?.note ?? s.kind}</div>
                 </div>
                 {s.kind !== "manual" && (!s.enabled ? <Pause size={14} className="text-warning" /> : s.lastError ? <AlertTriangle size={14} className="text-danger" /> : <CheckCircle2 size={14} className="text-success" />)}
               </div>
@@ -153,8 +150,8 @@ export function SourcesPage() {
                   ["70+", String(s.good)],
                 ].map(([l, v]) => (
                   <div key={l}>
-                    <div className="num text-[16px] font-semibold">{v}</div>
-                    <div className="text-[11px] text-faint">{l}</div>
+                    <div className="num text-[18px] font-semibold">{v}</div>
+                    <div className="text-[12px] text-faint">{l}</div>
                   </div>
                 ))}
               </div>
@@ -163,7 +160,7 @@ export function SourcesPage() {
                   <Select
                     value={s.intervalMinutes}
                     onChange={(e) => void act(s.id, `/sources/${s.id}`, { method: "PATCH", body: JSON.stringify({ intervalMinutes: Number(e.target.value) }) }, { intervalMinutes: Number(e.target.value) })}
-                    className="h-[34px] flex-1 rounded-md border border-line bg-bg px-2 text-[13px] outline-none"
+                    className="h-[40px] flex-1 rounded-md border border-line bg-bg px-2 text-[15px] outline-none"
                     aria-label={`${s.name} schedule`}
                   >
                     {[...new Set([...SCHEDULES, s.intervalMinutes])].sort((a, b) => a - b).map((m) => (
@@ -172,10 +169,10 @@ export function SourcesPage() {
                       </option>
                     ))}
                   </Select>
-                  <button onClick={() => void act(s.id, `/sources/${s.id}`, { method: "PATCH", body: JSON.stringify({ enabled: !s.enabled }) }, { enabled: !s.enabled })} className={`grid size-[34px] place-items-center rounded-lg border border-line ${s.enabled ? "text-muted" : "bg-warning/10 text-warning"}`} aria-label={s.enabled ? "Pause" : "Resume"}>
+                  <button onClick={() => void act(s.id, `/sources/${s.id}`, { method: "PATCH", body: JSON.stringify({ enabled: !s.enabled }) }, { enabled: !s.enabled })} className={`grid size-[40px] place-items-center rounded-lg border border-line ${s.enabled ? "text-muted" : "bg-warning/10 text-warning"}`} aria-label={s.enabled ? "Pause" : "Resume"}>
                     {s.enabled ? <Pause size={13} /> : <Play size={13} />}
                   </button>
-                  <button disabled={!!s.runRequestedAt} onClick={() => void act(s.id, `/sources/${s.id}/run`, { method: "POST", body: "{}" }, { runRequestedAt: new Date().toISOString() })} className="inline-flex h-[34px] items-center gap-1 rounded-lg border border-line px-2.5 text-[13px] font-medium disabled:opacity-60">
+                  <button disabled={!!s.runRequestedAt} onClick={() => void act(s.id, `/sources/${s.id}/run`, { method: "POST", body: "{}" }, { runRequestedAt: new Date().toISOString() })} className="inline-flex h-[40px] items-center gap-1 rounded-lg border border-line px-2.5 text-[15px] font-medium disabled:opacity-60">
                     {s.runRequestedAt ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />} {s.runRequestedAt ? "Queued" : "Run now"}
                   </button>
                 </div>
@@ -186,9 +183,9 @@ export function SourcesPage() {
       </ul>
       <div className="hidden overflow-hidden rounded-xl border border-line bg-surface md:block">
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-[13px]">
+          <table className="w-full border-collapse text-[15px]">
             <thead>
-              <tr className="border-b border-line text-left text-xs text-faint">
+              <tr className="border-b border-line text-left text-[13px] text-faint">
                 <th className="px-3 py-2.5 font-medium">Source</th>
                 <th className="px-3 py-2.5 font-medium">Status</th>
                 <th className="hidden px-3 py-2.5 font-medium md:table-cell">Schedule</th>
@@ -215,7 +212,7 @@ export function SourcesPage() {
                           </a>
                         )}
                       </div>
-                      <div className="mt-0.5 pl-8 text-xs text-muted">{meta?.note ?? s.kind}</div>
+                      <div className="mt-0.5 pl-8 text-[13px] text-muted">{meta?.note ?? s.kind}</div>
                     </td>
                     <td className="px-3 py-2.5">
                       {s.kind === "manual" ? (
@@ -240,7 +237,7 @@ export function SourcesPage() {
                           <Select
                             value={s.intervalMinutes}
                             onChange={(e) => void act(s.id, `/sources/${s.id}`, { method: "PATCH", body: JSON.stringify({ intervalMinutes: Number(e.target.value) }) }, { intervalMinutes: Number(e.target.value) })}
-                            className="h-[28px] cursor-pointer rounded-md border border-line bg-bg px-1.5 text-[12px] text-fg outline-none focus:border-accent/60"
+                            className="h-[34px] cursor-pointer rounded-md border border-line bg-bg px-1.5 text-[13px] text-fg outline-none focus:border-accent/60"
                             aria-label={`${s.name} schedule`}
                           >
                             {[...new Set([...SCHEDULES, s.intervalMinutes])].sort((a, b) => a - b).map((m) => (
@@ -260,7 +257,7 @@ export function SourcesPage() {
                           <button
                             disabled={busy === s.id || !!s.runRequestedAt}
                             onClick={() => void act(s.id, `/sources/${s.id}/run`, { method: "POST", body: "{}" }, { runRequestedAt: new Date().toISOString() })}
-                            className="inline-flex h-7 items-center gap-1 rounded-md border border-line px-2 text-[12px] font-medium text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60"
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-line px-2 text-[13px] font-medium text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60"
                             title="Fetch new posts now (within a minute)"
                           >
                             {s.runRequestedAt ? <Loader2 size={12} className="animate-spin" /> : <Play size={11} />} {s.runRequestedAt ? "Queued" : "Run now"}
@@ -288,7 +285,7 @@ export function SourcesPage() {
           </table>
         </div>
       </div>
-      <p className="mt-4 text-[12px] text-faint">
+      <p className="mt-4 text-[13px] text-faint">
         Infostud and the Serbian procurement portal don’t allow automated reading — use Email-in alerts (Settings → Integrations) or “Add lead”.
       </p>
     </>

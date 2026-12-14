@@ -88,9 +88,9 @@ export function AddLeadDialog({ open, onClose, onAdded }: { open: boolean; onClo
             <X size={16} />
           </button>
         </div>
-        <p className="mb-4 text-[13px] text-muted">From any site — Infostud, Halo oglasi, LinkedIn, an email. AI scores it right away.</p>
+        <p className="mb-4 text-[15px] text-muted">From any site — Infostud, Halo oglasi, LinkedIn, an email. AI scores it right away.</p>
 
-        <div className="mb-3 inline-flex rounded-lg border border-line bg-bg p-0.5 text-[12px]">
+        <div className="mb-3 inline-flex rounded-lg border border-line bg-bg p-0.5 text-[13px]">
           {(
             [
               ["link", "Link", Link2],
@@ -101,7 +101,7 @@ export function AddLeadDialog({ open, onClose, onAdded }: { open: boolean; onClo
               key={m}
               type="button"
               onClick={() => setMode(m)}
-              className={`inline-flex h-[28px] items-center gap-1.5 rounded-md px-3 ${mode === m ? "bg-surface text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}
+              className={`inline-flex h-[34px] items-center gap-1.5 rounded-md px-3 ${mode === m ? "bg-surface text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}
             >
               <Icon size={13} /> {label}
             </button>
@@ -122,7 +122,7 @@ export function AddLeadDialog({ open, onClose, onAdded }: { open: boolean; onClo
           ) : (
             <textarea
               ref={firstField as React.RefObject<HTMLTextAreaElement>}
-              className="h-36 w-full resize-none rounded-lg border border-line bg-bg px-3 py-2 text-[14px] leading-relaxed outline-none placeholder:text-faint focus:border-accent/60"
+              className="h-36 w-full resize-none rounded-lg border border-line bg-bg px-3 py-2 text-[16px] leading-relaxed outline-none placeholder:text-faint focus:border-accent/60"
               placeholder="Paste the job post or project description…"
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -132,7 +132,7 @@ export function AddLeadDialog({ open, onClose, onAdded }: { open: boolean; onClo
             <input className={input} placeholder="Company (optional)" value={company} onChange={(e) => setCompany(e.target.value)} />
             <input className={input} placeholder="Location (optional)" value={location} onChange={(e) => setLocation(e.target.value)} />
           </div>
-          {mode === "link" && <p className="text-[12px] text-faint">If a page needs a login, switch to “Paste text”.</p>}
+          {mode === "link" && <p className="text-[13px] text-faint">If a page needs a login, switch to “Paste text”.</p>}
           {!signedIn && (
           <label className="flex items-center gap-2 pt-1">
             <Lock size={13} className="text-faint" />
@@ -141,16 +141,16 @@ export function AddLeadDialog({ open, onClose, onAdded }: { open: boolean; onClo
           )}
         </div>
 
-        {error && <div className="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</div>}
+        {error && <div className="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[15px] text-danger">{error}</div>}
 
         <div className="mt-4 flex items-center justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={busy} className="h-[34px] rounded-lg border border-line bg-surface px-3 text-[13px] font-medium hover:bg-surface-2">
+          <button type="button" onClick={onClose} disabled={busy} className="h-[40px] rounded-lg border border-line bg-surface px-3 text-[15px] font-medium hover:bg-surface-2">
             Cancel
           </button>
           <button
             type="submit"
             disabled={!canSubmit}
-            className="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-fg px-3.5 text-[13px] font-medium text-bg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-[40px] items-center gap-1.5 rounded-lg bg-fg px-3.5 text-[15px] font-medium text-bg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
             {busy ? "Analyzing…" : "Add & score"}

@@ -9,23 +9,23 @@ import { NotesPanel, StatusBar } from "./LeadCrm";
 function Signal({ label, value, ok }: { label: string; value: string; ok?: boolean }) {
   return (
     <div className="rounded-lg border border-line bg-bg px-2.5 py-2">
-      <div className="text-[12px] text-faint">{label}</div>
-      <div className={`text-[13px] font-medium ${ok ? "text-success" : ""}`}>{value}</div>
+      <div className="text-[13px] text-faint">{label}</div>
+      <div className={`text-[15px] font-medium ${ok ? "text-success" : ""}`}>{value}</div>
     </div>
   );
 }
 
 function Label({ children, ai, rules }: { children: React.ReactNode; ai?: boolean; rules?: boolean }) {
   return (
-    <div className="mb-2 flex items-center text-[12px] uppercase tracking-wider text-faint">
+    <div className="mb-2 flex items-center text-[13px] uppercase tracking-wider text-faint">
       {children}
       {ai && !rules && (
-        <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 text-[11px] normal-case tracking-normal text-accent">
+        <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 text-[12px] normal-case tracking-normal text-accent">
           <Sparkles size={10} /> AI
         </span>
       )}
       {ai && rules && (
-        <span className="ml-1.5 inline-flex items-center rounded-full bg-surface-2 px-2 text-[11px] normal-case tracking-normal text-muted ring-1 ring-line ring-inset">
+        <span className="ml-1.5 inline-flex items-center rounded-full bg-surface-2 px-2 text-[12px] normal-case tracking-normal text-muted ring-1 ring-line ring-inset">
           Rules
         </span>
       )}
@@ -44,7 +44,7 @@ function AlsoOn({ id }: { id: string }) {
   }, [id]);
   if (!rows.length) return null;
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
+    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
       <span className="text-faint">Also on</span>
       {rows.map((r) =>
         r.url ? (
@@ -71,17 +71,17 @@ function FindContacts({ lead }: { lead: UiLead }) {
   const company = hint?.company || lead.company;
   const params = new URLSearchParams({ q: company, lead: lead.id, ...(hint?.domain ? { domain: hint.domain } : {}) });
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px]">
+    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[13px]">
       <span className="mr-1 inline-flex items-center gap-1 text-faint">
         <AtSign size={13} /> Contacts
       </span>
       {hint?.latest && (
-        <a href={`#/contacts?search=${hint.latest.id}`} className="inline-flex h-[28px] items-center rounded-md border border-line bg-surface px-2.5 text-muted hover:bg-surface-2 hover:text-fg">
+        <a href={`#/contacts?search=${hint.latest.id}`} className="inline-flex h-[34px] items-center rounded-md border border-line bg-surface px-2.5 text-muted hover:bg-surface-2 hover:text-fg">
           {hint.latest.label}
           {hint.latest.total ? ` · ${hint.latest.total} addresses` : ""}
         </a>
       )}
-      <a href={`#/contacts?${params}`} className="inline-flex h-[28px] items-center gap-1 rounded-md bg-accent-soft px-2.5 font-medium text-accent hover:opacity-90" title="Find the company's published business addresses (free sources only)">
+      <a href={`#/contacts?${params}`} className="inline-flex h-[34px] items-center gap-1 rounded-md bg-accent-soft px-2.5 font-medium text-accent hover:opacity-90" title="Find the company's published business addresses (free sources only)">
         <Search size={12} /> Find contacts
       </a>
     </div>
@@ -136,9 +136,9 @@ function LeadOutreach({ lead }: { lead: UiLead }) {
   return (
     <div className="mt-[18px]">
       <Label>Outreach</Label>
-      {data.consentWarning && <p className="mb-2 rounded-lg bg-warning/10 px-2.5 py-1.5 text-[12px] text-warning">{data.consentWarning}</p>}
+      {data.consentWarning && <p className="mb-2 rounded-lg bg-warning/10 px-2.5 py-1.5 text-[13px] text-warning">{data.consentWarning}</p>}
       {data.messages.length > 0 && (
-        <ul className="mb-2 space-y-0.5 text-[12px] text-muted">
+        <ul className="mb-2 space-y-0.5 text-[13px] text-muted">
           {data.messages.map((m) => (
             <li key={m.id}>
               {m.step === 0 ? "Email" : `Follow-up ${m.step}`} to {m.toEmail} · {STATUS[m.status] ?? m.status}
@@ -155,7 +155,7 @@ function LeadOutreach({ lead }: { lead: UiLead }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <input
           list={`contacts-${lead.id}`}
-          className="h-[28px] min-w-0 flex-1 rounded-md border border-line bg-bg px-2 text-[12px] outline-none focus:border-accent/60"
+          className="h-[34px] min-w-0 flex-1 rounded-md border border-line bg-bg px-2 text-[13px] outline-none focus:border-accent/60"
           placeholder={data.contacts.length ? "Recipient" : "Recipient — or use Find contacts above"}
           value={to}
           onChange={(e) => setTo(e.target.value.trim())}
@@ -166,17 +166,17 @@ function LeadOutreach({ lead }: { lead: UiLead }) {
             <option key={c.email} value={c.email} />
           ))}
         </datalist>
-        <button onClick={() => void prepare()} disabled={busy || !to} className="inline-flex h-[28px] items-center gap-1 rounded-md bg-accent-soft px-2.5 text-[12px] font-medium text-accent hover:opacity-90 disabled:opacity-50" title="Adds the suggested email above as a draft to the approval queue">
+        <button onClick={() => void prepare()} disabled={busy || !to} className="inline-flex h-[34px] items-center gap-1 rounded-md bg-accent-soft px-2.5 text-[13px] font-medium text-accent hover:opacity-90 disabled:opacity-50" title="Adds the suggested email above as a draft to the approval queue">
           {busy ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />} Prepare email
         </button>
-        <a href="#/outreach" className="text-[12px] text-faint hover:text-fg">
+        <a href="#/outreach" className="text-[13px] text-faint hover:text-fg">
           Outreach →
         </a>
-        <a href={`#/meetings?lead=${lead.id}`} className="text-[12px] text-faint hover:text-fg">
+        <a href={`#/meetings?lead=${lead.id}`} className="text-[13px] text-faint hover:text-fg">
           Add meeting →
         </a>
       </div>
-      {msg && <p className="mt-1 text-[12px] text-muted">{msg}</p>}
+      {msg && <p className="mt-1 text-[13px] text-muted">{msg}</p>}
     </div>
   );
 }
@@ -202,10 +202,10 @@ function FollowUp({ lead, onUpdated }: { lead: UiLead; onUpdated: (l: UiLead) =>
   };
   const at = lead.followUpAt ? new Date(lead.followUpAt) : null;
   const due = at && at.getTime() <= Date.now();
-  const chip = "inline-flex h-[28px] items-center rounded-md border border-line bg-surface px-2.5 text-[12px] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50";
+  const chip = "inline-flex h-[34px] items-center rounded-md border border-line bg-surface px-2.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50";
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5">
-      <span className={`mr-1 inline-flex items-center gap-1 text-[12px] ${due ? "font-medium text-warning" : "text-faint"}`}>
+      <span className={`mr-1 inline-flex items-center gap-1 text-[13px] ${due ? "font-medium text-warning" : "text-faint"}`}>
         <AlarmClock size={13} /> {at ? `${due ? "Follow up now" : "Follow up"} · ${at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "Follow up"}
       </span>
       {at ? (
@@ -279,7 +279,7 @@ export function LeadDetail({ lead, live, onUpdated }: { lead: UiLead; live: bool
             </div>
           )}
           <div className="text-base font-semibold leading-snug tracking-tight">{lead.title}</div>
-          <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1 text-[13px] text-muted">
+          <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1 text-[15px] text-muted">
             <span>{lead.company}</span>
             <span>
               {flag(lead.country)} {lead.city}
@@ -319,7 +319,7 @@ export function LeadDetail({ lead, live, onUpdated }: { lead: UiLead; live: bool
 
       <div className="mt-[18px]">
         <Label ai rules={lead.scoredBy === "rules"}>Why it fits</Label>
-        <ul className="ml-4 list-disc space-y-1 text-[13px] leading-relaxed text-muted">
+        <ul className="ml-4 list-disc space-y-1 text-[15px] leading-relaxed text-muted">
           {lead.why.map((w) => (
             <li key={w}>{w}</li>
           ))}
@@ -332,31 +332,31 @@ export function LeadDetail({ lead, live, onUpdated }: { lead: UiLead; live: bool
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             <Segmented value={kind} onChange={setKind} options={[["email", "Email"], ["proposal", "Proposal"]]} />
             <Segmented value={lang} onChange={setLang} options={[["en", "EN"], ["sr", "SR"]]} />
-            <button onClick={() => void draft()} disabled={drafting} className="ml-auto inline-flex h-[28px] items-center gap-1.5 rounded-md bg-accent-soft px-2.5 text-[12px] font-medium text-accent hover:opacity-90 disabled:opacity-60" title="Write it again from the lead and your organization (free AI models)">
+            <button onClick={() => void draft()} disabled={drafting} className="ml-auto inline-flex h-[34px] items-center gap-1.5 rounded-md bg-accent-soft px-2.5 text-[13px] font-medium text-accent hover:opacity-90 disabled:opacity-60" title="Write it again from the lead and your organization (free AI models)">
               {drafting ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />} Write with AI
             </button>
           </div>
         )}
-        {draftErr && <p className="mb-2 text-[12px] text-danger">{draftErr}</p>}
-        <div className={`whitespace-pre-line rounded-[10px] border border-line bg-bg p-3 text-[13px] leading-relaxed text-muted ${drafting ? "opacity-50" : ""}`}>
+        {draftErr && <p className="mb-2 text-[13px] text-danger">{draftErr}</p>}
+        <div className={`whitespace-pre-line rounded-[10px] border border-line bg-bg p-3 text-[15px] leading-relaxed text-muted ${drafting ? "opacity-50" : ""}`}>
           <div className="mb-1.5 font-medium text-fg">{lead.email.subject}</div>
           {lead.email.body}
         </div>
       </div>
 
       <div className="mt-4 flex gap-2">
-        <button onClick={copy} className="inline-flex h-[34px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface text-[13px] font-medium hover:bg-surface-2">
+        <button onClick={copy} className="inline-flex h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface text-[15px] font-medium hover:bg-surface-2">
           {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
           {copied ? "Copied" : "Copy"}
         </button>
         {lead.url && (
-          <a href={lead.url} target="_blank" rel="noreferrer" className="inline-flex h-[34px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface text-[13px] font-medium hover:bg-surface-2">
+          <a href={lead.url} target="_blank" rel="noreferrer" className="inline-flex h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface text-[15px] font-medium hover:bg-surface-2">
             <ExternalLink size={14} /> {lead.leadType === "tender" ? "Notice" : lead.leadType === "intent" ? "Article" : "Post"}
           </a>
         )}
         <a
           href={`mailto:?subject=${encodeURIComponent(lead.email.subject)}&body=${encodeURIComponent(lead.email.body)}`}
-          className="inline-flex h-[34px] flex-[1.4] items-center justify-center gap-1.5 rounded-lg bg-fg text-[13px] font-medium text-bg hover:opacity-90"
+          className="inline-flex h-[40px] flex-[1.4] items-center justify-center gap-1.5 rounded-lg bg-fg text-[15px] font-medium text-bg hover:opacity-90"
         >
           <Mail size={14} /> Open in mail
         </a>

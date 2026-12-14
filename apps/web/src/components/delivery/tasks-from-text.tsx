@@ -33,7 +33,7 @@ export function CreateTasksButton({ projectId, text, className }: { projectId: s
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={className ?? "inline-flex items-center gap-1 text-[12px] text-muted hover:text-fg"} title="Turn the suggestions in this answer into tasks on the board">
+      <button type="button" onClick={() => setOpen(true)} className={className ?? "inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"} title="Turn the suggestions in this answer into tasks on the board">
         <ListPlus size={12} /> Create tasks
       </button>
       {open && <CreateTasksDialog projectId={projectId} text={text} onClose={() => setOpen(false)} />}
@@ -71,12 +71,12 @@ function CreateTasksDialog({ projectId, text, onClose }: { projectId: string; te
     <Dialog open onClose={onClose} title="Create tasks from this answer" width={620}>
       <div className="space-y-3 px-4 py-4">
         {done !== null ? (
-          <div className="rounded-lg border border-success/40 bg-success-soft px-3 py-2.5 text-[13px] text-success">
+          <div className="rounded-lg border border-success/40 bg-success-soft px-3 py-2.5 text-[15px] text-success">
             {done} task{done === 1 ? "" : "s"} added to the board ({status === "todo" ? "Todo" : "Backlog"}).
           </div>
         ) : (
           <>
-            <p className="text-[13px] text-muted">Found {rows.length} item{rows.length === 1 ? "" : "s"}. Untick what you don't need and edit titles before adding.</p>
+            <p className="text-[15px] text-muted">Found {rows.length} item{rows.length === 1 ? "" : "s"}. Untick what you don't need and edit titles before adding.</p>
             <ul className="max-h-[360px] space-y-1.5 overflow-y-auto">
               {rows.map((r, i) => (
                 <li key={i} className="flex items-center gap-2">
@@ -84,12 +84,12 @@ function CreateTasksDialog({ projectId, text, onClose }: { projectId: string; te
                   <input
                     value={r.title}
                     onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
-                    className={`h-[34px] min-w-0 flex-1 rounded-md border border-line bg-bg px-2 text-[13px] outline-none focus:border-accent/60 ${r.on ? "" : "text-faint line-through"}`}
+                    className={`h-[40px] min-w-0 flex-1 rounded-md border border-line bg-bg px-2 text-[15px] outline-none focus:border-accent/60 ${r.on ? "" : "text-faint line-through"}`}
                   />
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => setRows([...rows, { title: "", on: true }])} className="text-[12px] text-muted hover:text-fg">
+            <button type="button" onClick={() => setRows([...rows, { title: "", on: true }])} className="text-[13px] text-muted hover:text-fg">
               + Add another
             </button>
             {err && <ErrorNote>{err}</ErrorNote>}
@@ -98,7 +98,7 @@ function CreateTasksDialog({ projectId, text, onClose }: { projectId: string; te
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">
         {done === null && (
-          <Select value={status} onChange={(e) => setStatus(e.target.value as "todo" | "backlog")} className="mr-auto h-[34px] rounded-md border border-line bg-surface px-2 text-[13px]" aria-label="Column">
+          <Select value={status} onChange={(e) => setStatus(e.target.value as "todo" | "backlog")} className="mr-auto h-[40px] rounded-md border border-line bg-surface px-2 text-[15px]" aria-label="Column">
             <option value="todo">Add to Todo</option>
             <option value="backlog">Add to Backlog</option>
           </Select>

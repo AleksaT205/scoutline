@@ -71,21 +71,21 @@ export function ConfirmHost() {
             </span>
           )}
           <div className="min-w-0">
-            <h2 id="confirm-title" className="text-[16px] font-semibold leading-snug">
+            <h2 id="confirm-title" className="text-[18px] font-semibold leading-snug">
               {p.title}
             </h2>
-            {p.message && <p className="mt-1.5 whitespace-pre-line text-[13px] leading-relaxed text-muted">{p.message}</p>}
+            {p.message && <p className="mt-1.5 whitespace-pre-line text-[15px] leading-relaxed text-muted">{p.message}</p>}
           </div>
         </div>
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={() => close(false)} className="inline-flex h-[34px] items-center rounded-lg border border-line bg-surface px-3.5 text-[13px] font-medium hover:bg-surface-2">
+          <button type="button" onClick={() => close(false)} className="inline-flex h-[40px] items-center rounded-lg border border-line bg-surface px-3.5 text-[15px] font-medium hover:bg-surface-2">
             Cancel
           </button>
           <button
             ref={ok}
             type="button"
             onClick={() => close(true)}
-            className={`inline-flex h-[34px] items-center rounded-lg px-3.5 text-[13px] font-medium ${p.danger ? "bg-danger text-white hover:opacity-90" : "bg-fg text-bg hover:opacity-90"}`}
+            className={`inline-flex h-[40px] items-center rounded-lg px-3.5 text-[15px] font-medium ${p.danger ? "bg-danger text-white hover:opacity-90" : "bg-fg text-bg hover:opacity-90"}`}
           >
             {p.confirmLabel ?? "Confirm"}
           </button>

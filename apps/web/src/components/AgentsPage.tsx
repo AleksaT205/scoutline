@@ -1,3 +1,4 @@
+import { getHashParam, setHashParam } from "../lib/hashParams";
 import { useEffect, useRef, useState } from "react";
 import { Bot, ChevronDown, Loader2, Pause, Play, Send, Settings2, Sunrise, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { canEdit, useSessionUser } from "../lib/session";
@@ -92,8 +93,8 @@ function Chat({ agent, lang, voice, standupId, onClose }: { agent: Agent; lang: 
       <div className="flex items-center gap-2 border-b border-line pb-2">
         <Avatar a={agent} size={28} />
         <div className="min-w-0">
-          <div className="text-[14px] font-semibold">{agent.name.en}</div>
-          <div className="truncate text-[12px] text-muted">{agent.role.en}</div>
+          <div className="text-[16px] font-semibold">{agent.name.en}</div>
+          <div className="truncate text-[13px] text-muted">{agent.role.en}</div>
         </div>
         {onClose && (
           <button className={`${btnSm} ml-auto`} onClick={onClose} aria-label="Close">
@@ -103,22 +104,22 @@ function Chat({ agent, lang, voice, standupId, onClose }: { agent: Agent; lang: 
       </div>
       <div className="min-h-[200px] flex-1 space-y-2 overflow-y-auto py-3">
         {!msgs && <Loader2 size={16} className="animate-spin text-muted" />}
-        {msgs?.length === 0 && <p className="text-[13px] text-muted">{`Ask ${agent.name.en} what's new, or give a task.`}</p>}
+        {msgs?.length === 0 && <p className="text-[15px] text-muted">{`Ask ${agent.name.en} what's new, or give a task.`}</p>}
         {msgs?.map((m) => (
           <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : ""}`}>
-            <div className={`max-w-[85%] rounded-xl px-3 py-2 text-[13px] leading-relaxed ${m.role === "user" ? "bg-accent-soft text-fg" : "border border-line bg-bg"}`}>
+            <div className={`max-w-[85%] rounded-xl px-3 py-2 text-[15px] leading-relaxed ${m.role === "user" ? "bg-accent-soft text-fg" : "border border-line bg-bg"}`}>
               <div className="whitespace-pre-line">{m.content}</div>
               {m.actions && m.actions.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {m.actions.map((x, i) => (
-                    <span key={i} className={`inline-flex items-center gap-1 rounded-full px-2 py-px text-[11px] ${x.ok ? "bg-surface-2 text-muted" : "bg-danger/10 text-danger"}`}>
+                    <span key={i} className={`inline-flex items-center gap-1 rounded-full px-2 py-px text-[12px] ${x.ok ? "bg-surface-2 text-muted" : "bg-danger/10 text-danger"}`}>
                       <Wrench size={10} /> {x.summary}
                     </span>
                   ))}
                 </div>
               )}
               {m.role === "agent" && (
-                <button className="mt-1 text-[11px] text-faint hover:text-fg" onClick={() => void speakAs(agent.id, speechText(m.content, lang), lang)}>
+                <button className="mt-1 text-[12px] text-faint hover:text-fg" onClick={() => void speakAs(agent.id, speechText(m.content, lang), lang)}>
                   <Volume2 size={11} className="inline" /> {"Read aloud"}
                 </button>
               )}
@@ -126,13 +127,13 @@ function Chat({ agent, lang, voice, standupId, onClose }: { agent: Agent; lang: 
           </div>
         ))}
         {busy && (
-          <p className="flex items-center gap-1.5 text-[12px] text-muted">
+          <p className="flex items-center gap-1.5 text-[13px] text-muted">
             <Loader2 size={12} className="animate-spin" /> {`${agent.name.en} is working…`}
           </p>
         )}
         <div ref={end} />
       </div>
-      {err && <p className="mb-1 text-[12px] text-danger">{err}</p>}
+      {err && <p className="mb-1 text-[13px] text-danger">{err}</p>}
       <div className="flex items-end gap-1.5 border-t border-line pt-2">
         <textarea
           className={`${field} min-h-[38px] flex-1 py-2`}
@@ -165,14 +166,14 @@ function AgentSettings({ agent, onSaved }: { agent: Agent; onSaved: () => void }
     }
   };
   return (
-    <div className="mt-2 space-y-2 border-t border-line pt-2 text-[12px]">
+    <div className="mt-2 space-y-2 border-t border-line pt-2 text-[13px]">
       <label className="block text-muted">
         Team rules for this agent
         <textarea className={`${field} mt-1 min-h-[64px] py-2`} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="e.g. Focus on fintech in Switzerland. Never hide leads with a budget over €50k." />
       </label>
       <label className="flex items-center gap-2 text-muted">
         Daily budget
-        <input className={`${field} h-[28px] w-[110px]`} type="number" min={10000} step={50000} value={budget} onChange={(e) => setBudget(Number(e.target.value))} /> tokens
+        <input className={`${field} h-[34px] w-[110px]`} type="number" min={10000} step={50000} value={budget} onChange={(e) => setBudget(Number(e.target.value))} /> tokens
       </label>
       <div className="flex gap-1.5">
         <button className={btnSmPrimary} disabled={busy} onClick={() => void save()}>
@@ -216,7 +217,7 @@ function VoiceSettings({ voice, onSaved }: { voice: string; onSaved: () => void 
       </button>
     );
   return (
-    <div className="mt-2 w-full space-y-2 rounded-lg border border-line bg-bg p-3 text-[12px]">
+    <div className="mt-2 w-full space-y-2 rounded-lg border border-line bg-bg p-3 text-[13px]">
       <Segmented value={provider} onChange={setProvider} options={[["elevenlabs", "ElevenLabs"], ["azure", "Azure Speech"]]} />
       <p className="text-muted">
         {provider === "elevenlabs"
@@ -246,7 +247,11 @@ export function AgentsPage() {
   const [settings, setSettings] = useState<string | null>(null);
   const [lang, setLangState] = useState<Lang>(loadLang);
   const [voice, setVoice] = useState(false);
-  const [standup, setStandup] = useState(false);
+  // Link sa Today stranice (#/agents?meeting=1) odmah otvara jutarnji sastanak
+  const [standup, setStandup] = useState(() => getHashParam("meeting") === "1");
+  useEffect(() => {
+    if (getHashParam("meeting")) setHashParam("meeting", null);
+  }, []);
   const [n, setN] = useState(0);
   const setLang = (l: Lang) => {
     setLangState(l);
@@ -269,19 +274,17 @@ export function AgentsPage() {
             <Bot size={16} /> {"Your AI team"}
           </span>
         }
-        sub={
-          "Each agent has its own job and works on Scoutline's data. Nothing reaches a client without your approval."
-        }
+        sub="Nothing reaches a client without your approval."
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[12px] text-muted">Agents speak</span>
+            <span className="text-[13px] text-muted">Agents speak</span>
             <Segmented value={lang} onChange={setLang} options={[["sr", "Serbian"], ["en", "English"]]} />
             <button className={btnSm} onClick={() => (stopSpeaking(), setVoice((v) => !v))} title={voice ? "Answers are read aloud" : "Read answers aloud"}>
               {voice ? <Volume2 size={12} /> : <VolumeX size={12} />}
             </button>
             {canEdit(user) && (
               <button className={btnPrimary} onClick={() => setStandup(true)}>
-                <Sunrise size={14} /> {"Morning stand-up"}
+                <Sunrise size={14} /> {"Morning meeting"}
               </button>
             )}
           </div>
@@ -289,8 +292,8 @@ export function AgentsPage() {
       >
         <Badge tone={data.claude ? "success" : "warning"}>
           {data.claude
-            ? `Claude Agent SDK · Claude Code token (${data.claude})`
-            : "No Claude Code token — agents answer from summaries only, without actions (Settings → Integrations → Claude Code)"}
+            ? "Connected to Claude"
+            : "Not connected to Claude — add the Claude Code token in Settings → Integrations"}
         </Badge>
         {owner && <span className="ml-2 inline-flex flex-wrap align-middle"><VoiceSettings voice={data.voice} onSaved={() => setN((x) => x + 1)} /></span>}
       </Card>
@@ -302,15 +305,15 @@ export function AgentsPage() {
               <div className="flex items-start gap-3">
                 <Avatar a={a} size={36} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-[14px] font-semibold">
+                  <div className="flex items-center gap-1.5 text-[16px] font-semibold">
                     {a.name.en}
                     {!a.enabled && <Badge>Paused</Badge>}
                   </div>
-                  <div className="text-[12px] text-muted">{a.role.en}</div>
+                  <div className="text-[13px] text-muted">{a.role.en}</div>
                 </div>
               </div>
-              <p className="mt-2 line-clamp-3 min-h-[3.6em] text-[12px] text-muted">{a.last?.text ?? ("No conversations yet.")}</p>
-              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-faint">
+              <p className="mt-2 line-clamp-3 min-h-[3.6em] text-[13px] text-muted">{a.last?.text ?? ("No conversations yet.")}</p>
+              <div className="mt-2 flex items-center gap-1.5 text-[12px] text-faint">
                 {Math.round(a.tokensToday / 1000)}k / {Math.round(a.dailyTokenBudget / 1000)}k tokens today · {a.actionsToday} actions
               </div>
               <div className="mt-2 flex gap-1.5">

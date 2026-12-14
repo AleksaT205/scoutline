@@ -64,9 +64,9 @@ function Kpi({ label, value, hint, accent }: { label: string; value: string; hin
   return (
     <div className="relative overflow-hidden rounded-xl border border-line bg-surface px-4 py-4">
       {accent && <div className="pointer-events-none absolute -top-24 -right-16 size-56 rounded-full bg-[radial-gradient(circle,var(--accent-soft),transparent_65%)]" />}
-      <div className="text-[13px] text-muted">{label}</div>
-      <div className="num mt-1.5 text-[20px] font-semibold leading-tight tracking-tight sm:text-[28px]">{value}</div>
-      {hint && <div className="mt-1 text-xs text-faint">{hint}</div>}
+      <div className="text-[15px] text-muted">{label}</div>
+      <div className="num mt-1.5 text-[22px] font-semibold leading-tight tracking-tight sm:text-[28px]">{value}</div>
+      {hint && <div className="mt-1 text-[13px] text-faint">{hint}</div>}
     </div>
   );
 }
@@ -98,7 +98,7 @@ function PasswordGate({ onUnlock }: { onUnlock: () => void }) {
         <Lock size={18} />
       </div>
       <div className="text-base font-semibold tracking-tight">Team access</div>
-      <p className="mt-1 mb-4 text-[13px] text-muted">The AI Router shows client keys and spend. Enter the team password.</p>
+      <p className="mt-1 mb-4 text-[15px] text-muted">The AI Router shows client keys and spend. Enter the team password.</p>
       <input
         type="password"
         autoFocus
@@ -106,10 +106,10 @@ function PasswordGate({ onUnlock }: { onUnlock: () => void }) {
         value={token}
         onChange={(e) => setToken(e.target.value)}
         placeholder="Team password"
-        className="h-[34px] w-full rounded-lg border border-line bg-bg px-3 text-[13px] outline-none placeholder:text-faint focus:border-accent/60"
+        className="h-[40px] w-full rounded-lg border border-line bg-bg px-3 text-[15px] outline-none placeholder:text-faint focus:border-accent/60"
       />
-      {error && <div className="mt-2 text-[13px] text-danger">{error}</div>}
-      <button disabled={busy || !token} className="mt-3 inline-flex h-[34px] w-full items-center justify-center gap-1.5 rounded-lg bg-fg text-[13px] font-medium text-bg disabled:opacity-40">
+      {error && <div className="mt-2 text-[15px] text-danger">{error}</div>}
+      <button disabled={busy || !token} className="mt-3 inline-flex h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-fg text-[15px] font-medium text-bg disabled:opacity-40">
         {busy && <Loader2 size={14} className="animate-spin" />} Unlock
       </button>
     </form>
@@ -152,10 +152,10 @@ function NewClientDialog({ open, onClose, onCreated }: { open: boolean; onClose:
         </div>
         {created ? (
           <div className="space-y-3">
-            <p className="text-[13px] text-muted">
+            <p className="text-[15px] text-muted">
               Send these to <b className="text-fg">{created.name}</b>. Works with any OpenAI- or Anthropic-compatible SDK — just change the base URL and key.
             </p>
-            <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-[13px] text-warning">
+            <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-[15px] text-warning">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" /> The API key is shown only once. Copy it now and share it securely.
             </div>
             {[
@@ -164,15 +164,15 @@ function NewClientDialog({ open, onClose, onCreated }: { open: boolean; onClose:
               ["Model", "auto"],
             ].map(([label, value]) => (
               <div key={label}>
-                <div className="mb-1 text-[12px] uppercase tracking-wider text-faint">{label}</div>
+                <div className="mb-1 text-[13px] uppercase tracking-wider text-faint">{label}</div>
                 <div className="flex items-center gap-2 rounded-lg border border-line bg-bg px-3 py-2">
-                  <code className="num min-w-0 flex-1 truncate text-[13px]">{value}</code>
+                  <code className="num min-w-0 flex-1 truncate text-[15px]">{value}</code>
                   <CopyButton text={value!} />
                 </div>
               </div>
             ))}
             <div className="flex justify-end pt-1">
-              <button onClick={close} className="h-[34px] rounded-lg bg-fg px-4 text-[13px] font-medium text-bg">
+              <button onClick={close} className="h-[40px] rounded-lg bg-fg px-4 text-[15px] font-medium text-bg">
                 Done
               </button>
             </div>
@@ -197,19 +197,19 @@ function NewClientDialog({ open, onClose, onCreated }: { open: boolean; onClose:
               }
             }}
           >
-            <p className="mb-2 text-[13px] text-muted">Creates a private API key with its own monthly budget. Spend stops automatically at the limit.</p>
+            <p className="mb-2 text-[15px] text-muted">Creates a private API key with its own monthly budget. Spend stops automatically at the limit.</p>
             <input className={field} autoFocus placeholder="Client name (e.g. Acme Shop)" value={name} onChange={(e) => setName(e.target.value)} />
             <input className={field} type="email" placeholder="Contact email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
             <label className="flex items-center gap-2">
-              <span className="w-40 text-[13px] text-muted">Monthly budget (USD)</span>
+              <span className="w-40 text-[15px] text-muted">Monthly budget (USD)</span>
               <input className={field} type="number" min={1} max={10000} step={1} value={budget} onChange={(e) => setBudget(e.target.value)} />
             </label>
-            {error && <div className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</div>}
+            {error && <div className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[15px] text-danger">{error}</div>}
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={close} className="h-[34px] rounded-lg border border-line bg-surface px-3 text-[13px] font-medium hover:bg-surface-2">
+              <button type="button" onClick={close} className="h-[40px] rounded-lg border border-line bg-surface px-3 text-[15px] font-medium hover:bg-surface-2">
                 Cancel
               </button>
-              <button disabled={busy || !name.trim() || !(Number(budget) > 0)} className="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-fg px-3.5 text-[13px] font-medium text-bg disabled:opacity-40">
+              <button disabled={busy || !name.trim() || !(Number(budget) > 0)} className="inline-flex h-[40px] items-center gap-1.5 rounded-lg bg-fg px-3.5 text-[15px] font-medium text-bg disabled:opacity-40">
                 {busy ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />} Create key
               </button>
             </div>
@@ -259,35 +259,35 @@ function ClientDetail({ client, onChanged }: { client: Client; onChanged: () => 
   return (
     <aside className="rounded-xl border border-line bg-surface p-[18px] shadow-float xl:sticky xl:top-[72px]">
       <div className="flex items-start gap-3">
-        <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-soft text-sm font-semibold text-accent">{client.name.slice(0, 2).toUpperCase()}</div>
+        <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-soft text-[15px] font-semibold text-accent">{client.name.slice(0, 2).toUpperCase()}</div>
         <div className="min-w-0">
           <div className="text-base font-semibold tracking-tight">{client.name}</div>
-          <div className="mt-0.5 text-[13px] text-muted">
+          <div className="mt-0.5 text-[15px] text-muted">
             {client.email ?? "No email"} · <span className="num">{client.keyPreview}</span>
           </div>
         </div>
-        {client.status === "revoked" && <span className="ml-auto rounded-full bg-danger/10 px-2 py-0.5 text-[11px] text-danger">Revoked</span>}
+        {client.status === "revoked" && <span className="ml-auto rounded-full bg-danger/10 px-2 py-0.5 text-[12px] text-danger">Revoked</span>}
       </div>
 
       <div className="mt-4 grid grid-cols-3 gap-2">
         <div className="rounded-lg border border-line bg-bg px-2.5 py-2">
-          <div className="text-[12px] text-faint">Spent (month)</div>
-          <div className="num text-[13px] font-medium">{usd(client.spendUsd)}</div>
+          <div className="text-[13px] text-faint">Spent (month)</div>
+          <div className="num text-[15px] font-medium">{usd(client.spendUsd)}</div>
         </div>
         <div className="rounded-lg border border-line bg-bg px-2.5 py-2">
-          <div className="text-[12px] text-faint">Saved</div>
-          <div className="num text-[13px] font-medium text-success">
-            {usd(client.savingsUsd)} {savedPct > 0 && <span className="text-[11px]">({savedPct}%)</span>}
+          <div className="text-[13px] text-faint">Saved</div>
+          <div className="num text-[15px] font-medium text-success">
+            {usd(client.savingsUsd)} {savedPct > 0 && <span className="text-[12px]">({savedPct}%)</span>}
           </div>
         </div>
         <div className="rounded-lg border border-line bg-bg px-2.5 py-2">
-          <div className="text-[12px] text-faint">Requests</div>
-          <div className="num text-[13px] font-medium">{client.requests.toLocaleString()}</div>
+          <div className="text-[13px] text-faint">Requests</div>
+          <div className="num text-[15px] font-medium">{client.requests.toLocaleString()}</div>
         </div>
       </div>
 
       <div className="mt-4">
-        <div className="mb-2 flex items-center justify-between text-[12px] uppercase tracking-wider text-faint">
+        <div className="mb-2 flex items-center justify-between text-[13px] uppercase tracking-wider text-faint">
           Last 30 days
           <span className="flex items-center gap-2 normal-case tracking-normal">
             <span className="inline-flex items-center gap-1">
@@ -302,19 +302,19 @@ function ClientDetail({ client, onChanged }: { client: Client; onChanged: () => 
       </div>
 
       <div className="mt-4">
-        <div className="mb-2 text-[12px] uppercase tracking-wider text-faint">Monthly budget</div>
+        <div className="mb-2 text-[13px] uppercase tracking-wider text-faint">Monthly budget</div>
         <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
           <div className={`h-full rounded-full ${pct > 90 ? "bg-danger" : pct > 70 ? "bg-warning" : "bg-accent"}`} style={{ width: `${pct}%` }} />
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[13px] text-muted">$</span>
+          <span className="text-[15px] text-muted">$</span>
           <input
             type="number"
             min={1}
             value={budget}
             onChange={(e) => setBudget(e.target.value)}
             disabled={client.status === "revoked"}
-            className="num h-[34px] w-28 rounded-lg border border-line bg-bg px-2.5 text-[13px] outline-none focus:border-accent/60"
+            className="num h-[40px] w-28 rounded-lg border border-line bg-bg px-2.5 text-[15px] outline-none focus:border-accent/60"
           />
           <button
             disabled={busy !== null || client.status === "revoked" || Number(budget) === client.monthlyBudgetUsd || !(Number(budget) > 0)}
@@ -330,18 +330,18 @@ function ClientDetail({ client, onChanged }: { client: Client; onChanged: () => 
                 setBusy(null);
               }
             }}
-            className="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium hover:bg-surface-2 disabled:opacity-40"
+            className="inline-flex h-[40px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[15px] font-medium hover:bg-surface-2 disabled:opacity-40"
           >
             {busy === "budget" && <Loader2 size={12} className="animate-spin" />} Save
           </button>
-          <span className="ml-auto text-[12px] text-faint">{Math.round(pct)}% used</span>
+          <span className="ml-auto text-[13px] text-faint">{Math.round(pct)}% used</span>
         </div>
       </div>
 
       <div className="mt-4">
-        <div className="mb-2 text-[12px] uppercase tracking-wider text-faint">Recent requests</div>
+        <div className="mb-2 text-[13px] uppercase tracking-wider text-faint">Recent requests</div>
         {usage?.recent.length ? (
-          <ul className="divide-y divide-line rounded-lg border border-line bg-bg text-[13px]">
+          <ul className="divide-y divide-line rounded-lg border border-line bg-bg text-[15px]">
             {usage.recent.slice(0, 8).map((r, i) => (
               <li key={i} className="flex items-center gap-2 px-2.5 py-1.5" title={r.blocked ?? undefined}>
                 <GroupTag g={r.applied} />
@@ -352,22 +352,22 @@ function ClientDetail({ client, onChanged }: { client: Client; onChanged: () => 
                   {r.masked > 0 && <span className="text-warning"> · {r.masked} masked</span>}
                   {r.fallback && <span className="text-warning"> · fallback</span>}
                 </span>
-                <span className={`num w-14 text-right text-[12px] ${r.status && r.status >= 400 ? "text-danger" : "text-faint"}`}>{r.status && r.status >= 400 ? r.status : ms(r.totalMs)}</span>
+                <span className={`num w-14 text-right text-[13px] ${r.status && r.status >= 400 ? "text-danger" : "text-faint"}`}>{r.status && r.status >= 400 ? r.status : ms(r.totalMs)}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <div className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-[13px] text-muted">{usage ? "No requests yet." : "Loading…"}</div>
+          <div className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-[15px] text-muted">{usage ? "No requests yet." : "Loading…"}</div>
         )}
       </div>
 
       <div className="mt-4 border-t border-line pt-4">
-        <div className="mb-2 text-[12px] uppercase tracking-wider text-faint">Access &amp; privacy</div>
+        <div className="mb-2 text-[13px] uppercase tracking-wider text-faint">Access &amp; privacy</div>
         <ClientSettings client={client} onChanged={onChanged} />
       </div>
 
       <div className="mt-4 border-t border-line pt-4">
-        <div className="mb-2 text-[12px] uppercase tracking-wider text-faint">Engineer keys</div>
+        <div className="mb-2 text-[13px] uppercase tracking-wider text-faint">Engineer keys</div>
         <ClientMembers client={client} />
       </div>
 
@@ -375,7 +375,7 @@ function ClientDetail({ client, onChanged }: { client: Client; onChanged: () => 
         <ReportButton client={client} />
       </div>
 
-      {error && <div className="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</div>}
+      {error && <div className="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[15px] text-danger">{error}</div>}
 
       {client.status === "active" && (
         <button
@@ -393,7 +393,7 @@ function ClientDetail({ client, onChanged }: { client: Client; onChanged: () => 
               setBusy(null);
             }
           }}
-          className="mt-4 inline-flex h-[34px] w-full items-center justify-center gap-1.5 rounded-lg border border-danger/40 text-[13px] font-medium text-danger hover:bg-danger/10 disabled:opacity-40"
+          className="mt-4 inline-flex h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-danger/40 text-[15px] font-medium text-danger hover:bg-danger/10 disabled:opacity-40"
         >
           {busy === "revoke" ? <Loader2 size={12} className="animate-spin" /> : <ShieldOff size={13} />} Revoke key
         </button>
@@ -467,12 +467,9 @@ export function RouterPage() {
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-end gap-4">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">AI Router</h1>
-          <p className="mt-0.5 text-[14px] text-muted">One endpoint for your clients' apps and agents. Rules send each request to the right model — with budgets, privacy and spend per client.</p>
-        </div>
-        <button onClick={() => setNewOpen(true)} className="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[13px] font-medium text-bg hover:opacity-90 sm:ml-auto">
+      <div className="mb-5 flex flex-wrap items-center justify-end gap-2">
+        <h1 className="sr-only">AI Router</h1>
+        <button onClick={() => setNewOpen(true)} className="inline-flex h-[40px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[15px] font-medium text-bg hover:opacity-90 sm:ml-auto">
           <Plus size={14} /> New client
         </button>
       </div>
@@ -490,7 +487,7 @@ export function RouterPage() {
         ] as const}
       />
 
-      {error && <div className="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</div>}
+      {error && <div className="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[15px] text-danger">{error}</div>}
 
       {view === "rules" && <RulesPanel clients={(data?.items ?? []).map((c) => ({ id: c.id, name: c.name }))} />}
       {view === "analytics" && <AnalyticsPanel clients={(data?.items ?? []).map((c) => ({ id: c.id, name: c.name }))} />}
@@ -508,46 +505,46 @@ export function RouterPage() {
       <section className="mb-5 rounded-xl border border-line bg-surface p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Route size={15} className="text-accent" />
-          <span className="text-[14px] font-medium">Endpoint</span>
-          <code className="num ml-1 min-w-0 truncate rounded-md bg-bg px-2 py-1 text-[13px] ring-1 ring-line">{BASE_URL}</code>
+          <span className="text-[16px] font-medium">Endpoint</span>
+          <code className="num ml-1 min-w-0 truncate rounded-md bg-bg px-2 py-1 text-[15px] ring-1 ring-line">{BASE_URL}</code>
           <CopyButton text={BASE_URL} />
-          <span className="ml-auto inline-flex items-center gap-1 text-[12px] text-faint">
+          <span className="ml-auto inline-flex items-center gap-1 text-[13px] text-faint">
             <Zap size={12} /> model <code className="num text-fg">auto</code> · <code className="num text-fg">fast</code> · <code className="num text-fg">smart</code> · <code className="num text-fg">local</code> · or any model name
           </span>
         </div>
-        <div className="mb-2 inline-flex rounded-lg border border-line bg-bg p-0.5 text-[12px]">
+        <div className="mb-2 inline-flex rounded-lg border border-line bg-bg p-0.5 text-[13px]">
           {Object.keys(SNIPPETS).map((k) => (
-            <button key={k} onClick={() => setTab(k)} className={`h-[28px] rounded-md px-2.5 ${tab === k ? "bg-surface text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
+            <button key={k} onClick={() => setTab(k)} className={`h-[34px] rounded-md px-2.5 ${tab === k ? "bg-surface text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
               {k}
             </button>
           ))}
         </div>
         <div className="relative">
-          <pre className="num overflow-x-auto rounded-lg border border-line bg-bg p-3 text-[12px] leading-relaxed text-muted">{SNIPPETS[tab]}</pre>
+          <pre className="num overflow-x-auto rounded-lg border border-line bg-bg p-3 text-[13px] leading-relaxed text-muted">{SNIPPETS[tab]}</pre>
           <div className="absolute top-2 right-2">
             <CopyButton text={SNIPPETS[tab]!} />
           </div>
         </div>
       </section>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="overflow-hidden rounded-xl border border-line bg-surface">
           {data && data.items.length === 0 ? (
             <div className="grid place-items-center px-6 py-16 text-center">
               <div className="mb-3 grid size-10 place-items-center rounded-full bg-accent-soft text-accent">
                 <KeyRound size={18} />
               </div>
-              <div className="text-sm font-medium">No clients yet</div>
-              <p className="mt-1 max-w-sm text-[13px] text-muted">Create a client to get a private API key with its own budget. Their apps use your endpoint instead of OpenAI or Anthropic directly.</p>
-              <button onClick={() => setNewOpen(true)} className="mt-4 inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[13px] font-medium text-bg">
+              <div className="text-[15px] font-medium">No clients yet</div>
+              <p className="mt-1 max-w-sm text-[15px] text-muted">Create a client to get a private API key with its own budget. Their apps use your endpoint instead of OpenAI or Anthropic directly.</p>
+              <button onClick={() => setNewOpen(true)} className="mt-4 inline-flex h-[40px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[15px] font-medium text-bg">
                 <Plus size={14} /> New client
               </button>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-[13px]">
+              <table className="w-full border-collapse text-[15px]">
                 <thead>
-                  <tr className="border-b border-line text-left text-xs text-faint">
+                  <tr className="border-b border-line text-left text-[13px] text-faint">
                     <th className="px-3 py-2.5 font-medium">Client</th>
                     <th className="px-3 py-2.5 font-medium">Budget</th>
                     <th className="px-3 py-2.5 font-medium">Requests</th>
@@ -569,16 +566,16 @@ export function RouterPage() {
                         <td className="px-3 py-2.5">
                           <div className="flex flex-wrap items-center gap-1.5 font-medium">
                             {c.name}
-                            {c.confidential && <span className="rounded bg-warning/15 px-1.5 text-[11px] font-normal text-warning">confidential</span>}
-                            {c.shadow && <span className="rounded bg-surface-2 px-1.5 text-[11px] font-normal text-muted">shadow</span>}
+                            {c.confidential && <span className="rounded bg-warning/15 px-1.5 text-[12px] font-normal text-warning">confidential</span>}
+                            {c.shadow && <span className="rounded bg-surface-2 px-1.5 text-[12px] font-normal text-muted">shadow</span>}
                           </div>
-                          <div className="num text-xs text-muted">
+                          <div className="num text-[13px] text-muted">
                             {c.keyPreview}
                             {c.members > 0 && ` · ${c.members} engineer${c.members === 1 ? "" : "s"}`}
                           </div>
                         </td>
                         <td className="w-44 px-3 py-2.5">
-                          <div className="num mb-1 text-[12px] text-muted">
+                          <div className="num mb-1 text-[13px] text-muted">
                             {usd(c.spendUsd)} <span className="text-faint">/ {usd(c.monthlyBudgetUsd)}</span>
                           </div>
                           <div className="h-1 overflow-hidden rounded-full bg-surface-2">
@@ -617,7 +614,7 @@ export function RouterPage() {
         {selected && <ClientDetail client={selected} onChanged={load} />}
       </div>
 
-      <p className="mt-4 text-[12px] text-faint">
+      <p className="mt-4 text-[13px] text-faint">
         Spend is calculated by LiteLLM at the providers' list prices — on free tiers (Groq, Gemini free, OpenRouter :free) nothing is actually billed. “Saved” compares with what each request would cost without routing: the requested model's list price, or a premium model at ${data?.baseline.inputPerM ?? 2.5} / ${data?.baseline.outputPerM ?? 10} per 1M input / output tokens for “auto”.
       </p>
         </>

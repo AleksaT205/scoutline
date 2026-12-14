@@ -40,7 +40,11 @@
   --shadow-float: var(--shadow);
   --font-sans: "Geist", system-ui, sans-serif; --font-mono: "Geist Mono", ui-monospace, monospace;
 }
-body { @apply bg-bg text-fg font-sans antialiased; }
+body { @apply bg-bg text-fg font-sans antialiased; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+/* Telefon: polja za unos 16px, inače iOS uvećava stranicu čim se dodirne polje. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select { font-size: 16px; }
+}
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 /* Padajuće liste: ista strelica svuda (umesto podrazumevane iz pregledača), u obe teme. */
 select:not([multiple]) {

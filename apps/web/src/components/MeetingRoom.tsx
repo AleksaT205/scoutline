@@ -65,7 +65,7 @@ function Tile({ id, name, role, speaking, thinking, hand, joined, target, onClic
           <Hand size={15} />
         </span>
       )}
-      <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-black/55 px-2 py-1 text-[12px]">
+      <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-black/55 px-2 py-1 text-[13px]">
         <Bars on={speaking} />
         <span className="whitespace-nowrap font-medium">{name}</span>
         <span className="hidden truncate text-white/60 2xl:inline">· {role}</span>
@@ -292,17 +292,17 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
         .meeting-dot { animation: meeting-dot 1s ease-in-out infinite }
         @media (prefers-reduced-motion: reduce) { .meeting-pulse, .meeting-bar, .meeting-dot { animation: none } }
       `}</style>
-      <header className="flex items-center gap-3 border-b border-white/10 px-4 py-2.5 text-[13px]">
+      <header className="flex items-center gap-3 border-b border-white/10 px-4 py-2.5 text-[15px]">
         <span className="font-semibold">{"Morning meeting"}</span>
         <span className="tabular-nums text-white/60">{mm}</span>
         <span className="text-white/60">· {Math.min(joined, agents.length + 1)} {"people"}</span>
         {reports && i >= 0 && !ended && <span className="ml-auto text-white/60">{Math.min(i + 1, reports.length)} / {reports.length}</span>}
-        {!serverOk.current && <span className={`${reports && i >= 0 && !ended ? "" : "ml-auto"} rounded bg-white/10 px-2 py-0.5 text-[11px] text-white/70`}>{quality === "natural" ? "natural browser voice" : "basic voice — open in Microsoft Edge for natural voices"}</span>}
+        {!serverOk.current && <span className={`${reports && i >= 0 && !ended ? "" : "ml-auto"} rounded bg-white/10 px-2 py-0.5 text-[12px] text-white/70`}>{quality === "natural" ? "natural browser voice" : "basic voice — open in Microsoft Edge for natural voices"}</span>}
       </header>
 
       <div className="flex min-h-0 flex-1">
         <main className="relative flex min-w-0 flex-1 flex-col p-3 sm:p-4">
-          {err && <p className="m-auto text-[14px] text-red-300">{err}</p>}
+          {err && <p className="m-auto text-[16px] text-red-300">{err}</p>}
           {!err && !reports && <Loader2 size={22} className="m-auto animate-spin text-white/60" />}
           {reports && (
             <div className="m-auto grid w-full max-w-[1100px] grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
@@ -330,27 +330,27 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
             </div>
           )}
           {waiting && !listening && !thinking && (
-            <p className="mt-2 text-center text-[13px] text-white/70">
+            <p className="mt-2 text-center text-[15px] text-white/70">
               {"They're waiting for you: press the mic and answer, click an agent to address them, or move on."}
             </p>
           )}
-          {ended && <p className="mt-2 text-center text-[14px] text-white/80">{"That's all for this morning. Ask anyone a question or leave the meeting."}</p>}
-          {voice.blocked && <p className="mt-2 text-center text-[13px] text-amber-300">{"The microphone is blocked in the browser — you can type in the panel on the right."}</p>}
+          {ended && <p className="mt-2 text-center text-[16px] text-white/80">{"That's all for this morning. Ask anyone a question or leave the meeting."}</p>}
+          {voice.blocked && <p className="mt-2 text-center text-[15px] text-amber-300">{"The microphone is blocked in the browser — you can type in the panel on the right."}</p>}
         </main>
 
         {panel && (
           <aside className="hidden w-[320px] shrink-0 flex-col border-l border-white/10 bg-neutral-800/60 md:flex">
-            <div className="border-b border-white/10 px-3 py-2 text-[12px] uppercase tracking-wider text-white/50">{"Transcript"}</div>
-            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-[13px] leading-snug">
+            <div className="border-b border-white/10 px-3 py-2 text-[13px] uppercase tracking-wider text-white/50">{"Transcript"}</div>
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-[15px] leading-snug">
               {lines.map((l, k) => (
                 <div key={k}>
                   <span className={`mr-1.5 inline-block size-2 rounded-full ${COLOR[l.who] ?? "bg-white"}`} />
                   <span className="font-semibold">{l.name}</span>
                   <p className="text-white/80">{l.text}</p>
                   {l.actions?.slice(0, 3).map((a, j) => (
-                    <p key={j} className="mt-0.5 text-[11px] text-emerald-300">✓ {a}</p>
+                    <p key={j} className="mt-0.5 text-[12px] text-emerald-300">✓ {a}</p>
                   ))}
-                  {(l.actions?.length ?? 0) > 3 && <p className="mt-0.5 text-[11px] text-emerald-300/70">+ {l.actions!.length - 3} more steps</p>}
+                  {(l.actions?.length ?? 0) > 3 && <p className="mt-0.5 text-[12px] text-emerald-300/70">+ {l.actions!.length - 3} more steps</p>}
                 </div>
               ))}
               {thinking && <p className="text-white/50">{nameOf(thinking)} {"is thinking…"}</p>}
@@ -364,7 +364,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
               }}
             >
               <input
-                className="h-9 min-w-0 flex-1 rounded-lg bg-neutral-900 px-3 text-[13px] text-white outline-none ring-1 ring-white/10 placeholder:text-white/40 focus:ring-white/40"
+                className="h-9 min-w-0 flex-1 rounded-lg bg-neutral-900 px-3 text-[15px] text-white outline-none ring-1 ring-white/10 placeholder:text-white/40 focus:ring-white/40"
                 placeholder={target ? `${"To"} ${nameOf(target)}…` : "Type to everyone or “Writer, …”"}
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
@@ -381,7 +381,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
         <button className={`${ctrl} ${listening ? "bg-red-500 hover:bg-red-400" : "bg-white/10 hover:bg-white/20"} ${listening ? "ring-4 ring-red-500/30" : ""}`} onClick={() => talk(null)} disabled={!reports || !!thinking} aria-label={listening ? "Stop talking" : "Talk"} title={listening ? ("Stop") : "Talk (interrupts the speaker)"}>
           {listening ? <Mic size={18} /> : <MicOff size={18} />}
         </button>
-        <button className={`${ctrl} bg-white/10 px-2 text-[11px] font-semibold hover:bg-white/20`} onClick={() => voice.setLang(voice.lang === "sr" ? "en" : "sr")} disabled={listening} title={"Language you speak"}>
+        <button className={`${ctrl} bg-white/10 px-2 text-[12px] font-semibold hover:bg-white/20`} onClick={() => voice.setLang(voice.lang === "sr" ? "en" : "sr")} disabled={listening} title={"Language you speak"}>
           {voice.lang.toUpperCase()}
         </button>
         <button className={`${ctrl} ${sound ? "bg-white/10 hover:bg-white/20" : "bg-white/25"}`} onClick={() => setSound((v) => !v)} aria-label="Sound" title={"Sound"}>
@@ -394,11 +394,11 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
           <MessageSquare size={18} />
         </button>
         {!ended && (
-          <button className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white/10 px-4 text-[13px] font-medium hover:bg-white/20 disabled:opacity-40" onClick={next} disabled={!reports || !!thinking || listening}>
+          <button className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white/10 px-4 text-[15px] font-medium hover:bg-white/20 disabled:opacity-40" onClick={next} disabled={!reports || !!thinking || listening}>
             {"Next"} <SkipForward size={15} />
           </button>
         )}
-        <button className="inline-flex h-11 items-center gap-1.5 rounded-full bg-red-600 px-4 text-[13px] font-medium hover:bg-red-500" onClick={leave}>
+        <button className="inline-flex h-11 items-center gap-1.5 rounded-full bg-red-600 px-4 text-[15px] font-medium hover:bg-red-500" onClick={leave}>
           <PhoneOff size={16} /> {"Leave"}
         </button>
       </footer>

@@ -47,9 +47,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     return (
       <div className="grid min-h-[60vh] place-items-center px-6 text-center">
         <div>
-          <div className="text-[16px] font-semibold">Something went wrong on this page.</div>
-          <p className="mt-1 text-[13px] text-muted">It's been reported. Reloading usually fixes it.</p>
-          <button onClick={() => window.location.reload()} className="mt-4 inline-flex h-[34px] items-center rounded-lg bg-fg px-3.5 text-[13px] font-medium text-bg hover:opacity-90">
+          <div className="text-[18px] font-semibold">Something went wrong on this page.</div>
+          <p className="mt-1 text-[15px] text-muted">It's been reported. Reloading usually fixes it.</p>
+          <button onClick={() => window.location.reload()} className="mt-4 inline-flex h-[40px] items-center rounded-lg bg-fg px-3.5 text-[15px] font-medium text-bg hover:opacity-90">
             Reload
           </button>
         </div>

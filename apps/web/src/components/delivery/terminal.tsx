@@ -91,11 +91,11 @@ export function TerminalView({ projectId, repo }: { projectId: string; repo: str
     <section className="overflow-hidden rounded-xl border border-line bg-surface">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
         <TerminalIcon size={15} className="text-accent" />
-        <span className="text-[14px] font-medium">Terminal</span>
-        <span className="hidden text-[12px] text-faint sm:inline">runs on a clean Linux machine (GitHub Actions) with this repo and Node 20 · read-only, no secrets</span>
+        <span className="text-[16px] font-medium">Terminal</span>
+        <span className="hidden text-[13px] text-faint sm:inline">runs on a clean Linux machine (GitHub Actions) with this repo and Node 20 · read-only, no secrets</span>
         <span className="ml-auto flex items-center gap-3">
           {entries.length > 0 && (
-            <button onClick={() => setEntries([])} className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-danger" title="Clear history">
+            <button onClick={() => setEntries([])} className="inline-flex items-center gap-1 text-[13px] text-muted hover:text-danger" title="Clear history">
               <Trash2 size={12} /> Clear
             </button>
           )}
@@ -103,14 +103,14 @@ export function TerminalView({ projectId, repo }: { projectId: string; repo: str
             href={`https://codespaces.new/${repo}${ref ? `/tree/${encodeURIComponent(ref)}` : ""}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-[28px] items-center gap-1.5 rounded-md border border-line bg-bg px-2.5 text-[12px] font-medium hover:bg-surface-2"
+            className="inline-flex h-[34px] items-center gap-1.5 rounded-md border border-line bg-bg px-2.5 text-[13px] font-medium hover:bg-surface-2"
             title="A full, live terminal in the browser (GitHub Codespaces) — type, run servers, see output as it happens"
           >
             <TerminalIcon size={12} /> Live terminal <ExternalLink size={11} className="text-faint" />
           </a>
         </span>
       </div>
-      <div className="max-h-[520px] min-h-[200px] space-y-3 overflow-y-auto bg-[#0d0d10] px-4 py-3 font-mono text-[13px] leading-relaxed text-[#d7d7db]">
+      <div className="max-h-[520px] min-h-[200px] space-y-3 overflow-y-auto bg-[#0d0d10] px-4 py-3 font-mono text-[15px] leading-relaxed text-[#d7d7db]">
         {ordered.length === 0 && <div className="text-[#7c7c86]">Type a command below — e.g. <span className="text-[#c3b5ff]">npm install && npm run build</span>. Output appears when it finishes (usually 20–60 s).</div>}
         {ordered.map((e) => (
           <div key={e.id}>
@@ -118,7 +118,7 @@ export function TerminalView({ projectId, repo }: { projectId: string; repo: str
               <span className="text-[#8fd18f]">{e.ref}</span>
               <span className="text-[#7c7c86]">$</span>
               <span className="min-w-0 break-all text-white">{e.command}</span>
-              <span className="ml-auto flex items-center gap-2 text-[11px] text-[#7c7c86]">
+              <span className="ml-auto flex items-center gap-2 text-[12px] text-[#7c7c86]">
                 {e.status === "done" ? (
                   <span className={e.ok ? "text-[#8fd18f]" : "text-[#ff8a8a]"}>
                     {e.ok ? "✓ done" : "✕ failed"}
@@ -152,7 +152,7 @@ export function TerminalView({ projectId, repo }: { projectId: string; repo: str
           }}
         >
           <div className="flex flex-wrap gap-2">
-            <Select value={ref} onChange={(e) => setRef(e.target.value)} className="h-[34px] max-w-[200px] rounded-lg border border-line bg-bg px-2 font-mono text-[13px]" aria-label="Branch">
+            <Select value={ref} onChange={(e) => setRef(e.target.value)} className="h-[40px] max-w-[200px] rounded-lg border border-line bg-bg px-2 font-mono text-[15px]" aria-label="Branch">
               <option value="">{branches[0] ? `${branches[0]} (default)` : "default branch"}</option>
               {branches.slice(1).map((b) => (
                 <option key={b} value={b}>
@@ -160,7 +160,7 @@ export function TerminalView({ projectId, repo }: { projectId: string; repo: str
                 </option>
               ))}
             </Select>
-            <label className="flex h-[34px] min-w-[220px] flex-1 items-center gap-2 rounded-lg border border-line bg-bg px-3 font-mono focus-within:border-accent/60">
+            <label className="flex h-[40px] min-w-[220px] flex-1 items-center gap-2 rounded-lg border border-line bg-bg px-3 font-mono focus-within:border-accent/60">
               <span className="text-faint">$</span>
               <input
                 value={cmd}
@@ -177,19 +177,19 @@ export function TerminalView({ projectId, repo }: { projectId: string; repo: str
                   }
                 }}
                 placeholder="npm run build"
-                className="w-full bg-transparent text-[13px] outline-none placeholder:text-faint"
+                className="w-full bg-transparent text-[15px] outline-none placeholder:text-faint"
                 aria-label="Command"
                 autoComplete="off"
                 spellCheck={false}
               />
             </label>
-            <button disabled={!cmd.trim()} className="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-fg px-3.5 text-[13px] font-medium text-bg disabled:opacity-40">
+            <button disabled={!cmd.trim()} className="inline-flex h-[40px] items-center gap-1.5 rounded-lg bg-fg px-3.5 text-[15px] font-medium text-bg disabled:opacity-40">
               <Play size={13} /> Run
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {QUICK.map((x) => (
-              <button key={x} type="button" onClick={() => void run(x)} className="rounded-full border border-line bg-bg px-2.5 py-1 font-mono text-[12px] text-muted hover:border-accent/50 hover:text-fg">
+              <button key={x} type="button" onClick={() => void run(x)} className="rounded-full border border-line bg-bg px-2.5 py-1 font-mono text-[13px] text-muted hover:border-accent/50 hover:text-fg">
                 {x}
               </button>
             ))}

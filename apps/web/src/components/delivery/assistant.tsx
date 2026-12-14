@@ -60,7 +60,7 @@ export function ModelPicker({ value, onChange }: { value: string; onChange: (v: 
         hint: m.provider === "anthropic" ? "paid" : m.provider === "free" ? "free" : "",
         icon: m.provider === "anthropic" ? <Sparkles size={13} className="text-accent" /> : <Wand2 size={13} className="text-success" />,
       }))}
-      className="h-[28px] border border-line px-2"
+      className="h-[34px] border border-line px-2"
     >
       <Wand2 size={13} className="text-faint" />
       <span className="text-fg">{cur?.label ?? "Auto"}</span>
@@ -73,8 +73,8 @@ export function Md({ text }: { text: string }) {
   const html = text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/```[\w-]*\n([\s\S]*?)```/g, (_m, code: string) => `<pre class="my-2 overflow-x-auto rounded-lg border border-line bg-bg p-2.5 text-[12px] leading-relaxed"><code>${code}</code></pre>`)
-    .replace(/`([^`\n]+)`/g, '<code class="rounded bg-surface-2 px-1 py-px text-[12px] text-fg">$1</code>')
+    .replace(/```[\w-]*\n([\s\S]*?)```/g, (_m, code: string) => `<pre class="my-2 overflow-x-auto rounded-lg border border-line bg-bg p-2.5 text-[13px] leading-relaxed"><code>${code}</code></pre>`)
+    .replace(/`([^`\n]+)`/g, '<code class="rounded bg-surface-2 px-1 py-px text-[13px] text-fg">$1</code>')
     .replace(/\*\*([^*\n]+)\*\*/g, '<b class="font-semibold text-fg">$1</b>')
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)"'<>]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" class="text-accent underline-offset-2 hover:underline">$1</a>')
     .replace(/^-{3,}\s*$/gm, "")
@@ -82,7 +82,7 @@ export function Md({ text }: { text: string }) {
     .replace(/^\s*[-*] (.+)$/gm, '<div class="flex gap-2"><span class="text-faint">•</span><span>$1</span></div>')
     .replace(/\n{2,}/g, '<div class="h-2"></div>')
     .replace(/\n/g, "<br/>");
-  return <div className="text-[14px] leading-relaxed text-muted" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div className="text-[16px] leading-relaxed text-muted" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 const SUGGESTIONS = ["Where is the login handled and how does it work?", "Which tasks are blocked or overdue?", "How is this project deployed?", "What should we work on next?"];
@@ -100,7 +100,7 @@ function AskUsage({ refreshKey }: { refreshKey: number }) {
   const sum = (k: "mine" | "mineN" | "total" | "n", p?: string) => rows.filter((r) => !p || r.provider === p).reduce((a, r) => a + (r[k] ?? 0), 0);
   const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n));
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-line bg-bg px-4 py-1.5 text-[12px] text-muted">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-line bg-bg px-4 py-1.5 text-[13px] text-muted">
       <span className="font-medium text-fg">This month</span>
       <span>
         You: <span className="num text-fg">{sum("mineN")}</span> questions · <span className="num text-fg">{k(sum("mine"))}</span> tokens
@@ -164,8 +164,8 @@ export function AskPanel({ projectId, hasRepo }: { projectId?: string; hasRepo?:
     <div className="flex min-h-[420px] flex-col rounded-xl border border-line bg-surface">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
         <MessagesSquare size={15} className="text-accent" />
-        <span className="text-[14px] font-medium">Ask the project</span>
-        <span className="hidden text-[12px] text-faint sm:inline">{projectId ? (hasRepo ? "answers from the repo code + tasks" : "answers from tasks (add a GitHub repo for code answers)") : "general questions"}</span>
+        <span className="text-[16px] font-medium">Ask the project</span>
+        <span className="hidden text-[13px] text-faint sm:inline">{projectId ? (hasRepo ? "answers from the repo code + tasks" : "answers from tasks (add a GitHub repo for code answers)") : "general questions"}</span>
         <span className="ml-auto flex items-center gap-2">
           {turns.length > 0 && (
             <button
@@ -174,7 +174,7 @@ export function AskPanel({ projectId, hasRepo }: { projectId?: string; hasRepo?:
                 await teamFetch(`/assistant/history${projectId ? `?projectId=${projectId}` : ""}`, { method: "DELETE" }).catch((e) => setError((e as Error).message));
                 setTurns([]);
               }}
-              className="text-[12px] text-muted hover:text-danger"
+              className="text-[13px] text-muted hover:text-danger"
             >
               Clear chat
             </button>
@@ -186,11 +186,11 @@ export function AskPanel({ projectId, hasRepo }: { projectId?: string; hasRepo?:
       <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4" style={{ maxHeight: 560 }}>
         {turns.length === 0 && (
           <div className="py-6 text-center">
-            <div className="text-[14px] font-medium">Ask anything about this project</div>
-            <p className="mt-1 text-[13px] text-muted">Where something is in the code, how it works, what's blocked, what to do next.</p>
+            <div className="text-[16px] font-medium">Ask anything about this project</div>
+            <p className="mt-1 text-[15px] text-muted">Where something is in the code, how it works, what's blocked, what to do next.</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => (
-                <button key={s} onClick={() => void ask(s)} className="min-h-[28px] rounded-md border border-line bg-surface px-2.5 py-1 text-left text-[12px] text-muted hover:bg-surface-2 hover:text-fg">
+                <button key={s} onClick={() => void ask(s)} className="min-h-[34px] rounded-md border border-line bg-surface px-2.5 py-1 text-left text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
                   {s}
                 </button>
               ))}
@@ -199,7 +199,7 @@ export function AskPanel({ projectId, hasRepo }: { projectId?: string; hasRepo?:
         )}
         {turns.map((t, i) =>
           t.role === "user" ? (
-            <div key={i} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2 text-[14px] text-fg">
+            <div key={i} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-accent-soft px-3.5 py-2 text-[16px] text-fg">
               {t.content}
             </div>
           ) : (
@@ -208,7 +208,7 @@ export function AskPanel({ projectId, hasRepo }: { projectId?: string; hasRepo?:
               {t.meta?.sources && t.meta.sources.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {t.meta.sources.map((s) => (
-                    <a key={s.path} href={s.url} target="_blank" rel="noreferrer" className="inline-flex max-w-[260px] items-center gap-1 truncate rounded-md border border-line bg-bg px-2 py-0.5 text-[12px] text-muted hover:text-fg">
+                    <a key={s.path} href={s.url} target="_blank" rel="noreferrer" className="inline-flex max-w-[260px] items-center gap-1 truncate rounded-md border border-line bg-bg px-2 py-0.5 text-[13px] text-muted hover:text-fg">
                       <FileCode2 size={11} /> <span className="truncate">{s.path}</span>
                     </a>
                   ))}
@@ -216,7 +216,7 @@ export function AskPanel({ projectId, hasRepo }: { projectId?: string; hasRepo?:
               )}
               {projectId && <div className="mt-1.5"><CreateTasksButton projectId={projectId} text={t.content} /></div>}
               {t.meta && (
-                <div className="mt-1.5 text-[11px] text-faint">
+                <div className="mt-1.5 text-[12px] text-faint">
                   {t.meta.provider === "anthropic" ? "Claude" : "Free model"} · {t.meta.model} · {(t.meta.tokens.in + t.meta.tokens.out).toLocaleString()} tokens
                   {t.meta.note && <span className="text-warning"> · {t.meta.note}</span>}
                 </div>
@@ -225,7 +225,7 @@ export function AskPanel({ projectId, hasRepo }: { projectId?: string; hasRepo?:
           ),
         )}
         {busy && (
-          <div className="inline-flex items-center gap-2 text-[13px] text-muted">
+          <div className="inline-flex items-center gap-2 text-[15px] text-muted">
             <Loader2 size={13} className="animate-spin" /> Reading the project…
           </div>
         )}
@@ -243,7 +243,7 @@ export function AskPanel({ projectId, hasRepo }: { projectId?: string; hasRepo?:
           void ask(q);
         }}
       >
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask a question… (e.g. where is the payment logic?)" className="h-[34px] min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 text-[13px] outline-none placeholder:text-faint focus:border-accent/60" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask a question… (e.g. where is the payment logic?)" className="h-[40px] min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 text-[15px] outline-none placeholder:text-faint focus:border-accent/60" />
         <VoiceButton value={q} onChange={setQ} className="self-center" />
         <button disabled={busy || !q.trim()} className={btnPrimary} aria-label="Send">
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
@@ -309,10 +309,10 @@ export function StatusDialog({ open, onClose, projectId }: { open: boolean; onCl
         {text ? (
           <div className="rounded-xl border border-line bg-bg p-3.5">
             <Md text={text} />
-            <div className="mt-2 text-[11px] text-faint">{meta}</div>
+            <div className="mt-2 text-[12px] text-faint">{meta}</div>
           </div>
         ) : (
-          <p className="text-[13px] text-muted">Summarizes what was done, what's in progress, what's overdue and what's next. The client version hides task keys, names and tasks labeled “internal”.</p>
+          <p className="text-[15px] text-muted">Summarizes what was done, what's in progress, what's overdue and what's next. The client version hides task keys, names and tasks labeled “internal”.</p>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex justify-end gap-2">
@@ -323,7 +323,7 @@ export function StatusDialog({ open, onClose, projectId }: { open: boolean; onCl
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1500);
               }}
-              className="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium hover:bg-surface-2"
+              className="inline-flex h-[40px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[15px] font-medium hover:bg-surface-2"
             >
               {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}
             </button>
@@ -347,20 +347,17 @@ export function AssistantPage() {
   const p = projects.data?.find((x) => x.id === pid);
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-end gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Assistant</h1>
-          <p className="mt-0.5 text-[14px] text-muted">Ask where something is and how it works — answers come from the project's code and tasks.</p>
-        </div>
+      <div className="mb-5 flex flex-wrap items-center justify-end gap-2">
+        <h1 className="sr-only">Assistant</h1>
         <div className="sm:ml-auto">
-          <Menu label="Project" value={pid} onChange={setPid} options={[{ value: "", label: "No project (general)" }, ...(projects.data ?? []).map((x) => ({ value: x.id, label: x.name, hint: x.key }))]} className="h-[34px] border border-line px-2.5">
+          <Menu label="Project" value={pid} onChange={setPid} options={[{ value: "", label: "No project (general)" }, ...(projects.data ?? []).map((x) => ({ value: x.id, label: x.name, hint: x.key }))]} className="h-[40px] border border-line px-2.5">
             <span className="text-faint">Project</span>
             <span className="max-w-[220px] truncate text-fg">{p?.name ?? "General"}</span>
           </Menu>
         </div>
       </div>
       <AskPanel key={pid} projectId={pid || undefined} hasRepo={!!p?.repoUrl} />
-      <p className="mt-3 text-[12px] text-faint">
+      <p className="mt-3 text-[13px] text-faint">
         Saves tokens: only the relevant files are read, free models are used first, and Claude caches the project context between questions. For code answers the GitHub token needs “Contents: Read”.
       </p>
     </>

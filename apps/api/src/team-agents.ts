@@ -648,6 +648,13 @@ export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "me
     }
   });
 
+  // Today (početna stranica): isti brojevi kao jutarnji sastanak + kratka rečenica svakog agenta
+  app.get("/agents/today", a.require("viewer"), async (c) => {
+    const lang = c.req.query("lang") === "sr" ? "sr" : "en";
+    const facts = await standupFacts(getDb());
+    return c.json({ facts, reports: standupReports(facts, lang) });
+  });
+
   // Jutarnji sastanak: izveštaj svakog agenta iz baze (bez modela), sačuvan da bi odgovori bili vezani za njega
   app.post("/agents/standup", a.require("member"), async (c) => {
     const b = (await c.req.json().catch(() => ({}))) as { lang?: string };

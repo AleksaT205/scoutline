@@ -2,10 +2,10 @@ import { Suspense, startTransition, useDeferredValue, useEffect, useMemo, useRef
 import { useDismiss } from "./lib/useDismiss";
 import { ConfirmHost } from "./lib/confirm";
 import { CommandPalette } from "./components/CommandPalette";
-import { AgentsPage, AssistantPage, CampaignsPage, ClientsPage, ContactsPage, MeetingsPage, OutreachPage, CyclesPage, InboxPage, MyIssuesPage, OverviewPage, PipelinePage, ProjectPage, ProjectsPage, ReportsPage, RouterPage, SettingsPage, SourcesPage, warmUp } from "./pages";
-import { BellRing, Menu, Moon, Plus, RefreshCw, Search, Sun } from "lucide-react";
+import { AgentsPage, AssistantPage, CampaignsPage, ClientsPage, ContactsPage, MeetingsPage, OutreachPage, CyclesPage, InboxPage, MyIssuesPage, OverviewPage, PipelinePage, ProjectPage, ProjectsPage, ReportsPage, RouterPage, SettingsPage, SourcesPage, TodayPage, warmUp } from "./pages";
+import { BellRing, Moon, Plus, RefreshCw, Search, Sun } from "lucide-react";
 import { useApiStatus, useLeads } from "./lib/api";
-import { Sidebar } from "./components/Sidebar";
+import { MobileNav, Sidebar } from "./components/Sidebar";
 import { Kpis } from "./components/Kpis";
 import { LEAD_TYPES } from "@radar/shared";
 import { Filters, applyFilters, freshFilters, type FilterState } from "./components/Filters";
@@ -44,8 +44,8 @@ function useTheme(): [Theme, () => void] {
   return [theme, () => setTheme((t) => (t === "dark" ? "light" : "dark"))];
 }
 
-export type Page = "leads" | "contacts" | "outreach" | "meetings" | "agents" | "campaigns" | "router" | "sources" | "pipeline" | "overview" | "settings" | "team" | "issues" | "projects" | "project" | "clients" | "inbox" | "cycles" | "reports" | "assistant";
-const PAGES: Page[] = ["router", "sources", "pipeline", "contacts", "outreach", "meetings", "agents", "campaigns", "overview", "settings", "team"];
+export type Page = "today" | "leads" | "contacts" | "outreach" | "meetings" | "agents" | "campaigns" | "router" | "sources" | "pipeline" | "overview" | "settings" | "team" | "issues" | "projects" | "project" | "clients" | "inbox" | "cycles" | "reports" | "assistant";
+const PAGES: Page[] = ["today", "router", "sources", "pipeline", "contacts", "outreach", "meetings", "agents", "campaigns", "overview", "settings", "team"];
 const readHash = () => window.location.hash;
 function useHash(): string {
   const [hash, setHash] = useState(readHash);
@@ -70,6 +70,7 @@ const pageOf = (hash: string): Page => {
   if (hash.startsWith("#/delivery/reports")) return "reports";
   if (hash.startsWith("#/delivery/assistant")) return "assistant";
   if (hash.startsWith("#/delivery")) return "projects";
+  if (hash === "" || hash === "#" || hash === "#/today") return "today"; // aplikacija bez adrese otvara Today; "#/" ostaje Leads
   return PAGES.find((p) => hash.startsWith(`#/${p}`)) ?? "leads";
 };
 
@@ -122,13 +123,13 @@ export function App() {
   // Korisnik sa pristupom samo jednom delu aplikacije ide tamo
   const only = onlySpace(user);
   const delivery = ["issues", "projects", "project", "clients", "inbox", "cycles", "reports", "assistant"].includes(pageOf(hash));
-  const salesOnlyPage = ["leads", "pipeline", "sources", "overview", "router"].includes(pageOf(hash));
+  const salesOnlyPage = ["today", "leads", "pipeline", "sources", "overview", "router"].includes(pageOf(hash));
   if (only === "delivery" && salesOnlyPage) {
     window.location.hash = "#/delivery/issues";
     return null;
   }
   if (only === "sales" && delivery) {
-    window.location.hash = "#/";
+    window.location.hash = "#/today";
     return null;
   }
   return <Dashboard page={pageOf(hash)} projectId={hash.startsWith("#/delivery/projects/") ? hash.slice("#/delivery/projects/".length).split(/[?/]/)[0] : undefined} needsSetup={hasUsers === false} />;
@@ -241,46 +242,38 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
   const selected = leads.find((l) => l.id === selectedId) ?? allLeads.find((l) => l.id === selectedId) ?? pageLeads[0];
 
   return (
-    <div className="lg:grid lg:min-h-screen lg:grid-cols-[232px_1fr]">
+    <div className="lg:grid lg:min-h-screen lg:grid-cols-[240px_1fr]">
       <Sidebar status={status} open={menuOpen} onClose={() => setMenuOpen(false)} leadCount={loading ? undefined : (api.total ?? allLeads.length)} aiCostUsd={api.aiCostUsd} page={page} />
 
       <main className="min-w-0">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-bg/80 px-4 backdrop-blur-md sm:px-6">
-          <button className="-ml-2 grid size-[34px] shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 lg:hidden" onClick={() => setMenuOpen(true)} aria-label="Open menu">
-            <Menu size={18} />
-          </button>
-          <div className="text-[13px] text-muted">
-            <span className="hidden sm:inline">
-              {page === "router" || page === "agents" ? "AI Ops / " : page === "settings" || page === "team" ? "Workspace / " : ["issues", "projects", "project", "clients", "inbox", "cycles", "reports", "assistant"].includes(page) ? "Delivery / " : "Prospecting / "}
-            </span>
-            <b className="font-medium text-fg">
-              {{ router: "AI Router", sources: "Sources", pipeline: "Pipeline", contacts: "Contacts", outreach: "Outreach", meetings: "Meetings", agents: "Agents", campaigns: "Campaigns", overview: "Overview", settings: "Settings", team: "Team", leads: "Leads", issues: "My tasks", projects: "Projects", project: "Project", clients: "Clients", inbox: "Inbox", cycles: "Cycles", reports: "Reports", assistant: "Assistant" }[page]}
-            </b>
+          <div className="min-w-0 truncate text-[16px] font-semibold">
+            {{ today: "Today", router: "AI Router", sources: "Sources", pipeline: "Pipeline", contacts: "Contacts", outreach: "Outreach", meetings: "Meetings", agents: "Agents", campaigns: "Campaigns", overview: "Overview", settings: "Settings", team: "Team", leads: "Leads", issues: "My tasks", projects: "Projects", project: "Project", clients: "Clients", inbox: "Inbox", cycles: "Cycles", reports: "Reports", assistant: "Assistant" }[page]}
           </div>
           <button
             onClick={() => setPaletteOpen(true)}
-            className="ml-auto inline-flex h-[34px] items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-faint hover:bg-surface-2 hover:text-fg sm:w-56"
+            className="ml-auto inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center gap-2 rounded-lg border border-line bg-surface text-[15px] text-faint hover:bg-surface-2 hover:text-fg sm:w-56 sm:justify-start sm:px-3"
             aria-label="Search (⌘K)"
             title="Search and commands (⌘K)"
           >
-            <Search size={15} />
+            <Search size={17} />
             <span className="hidden flex-1 text-left sm:inline">Search…</span>
-            <kbd className="hidden rounded border border-line px-1 text-[11px] sm:inline">⌘K</kbd>
+            <kbd className="hidden rounded border border-line px-1 text-[12px] sm:inline">⌘K</kbd>
           </button>
           <button
             onClick={toggleTheme}
-            className="grid size-[34px] place-items-center rounded-lg border border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg"
+            className="hidden size-[40px] shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg sm:grid"
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             title={theme === "dark" ? "Light mode" : "Dark mode"}
           >
-            {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+            {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
           </button>
           <NotificationsBell />
           <div className="relative" ref={userMenuRef}>
             <button
               onClick={() => setUserMenu((v) => !v)}
               aria-expanded={userMenu}
-              className="grid size-[34px] place-items-center rounded-full border border-line-2 bg-gradient-to-br from-zinc-600 to-zinc-800 text-xs font-medium text-white"
+              className="grid size-[40px] place-items-center rounded-full border border-line-2 bg-gradient-to-br from-zinc-600 to-zinc-800 text-[13px] font-medium text-white"
               aria-label="Account menu"
             >
               {(user?.name ?? "Team").split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
@@ -288,10 +281,19 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
             {userMenu && (
               <div className="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-line bg-surface p-1.5 shadow-float">
                 <div className="px-2.5 py-2">
-                  <div className="text-[13px] font-medium">{user?.name ?? "Team password"}</div>
-                  <div className="truncate text-[12px] text-muted">{user ? `${user.email} · ${user.role}` : "Not signed in"}</div>
+                  <div className="text-[15px] font-medium">{user?.name ?? "Team password"}</div>
+                  <div className="truncate text-[13px] text-muted">{user ? `${user.email} · ${user.role}` : "Not signed in"}</div>
                 </div>
-                <a href="#/settings" onClick={() => setUserMenu(false)} className="block rounded-md px-2.5 py-1.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
+                <button
+                  onClick={() => {
+                    toggleTheme();
+                    setUserMenu(false);
+                  }}
+                  className="block w-full rounded-md px-2.5 py-2 text-left text-[15px] text-muted hover:bg-surface-2 hover:text-fg sm:hidden"
+                >
+                  {theme === "dark" ? "Light mode" : "Dark mode"}
+                </button>
+                <a href="#/settings" onClick={() => setUserMenu(false)} className="block rounded-md px-2.5 py-1.5 text-[15px] text-muted hover:bg-surface-2 hover:text-fg">
                   Settings
                 </a>
                 {user && (
@@ -301,7 +303,7 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
                       setUserMenu(false);
                       window.location.hash = "#/";
                     }}
-                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[13px] text-muted hover:bg-surface-2 hover:text-fg"
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[15px] text-muted hover:bg-surface-2 hover:text-fg"
                   >
                     Sign out
                   </button>
@@ -311,16 +313,18 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
           </div>
         </header>
 
-        <div className="mx-auto max-w-[1480px] px-4 pt-7 pb-10 sm:px-6">
+        <div className="mx-auto max-w-[1480px] px-4 pt-5 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-7 lg:pb-12">
           {needsSetup && (
-            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2 text-[13px] text-muted">
-              <span className="rounded bg-accent px-1.5 py-px text-[11px] font-medium text-white">Setup</span>
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2 text-[15px] text-muted">
+              <span className="rounded bg-accent px-1.5 py-px text-[12px] font-medium text-white">Setup</span>
               Create the owner account so your team can sign in with their own email and password.
               <a href="#/setup" className="font-medium text-accent">Create account →</a>
             </div>
           )}
           <Suspense fallback={<PageSkeleton />}>
-          {page === "projects" ? (
+          {page === "today" ? (
+            <TodayPage leads={space === "delivery" ? [] : api.leads} />
+          ) : page === "projects" ? (
             <ProjectsPage />
           ) : page === "project" && projectId ? (
             <ProjectPage key={projectId} id={projectId} />
@@ -337,8 +341,8 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
               <ReportsPage />
             ) : (
               <div className="rounded-xl border border-line bg-surface px-6 py-14 text-center">
-                <div className="text-[16px] font-medium">Reports are for the workspace owner</div>
-                <p className="mt-1 text-[13px] text-muted">Margins, costs and rates are visible only to the owner.</p>
+                <div className="text-[18px] font-medium">Reports are for the workspace owner</div>
+                <p className="mt-1 text-[15px] text-muted">Margins, costs and rates are visible only to the owner.</p>
               </div>
             )
           ) : page === "assistant" ? (
@@ -374,45 +378,42 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
             />
           ) : (
           <>
-          <div className="mb-5 flex flex-wrap items-end gap-4">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight">Leads</h1>
-              <p className="mt-0.5 text-[14px] text-muted">Projects for the team — public tenders, marketplace projects, email alerts and growth signals, scored for your services.</p>
-              {api.live && api.loadedAt && (
-                <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] text-faint">
-                  Updated {Math.max(0, Math.round((Date.now() - api.loadedAt) / 60_000)) || "<1"} min ago · refreshes every minute · sources sync every 30–60 min
-                  <button onClick={api.reload} className="-my-1 inline-flex h-[28px] items-center gap-1 rounded-md px-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label="Refresh now">
-                    <RefreshCw size={11} /> Refresh
-                  </button>
-                </p>
-              )}
-            </div>
-            <div className="flex gap-2 sm:ml-auto">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <h1 className="sr-only">Leads</h1>
+            <div className="ml-auto flex gap-2">
+              <button
+                onClick={api.reload}
+                title={api.loadedAt ? `Updated ${Math.max(0, Math.round((Date.now() - api.loadedAt) / 60_000)) || "<1"} min ago` : undefined}
+                className="grid size-[40px] place-items-center rounded-lg border border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg"
+                aria-label="Refresh leads"
+              >
+                <RefreshCw size={16} />
+              </button>
               <button
                 onClick={() => setAlertsOpen(true)}
-                className="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium hover:bg-surface-2"
+                className="inline-flex h-[40px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[15px] font-medium hover:bg-surface-2"
               >
-                <BellRing size={14} /> Telegram alerts
+                <BellRing size={16} /> Alerts
               </button>
               <button
                 onClick={() => setAddOpen(true)}
-                className="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[13px] font-medium text-bg hover:opacity-90"
+                className="inline-flex h-[40px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[15px] font-medium text-bg hover:opacity-90"
               >
-                <Plus size={14} /> Add lead
+                <Plus size={16} /> Add lead
               </button>
             </div>
           </div>
 
           {!loading && allLeads.length === 0 && (
-            <div className="mb-4 rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-muted">
-              {api.live ? "No leads yet — sources sync every 30–60 minutes (or use Sources → Run now)." : "Can't reach the server right now — retrying automatically."}
+            <div className="mb-4 rounded-lg border border-line bg-surface px-3 py-2 text-[15px] text-muted">
+              {api.live ? "No leads yet. Sources sync every 30–60 minutes." : "Can't reach the server. Retrying…"}
             </div>
           )}
 
           <Kpis leads={allLeads} loading={loading} />
           <Filters value={filters} onChange={setFilters} all={allLeads} shown={leads.length} />
 
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
             <div className="min-w-0">
             <LeadsTable
               leads={pageLeads}
@@ -426,12 +427,12 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
               }}
             />
             {!loading && leads.length > PAGE_SIZE && (
-              <nav className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-muted" aria-label="Pagination">
+              <nav className="mt-3 flex flex-wrap items-center gap-2 text-[15px] text-muted" aria-label="Pagination">
                 <span className="num">
                   {Math.min(pageNo, pages - 1) * PAGE_SIZE + 1}–{Math.min(leads.length, (Math.min(pageNo, pages - 1) + 1) * PAGE_SIZE)} of {leads.length}
                 </span>
                 <div className="ml-auto flex items-center gap-1">
-                  <button disabled={pageNo === 0} onClick={() => (setPage((p) => Math.max(0, p - 1)), window.scrollTo({ top: 0, behavior: "smooth" }))} className="h-[28px] rounded-md border border-line bg-surface px-2.5 hover:bg-surface-2 disabled:opacity-40">
+                  <button disabled={pageNo === 0} onClick={() => (setPage((p) => Math.max(0, p - 1)), window.scrollTo({ top: 0, behavior: "smooth" }))} className="h-[34px] rounded-md border border-line bg-surface px-2.5 hover:bg-surface-2 disabled:opacity-40">
                     ← Prev
                   </button>
                   {Array.from({ length: pages }, (_, i) => i)
@@ -439,12 +440,12 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
                     .map((i, k, arr) => (
                       <span key={i} className="flex items-center gap-1">
                         {k > 0 && i - arr[k - 1]! > 1 && <span className="px-1 text-faint">…</span>}
-                        <button onClick={() => (setPage(i), window.scrollTo({ top: 0, behavior: "smooth" }))} className={`num h-[28px] min-w-[28px] rounded-md px-2 ${i === pageNo ? "bg-fg font-medium text-bg" : "border border-line bg-surface hover:bg-surface-2"}`} aria-current={i === pageNo ? "page" : undefined}>
+                        <button onClick={() => (setPage(i), window.scrollTo({ top: 0, behavior: "smooth" }))} className={`num h-[34px] min-w-[34px] rounded-md px-2 ${i === pageNo ? "bg-fg font-medium text-bg" : "border border-line bg-surface hover:bg-surface-2"}`} aria-current={i === pageNo ? "page" : undefined}>
                           {i + 1}
                         </button>
                       </span>
                     ))}
-                  <button disabled={pageNo >= pages - 1} onClick={() => (setPage((p) => Math.min(pages - 1, p + 1)), window.scrollTo({ top: 0, behavior: "smooth" }))} className="h-[28px] rounded-md border border-line bg-surface px-2.5 hover:bg-surface-2 disabled:opacity-40">
+                  <button disabled={pageNo >= pages - 1} onClick={() => (setPage((p) => Math.min(pages - 1, p + 1)), window.scrollTo({ top: 0, behavior: "smooth" }))} className="h-[34px] rounded-md border border-line bg-surface px-2.5 hover:bg-surface-2 disabled:opacity-40">
                     Next →
                   </button>
                 </div>
@@ -463,7 +464,7 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
               <div className="absolute inset-x-0 bottom-0 top-10 overflow-y-auto rounded-t-2xl border-t border-line bg-bg px-3 pb-8 pt-2 sm:inset-x-auto sm:right-0 sm:top-0 sm:w-[460px] sm:rounded-none sm:border-l sm:border-t-0" onClick={(e) => e.stopPropagation()}>
                 <div className="sticky top-0 z-10 -mx-3 mb-2 flex items-center bg-bg/90 px-3 py-2 backdrop-blur">
                   <span className="mx-auto h-1 w-10 rounded-full bg-line-2 sm:hidden" />
-                  <button onClick={() => setSheet(false)} className="absolute right-3 rounded-md px-2 py-1 text-[13px] text-muted hover:text-fg">
+                  <button onClick={() => setSheet(false)} className="absolute right-3 rounded-md px-2 py-1 text-[15px] text-muted hover:text-fg">
                     Close
                   </button>
                 </div>
@@ -476,6 +477,7 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
           </Suspense>
         </div>
       </main>
+      <MobileNav page={page} onMenu={() => setMenuOpen(true)} />
       <AlertsDialog open={alertsOpen} onClose={() => setAlertsOpen(false)} />
       <ConfirmHost />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onToggleTheme={toggleTheme} />

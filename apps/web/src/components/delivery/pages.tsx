@@ -19,19 +19,17 @@ import { Select } from "../../lib/ui";
 
 function PageHead({ title, sub, children }: { title: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end gap-4">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {sub && <p className="mt-0.5 text-[14px] text-muted">{sub}</p>}
-      </div>
-      {children && <div className="flex gap-2 sm:ml-auto">{children}</div>}
+    <div className="mb-5 flex flex-wrap items-center gap-2">
+      <h1 className="sr-only">{title}</h1>
+      {sub && <p className="min-w-0 text-[15px] text-muted">{sub}</p>}
+      {children && <div className="ml-auto flex gap-2">{children}</div>}
     </div>
   );
 }
 
 function ProjectStatusPill({ status }: { status: ProjectStatus }) {
   const m = PROJECT_STATUS_META[status];
-  return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${m.cls}`}>{m.label}</span>;
+  return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-medium ring-1 ring-inset ${m.cls}`}>{m.label}</span>;
 }
 
 /** Prečica „C“ = novi task (kao u Linear-u). */
@@ -81,7 +79,7 @@ function ProjectDialog({ open, onClose, project, onSaved }: { open: boolean; onC
     // AI Router je izbačen iz menija — polje za njegov ključ se više ne prikazuje (aiClients ostaje prazno)
   }, [open, project]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  const label = "mb-1 block text-[12px] text-muted";
+  const label = "mb-1 block text-[13px] text-muted";
   return (
     <Dialog open={open} onClose={onClose} title={project ? "Edit project" : "New project"} width={600}>
       <form
@@ -121,11 +119,11 @@ function ProjectDialog({ open, onClose, project, onSaved }: { open: boolean; onC
         <div className="grid gap-3 px-4 py-4 sm:grid-cols-2">
           <label className="sm:col-span-2">
             <span className={label}>Project name</span>
-            <input autoFocus className={`${field} h-[34px]`} value={f.name} onChange={set("name")} placeholder="e.g. Customer portal MVP" />
+            <input autoFocus className={`${field} h-[40px]`} value={f.name} onChange={set("name")} placeholder="e.g. Customer portal MVP" />
           </label>
           <label>
             <span className={label}>Client</span>
-            <Select className={`${field} h-[34px]`} value={f.customerId} onChange={set("customerId")}>
+            <Select className={`${field} h-[40px]`} value={f.customerId} onChange={set("customerId")}>
               <option value="">No client</option>
               {(customers.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
@@ -138,12 +136,12 @@ function ProjectDialog({ open, onClose, project, onSaved }: { open: boolean; onC
           {f.customerId === "__new" ? (
             <label>
               <span className={label}>New client name</span>
-              <input className={`${field} h-[34px]`} value={f.customerName} onChange={set("customerName")} placeholder="Acme GmbH" />
+              <input className={`${field} h-[40px]`} value={f.customerName} onChange={set("customerName")} placeholder="Acme GmbH" />
             </label>
           ) : (
             <label>
               <span className={label}>Status</span>
-              <Select className={`${field} h-[34px]`} value={f.status} onChange={set("status")}>
+              <Select className={`${field} h-[40px]`} value={f.status} onChange={set("status")}>
                 {PROJECT_STATUSES.map((s) => (
                   <option key={s} value={s}>
                     {PROJECT_STATUS_META[s].label}
@@ -154,7 +152,7 @@ function ProjectDialog({ open, onClose, project, onSaved }: { open: boolean; onC
           )}
           <label>
             <span className={label}>Billing</span>
-            <Select className={`${field} h-[34px]`} value={f.billing} onChange={set("billing")}>
+            <Select className={`${field} h-[40px]`} value={f.billing} onChange={set("billing")}>
               <option value="fixed">Fixed price (budget)</option>
               <option value="hourly">Hourly (time × rate)</option>
             </Select>
@@ -162,21 +160,21 @@ function ProjectDialog({ open, onClose, project, onSaved }: { open: boolean; onC
           {f.billing === "hourly" ? (
             <label>
               <span className={label}>Client hourly rate (€)</span>
-              <input className={`${field} h-[34px]`} inputMode="numeric" value={f.hourlyRateEur} onChange={set("hourlyRateEur")} placeholder="45" />
+              <input className={`${field} h-[40px]`} inputMode="numeric" value={f.hourlyRateEur} onChange={set("hourlyRateEur")} placeholder="45" />
             </label>
           ) : (
             <label>
               <span className={label}>Budget (€)</span>
-              <input className={`${field} h-[34px]`} inputMode="numeric" value={f.budgetEur} onChange={set("budgetEur")} placeholder="15000" />
+              <input className={`${field} h-[40px]`} inputMode="numeric" value={f.budgetEur} onChange={set("budgetEur")} placeholder="15000" />
             </label>
           )}
           <label>
             <span className={label}>Target date</span>
-            <input type="date" className={`${field} h-[34px]`} value={f.dueDate} onChange={set("dueDate")} />
+            <input type="date" className={`${field} h-[40px]`} value={f.dueDate} onChange={set("dueDate")} />
           </label>
           <label>
             <span className={label}>Project lead</span>
-            <Select className={`${field} h-[34px]`} value={f.ownerId} onChange={set("ownerId")}>
+            <Select className={`${field} h-[40px]`} value={f.ownerId} onChange={set("ownerId")}>
               <option value="">Nobody yet</option>
               {members.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -187,16 +185,16 @@ function ProjectDialog({ open, onClose, project, onSaved }: { open: boolean; onC
           </label>
           <label>
             <span className={label}>GitHub repo (optional)</span>
-            <input className={`${field} h-[34px]`} value={f.repoUrl} onChange={set("repoUrl")} placeholder="https://github.com/…" />
+            <input className={`${field} h-[40px]`} value={f.repoUrl} onChange={set("repoUrl")} placeholder="https://github.com/…" />
           </label>
           <label>
             <span className={label}>Live site (checked every 5 min)</span>
-            <input className={`${field} h-[34px]`} value={f.siteUrl} onChange={set("siteUrl")} placeholder="https://client-site.com" />
+            <input className={`${field} h-[40px]`} value={f.siteUrl} onChange={set("siteUrl")} placeholder="https://client-site.com" />
           </label>
           {aiClients.length > 0 && (
             <label className="sm:col-span-2">
               <span className={label}>AI Router key (its AI cost and savings count toward this project)</span>
-              <Select className={`${field} h-[34px]`} value={f.aiClientId} onChange={set("aiClientId")}>
+              <Select className={`${field} h-[40px]`} value={f.aiClientId} onChange={set("aiClientId")}>
                 <option value="">None</option>
                 {aiClients.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -208,7 +206,7 @@ function ProjectDialog({ open, onClose, project, onSaved }: { open: boolean; onC
             </label>
           )}
           {f.repoUrl.trim() && (
-            <label className="flex items-start gap-2 rounded-lg border border-line bg-bg p-2.5 text-[13px] text-muted sm:col-span-2">
+            <label className="flex items-start gap-2 rounded-lg border border-line bg-bg p-2.5 text-[15px] text-muted sm:col-span-2">
               <input type="checkbox" checked={f.githubSync} onChange={(e) => setF({ ...f, githubSync: e.target.checked })} className="mt-0.5 accent-[var(--accent)]" />
               <span>
                 <b className="font-medium text-fg">Two-way GitHub sync</b> — GitHub issues become tasks automatically, and changes here (status, title, assignee, labels) are written back to GitHub. Use it when the team works on GitHub.
@@ -216,7 +214,7 @@ function ProjectDialog({ open, onClose, project, onSaved }: { open: boolean; onC
             </label>
           )}
           {f.repoUrl.trim() && !f.githubSync && (
-            <label className="inline-flex items-center gap-2 text-[13px] text-muted sm:col-span-2">
+            <label className="inline-flex items-center gap-2 text-[15px] text-muted sm:col-span-2">
               <input type="checkbox" checked={f.githubImport} onChange={(e) => setF({ ...f, githubImport: e.target.checked })} className="accent-[var(--accent)]" />
               Import new GitHub issues from this repo into the Inbox (pull requests are always linked by issue key)
             </label>
@@ -246,7 +244,7 @@ function ProjectDialog({ open, onClose, project, onSaved }: { open: boolean; onC
                   setError((e as Error).message);
                 }
               }}
-              className="mr-auto inline-flex h-[34px] items-center rounded-lg px-2.5 text-[13px] text-danger hover:bg-danger/10"
+              className="mr-auto inline-flex h-[40px] items-center rounded-lg px-2.5 text-[15px] text-danger hover:bg-danger/10"
             >
               Delete project
             </button>
@@ -290,7 +288,7 @@ export function ProjectsPage() {
   const active = (data ?? []).filter((p) => p.status === "active");
   return (
     <>
-      <PageHead title="Projects" sub="Everything the team is delivering. Won leads become projects with one click.">
+      <PageHead title="Projects">
         {canEdit(user) && (
           <button onClick={() => void createSample()} disabled={sampleBusy} className={btnSecondary} title="Adds a ready-made sample project with a client, tasks in every stage, logged time and a client request — to try everything">
             {sampleBusy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={13} />} Sample project
@@ -320,14 +318,14 @@ export function ProjectsPage() {
           ["Due in 14 days", String((data ?? []).filter((p) => p.dueDate && p.status !== "done" && Date.parse(p.dueDate) - Date.now() < 14 * 86_400_000).length)],
         ].map(([l, v]) => (
           <div key={l} className="rounded-xl border border-line bg-surface px-4 py-4">
-            <div className="text-[13px] text-muted">{l}</div>
-            <div className="num mt-1.5 text-[20px] font-semibold leading-tight tracking-tight sm:text-[28px]">{data ? v : "—"}</div>
+            <div className="text-[15px] text-muted">{l}</div>
+            <div className="num mt-1.5 text-[22px] font-semibold leading-tight tracking-tight sm:text-[28px]">{data ? v : "—"}</div>
           </div>
         ))}
       </section>
-      <div className="mb-3 inline-flex rounded-lg border border-line bg-surface p-0.5 text-[12px]">
+      <div className="mb-3 inline-flex rounded-lg border border-line bg-surface p-0.5 text-[13px]">
         {(["open", "all"] as const).map((s) => (
-          <button key={s} onClick={() => setFilter(s)} className={`h-[28px] rounded-md px-3 ${filter === s ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
+          <button key={s} onClick={() => setFilter(s)} className={`h-[34px] rounded-md px-3 ${filter === s ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
             {s === "open" ? "In progress" : "All"}
           </button>
         ))}
@@ -340,14 +338,14 @@ export function ProjectsPage() {
                 <ProgressRing value={p.progress} size={34} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="num rounded bg-surface-2 px-1.5 py-px text-[11px] text-muted ring-1 ring-line">{p.key}</span>
+                    <span className="num rounded bg-surface-2 px-1.5 py-px text-[12px] text-muted ring-1 ring-line">{p.key}</span>
                     <ProjectStatusPill status={p.status} />
                   </div>
-                  <div className="mt-1 line-clamp-2 text-[14px] font-medium leading-snug">{p.name}</div>
-                  <div className="truncate text-[12px] text-muted">{p.customerName ?? "No client"}</div>
+                  <div className="mt-1 line-clamp-2 text-[16px] font-medium leading-snug">{p.name}</div>
+                  <div className="truncate text-[13px] text-muted">{p.customerName ?? "No client"}</div>
                 </div>
               </div>
-              <div className="mt-2.5 flex items-center gap-3 border-t border-line pt-2 text-[12px] text-muted">
+              <div className="mt-2.5 flex items-center gap-3 border-t border-line pt-2 text-[13px] text-muted">
                 <span className="num">
                   {p.issues.done}/{p.issues.total} done
                 </span>
@@ -360,13 +358,13 @@ export function ProjectsPage() {
             </a>
           </li>
         ))}
-        {data && shown.length === 0 && <li className="rounded-xl border border-dashed border-line px-6 py-10 text-center text-[13px] text-faint">No projects yet.</li>}
+        {data && shown.length === 0 && <li className="rounded-xl border border-dashed border-line px-6 py-10 text-center text-[15px] text-faint">No projects yet.</li>}
       </ul>
       <div className="hidden overflow-hidden rounded-xl border border-line bg-surface md:block">
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-[13px]">
+          <table className="w-full border-collapse text-[15px]">
             <thead>
-              <tr className="border-b border-line text-left text-xs text-faint">
+              <tr className="border-b border-line text-left text-[13px] text-faint">
                 <th className="px-3 py-2.5 font-medium">Project</th>
                 <th className="px-3 py-2.5 font-medium">Status</th>
                 <th className="px-3 py-2.5 font-medium">Progress</th>
@@ -380,10 +378,10 @@ export function ProjectsPage() {
                 <tr key={p.id} className="cursor-pointer border-b border-line last:border-0 hover:bg-surface-2" onClick={() => (window.location.hash = `#/delivery/projects/${p.id}`)}>
                   <td className="max-w-[340px] px-3 py-2.5">
                     <a href={`#/delivery/projects/${p.id}`} className="flex items-center gap-2 font-medium" onClick={(e) => e.stopPropagation()}>
-                      <span className="num rounded bg-surface-2 px-1.5 py-px text-[11px] text-muted ring-1 ring-line">{p.key}</span>
+                      <span className="num rounded bg-surface-2 px-1.5 py-px text-[12px] text-muted ring-1 ring-line">{p.key}</span>
                       <span className="truncate">{p.name}</span>
                     </a>
-                    <div className="mt-0.5 truncate pl-0.5 text-xs text-muted">{p.customerName ?? "No client"}</div>
+                    <div className="mt-0.5 truncate pl-0.5 text-[13px] text-muted">{p.customerName ?? "No client"}</div>
                   </td>
                   <td className="px-3 py-2.5">
                     <ProjectStatusPill status={p.status} />
@@ -391,7 +389,7 @@ export function ProjectsPage() {
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2">
                       <ProgressRing value={p.progress} />
-                      <span className="num text-[12px] text-muted">
+                      <span className="num text-[13px] text-muted">
                         {p.issues.done}/{p.issues.total}
                       </span>
                     </div>
@@ -409,8 +407,8 @@ export function ProjectsPage() {
                 <tr>
                   <td colSpan={6} className="px-6 py-14 text-center">
                     <FolderKanban size={22} className="mx-auto mb-2 text-faint" />
-                    <div className="text-[14px] font-medium">No projects yet</div>
-                    <p className="mt-1 text-[13px] text-muted">Create one, open a won lead and click “Create project”, or add a sample project to try everything.</p>
+                    <div className="text-[16px] font-medium">No projects yet</div>
+                    <p className="mt-1 text-[15px] text-muted">Create one, open a won lead and click “Create project”, or add a sample project to try everything.</p>
                   </td>
                 </tr>
               )}
@@ -505,17 +503,17 @@ export function ProjectPage({ id }: { id: string }) {
   if (project.error) return <ErrorNote>{project.error}</ErrorNote>;
   return (
     <>
-      <a href="#/delivery" className="-ml-1.5 mb-1.5 inline-flex h-[28px] items-center gap-1 rounded-md px-1.5 text-[12px] text-muted hover:bg-surface-2 hover:text-fg">
+      <a href="#/delivery" className="-ml-1.5 mb-1.5 inline-flex h-[34px] items-center gap-1 rounded-md px-1.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
         <ArrowLeft size={13} /> Projects
       </a>
       <div className="mb-4 flex flex-wrap items-start gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-[320px]">
           <div className="flex items-center gap-2">
-            {p && <span className="num rounded bg-surface-2 px-1.5 py-px text-[12px] text-muted ring-1 ring-line">{p.key}</span>}
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{p?.name ?? "…"}</h1>
+            {p && <span className="num rounded bg-surface-2 px-1.5 py-px text-[13px] text-muted ring-1 ring-line">{p.key}</span>}
+            <h1 className="truncate text-[26px] font-semibold tracking-tight">{p?.name ?? "…"}</h1>
           </div>
           {p && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-muted">
               {editable ? (
                 <Menu
                   label="Project status"
@@ -582,7 +580,7 @@ export function ProjectPage({ id }: { id: string }) {
           )}
           {editable && p && (
             <button onClick={() => setNewOpen("todo")} className={`${btnPrimary} order-first sm:order-none`} title="Shortcut: C">
-              <Plus size={14} /> New task <kbd className="ml-1 hidden rounded border border-bg/30 px-1 text-[11px] opacity-70 sm:inline">C</kbd>
+              <Plus size={14} /> New task <kbd className="ml-1 hidden rounded border border-bg/30 px-1 text-[12px] opacity-70 sm:inline">C</kbd>
             </button>
           )}
         </div>
@@ -590,7 +588,7 @@ export function ProjectPage({ id }: { id: string }) {
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="w-full overflow-x-auto sm:w-auto [scrollbar-width:none]">
-        <div className="flex w-full whitespace-nowrap rounded-lg border border-line bg-surface p-0.5 text-[12px] sm:inline-flex sm:w-auto">
+        <div className="flex w-full whitespace-nowrap rounded-lg border border-line bg-surface p-0.5 text-[13px] sm:inline-flex sm:w-auto">
           {(
             [
               ["overview", "Overview", FolderKanban],
@@ -600,14 +598,14 @@ export function ProjectPage({ id }: { id: string }) {
               ["ask", "Ask AI", MessagesSquare],
             ] as const
           ).map(([v, l, Icon]) => (
-            <button key={v} onClick={() => pickView(v)} className={`inline-flex h-[28px] flex-1 items-center justify-center gap-1.5 rounded-md px-2 sm:flex-none sm:px-2.5 ${view === v ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
+            <button key={v} onClick={() => pickView(v)} className={`inline-flex h-[34px] flex-1 items-center justify-center gap-1.5 rounded-md px-2 sm:flex-none sm:px-2.5 ${view === v ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
               <Icon size={13} className="hidden sm:block" /> {l}
             </button>
           ))}
         </div>
         </div>
         {(view === "board" || view === "list") && (
-          <label className="flex h-[34px] w-full items-center sm:ml-auto sm:w-64 gap-2 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-faint focus-within:border-accent/55">
+          <label className="flex h-[40px] w-full items-center sm:ml-auto sm:w-64 gap-2 rounded-lg border border-line bg-surface px-2.5 text-[15px] text-faint focus-within:border-accent/55">
             <Search size={13} />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter tasks…" className="w-full bg-transparent text-fg outline-none placeholder:text-faint" />
           </label>
@@ -627,19 +625,19 @@ export function ProjectPage({ id }: { id: string }) {
         <IssueList issues={list} onOpen={(i) => setSelected(i.id)} />
       ) : (
         p && (
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0 space-y-4">
               <div className="rounded-xl border border-line bg-surface p-5">
-                <div className="mb-2 text-[12px] font-medium uppercase tracking-wider text-faint">Description</div>
-                <div className="whitespace-pre-wrap text-[14px] leading-relaxed text-muted">{p.description || "No description yet. Click Edit to add the goal and scope."}</div>
+                <div className="mb-2 text-[13px] font-medium uppercase tracking-wider text-faint">Description</div>
+                <div className="whitespace-pre-wrap text-[16px] leading-relaxed text-muted">{p.description || "No description yet. Click Edit to add the goal and scope."}</div>
               </div>
               <DocsCard projectId={p.id} />
               <ReleaseNotesCard projectId={p.id} />
             </div>
             <div className="min-w-0 space-y-4">
-              <div className="space-y-2 rounded-xl border border-line bg-surface p-4 text-[13px]">
+              <div className="space-y-2 rounded-xl border border-line bg-surface p-4 text-[15px]">
                 <ProjectFacts project={p} issues={issues.data ?? []} done={live?.done ?? 0} />
-                <div className="border-t border-line pt-2 text-[12px] text-faint">Started {fmtDate(p.startDate ?? p.createdAt)}</div>
+                <div className="border-t border-line pt-2 text-[13px] text-faint">Started {fmtDate(p.startDate ?? p.createdAt)}</div>
               </div>
               <SiteHealthCard projectId={p.id} onEdit={() => setEditOpen(true)} />
               {user?.role === "owner" && <InvoicesCard projectId={p.id} />}
@@ -672,7 +670,7 @@ export function MyIssuesPage() {
   const sel = issues.data?.find((i) => i.id === selected) ?? null;
   return (
     <>
-      <PageHead title="My tasks" sub={scope === "me" ? "Open tasks assigned to you, across all projects." : "All open tasks across projects."}>
+      <PageHead title="My tasks">
         {editable && (
           <button onClick={() => setNewOpen(true)} disabled={!projects.data?.length} className={btnPrimary} title={projects.data?.length ? "Shortcut: C" : "Create a project first"}>
             <Plus size={14} /> New task
@@ -680,22 +678,22 @@ export function MyIssuesPage() {
         )}
       </PageHead>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-[12px]">
+        <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-[13px]">
           {(["me", "all"] as const).map((s) => (
             <button
               key={s}
               disabled={s === "me" && !user?.id}
               title={s === "me" && !user?.id ? "Sign in with your own account to see your tasks" : undefined}
               onClick={() => setScope(s)}
-              className={`h-[28px] rounded-md px-3 disabled:opacity-40 ${scope === s ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}
+              className={`h-[34px] rounded-md px-3 disabled:opacity-40 ${scope === s ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}
             >
               {s === "me" ? "Assigned to me" : "All open"}
             </button>
           ))}
         </div>
-        <div className="ml-auto inline-flex rounded-lg border border-line bg-surface p-0.5 text-[12px]">
+        <div className="ml-auto inline-flex rounded-lg border border-line bg-surface p-0.5 text-[13px]">
           {(["list", "board"] as const).map((v) => (
-            <button key={v} onClick={() => setView(v)} className={`h-[28px] rounded-md px-3 capitalize ${view === v ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
+            <button key={v} onClick={() => setView(v)} className={`h-[34px] rounded-md px-3 capitalize ${view === v ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
               {v}
             </button>
           ))}
@@ -727,7 +725,7 @@ function ClientDialog({ open, onClose, client, onSaved }: { open: boolean; onClo
     }
   }, [open, client]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
-  const label = "mb-1 block text-[12px] text-muted";
+  const label = "mb-1 block text-[13px] text-muted";
   return (
     <Dialog open={open} onClose={onClose} title={client ? "Edit client" : "New client"}>
       <form
@@ -749,23 +747,23 @@ function ClientDialog({ open, onClose, client, onSaved }: { open: boolean; onClo
         <div className="grid gap-3 px-4 py-4 sm:grid-cols-2">
           <label className="sm:col-span-2">
             <span className={label}>Company name</span>
-            <input autoFocus className={`${field} h-[34px]`} value={f.name} onChange={set("name")} placeholder="Acme GmbH" />
+            <input autoFocus className={`${field} h-[40px]`} value={f.name} onChange={set("name")} placeholder="Acme GmbH" />
           </label>
           <label>
             <span className={label}>Contact person</span>
-            <input className={`${field} h-[34px]`} value={f.contactName} onChange={set("contactName")} />
+            <input className={`${field} h-[40px]`} value={f.contactName} onChange={set("contactName")} />
           </label>
           <label>
             <span className={label}>Contact email</span>
-            <input className={`${field} h-[34px]`} type="email" value={f.contactEmail} onChange={set("contactEmail")} />
+            <input className={`${field} h-[40px]`} type="email" value={f.contactEmail} onChange={set("contactEmail")} />
           </label>
           <label>
             <span className={label}>Website</span>
-            <input className={`${field} h-[34px]`} value={f.website} onChange={set("website")} placeholder="https://" />
+            <input className={`${field} h-[40px]`} value={f.website} onChange={set("website")} placeholder="https://" />
           </label>
           <label>
             <span className={label}>Country (2 letters)</span>
-            <input className={`${field} h-[34px] uppercase`} maxLength={2} value={f.country} onChange={set("country")} placeholder="DE" />
+            <input className={`${field} h-[40px] uppercase`} maxLength={2} value={f.country} onChange={set("country")} placeholder="DE" />
           </label>
           <label className="sm:col-span-2">
             <span className={label}>Notes</span>
@@ -796,7 +794,7 @@ export function ClientsPage() {
   const [edit, setEdit] = useState<Customer | null | undefined>(undefined); // undefined = zatvoreno, null = novi
   return (
     <>
-      <PageHead title="Clients" sub="Companies you work for, with their projects and total value.">
+      <PageHead title="Clients">
         {canEdit(user) && (
           <button onClick={() => setEdit(null)} className={btnPrimary}>
             <Plus size={14} /> New client
@@ -812,20 +810,20 @@ export function ClientsPage() {
         {(data ?? []).map((c) => (
           <li key={c.id} className="rounded-xl border border-line bg-surface p-3">
             <div className="flex items-center gap-2.5">
-              <span className="grid size-9 place-items-center rounded-lg bg-surface-2 text-[12px] text-muted ring-1 ring-line">{c.name.slice(0, 2).toUpperCase()}</span>
+              <span className="grid size-9 place-items-center rounded-lg bg-surface-2 text-[13px] text-muted ring-1 ring-line">{c.name.slice(0, 2).toUpperCase()}</span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[14px] font-medium">
+                <div className="truncate text-[16px] font-medium">
                   {c.name} {c.country && flag(c.country)}
                 </div>
-                <div className="truncate text-[12px] text-muted">{c.contactName ?? c.contactEmail ?? "No contact yet"}</div>
+                <div className="truncate text-[13px] text-muted">{c.contactName ?? c.contactEmail ?? "No contact yet"}</div>
               </div>
               {canEdit(user) && (
-                <button onClick={() => setEdit(c)} className="grid size-[28px] place-items-center rounded-md text-faint hover:bg-surface-2 hover:text-fg" aria-label={`Edit ${c.name}`}>
+                <button onClick={() => setEdit(c)} className="grid size-[34px] place-items-center rounded-md text-faint hover:bg-surface-2 hover:text-fg" aria-label={`Edit ${c.name}`}>
                   <Pencil size={14} />
                 </button>
               )}
             </div>
-            <div className="mt-2.5 flex gap-4 border-t border-line pt-2 text-[12px] text-muted">
+            <div className="mt-2.5 flex gap-4 border-t border-line pt-2 text-[13px] text-muted">
               <span className="num">
                 {c.activeProjects} active · {c.projects} total
               </span>
@@ -833,13 +831,13 @@ export function ClientsPage() {
             </div>
           </li>
         ))}
-        {data && data.length === 0 && <li className="rounded-xl border border-dashed border-line px-6 py-10 text-center text-[13px] text-faint">No clients yet.</li>}
+        {data && data.length === 0 && <li className="rounded-xl border border-dashed border-line px-6 py-10 text-center text-[15px] text-faint">No clients yet.</li>}
       </ul>
       <div className="hidden overflow-hidden rounded-xl border border-line bg-surface md:block">
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-[13px]">
+          <table className="w-full border-collapse text-[15px]">
             <thead>
-              <tr className="border-b border-line text-left text-xs text-faint">
+              <tr className="border-b border-line text-left text-[13px] text-faint">
                 <th className="px-3 py-2.5 font-medium">Client</th>
                 <th className="hidden px-3 py-2.5 font-medium md:table-cell">Contact</th>
                 <th className="px-3 py-2.5 font-medium">Projects</th>
@@ -852,7 +850,7 @@ export function ClientsPage() {
                 <tr key={c.id} className="border-b border-line last:border-0">
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2 font-medium">
-                      <span className="grid size-7 place-items-center rounded-md bg-surface-2 text-[11px] text-muted ring-1 ring-line">{c.name.slice(0, 2).toUpperCase()}</span>
+                      <span className="grid size-7 place-items-center rounded-md bg-surface-2 text-[12px] text-muted ring-1 ring-line">{c.name.slice(0, 2).toUpperCase()}</span>
                       <span className="truncate">{c.name}</span>
                       {c.country && <span>{flag(c.country)}</span>}
                       {c.website && (
@@ -861,12 +859,12 @@ export function ClientsPage() {
                         </a>
                       )}
                     </div>
-                    {c.leadId && <div className="mt-0.5 pl-9 text-[12px] text-faint">Won from a lead</div>}
+                    {c.leadId && <div className="mt-0.5 pl-9 text-[13px] text-faint">Won from a lead</div>}
                   </td>
                   <td className="hidden px-3 py-2.5 text-muted md:table-cell">
                     {c.contactName ?? "—"}
                     {c.contactEmail && (
-                      <a href={`mailto:${c.contactEmail}`} className="block text-[12px] text-faint hover:text-fg">
+                      <a href={`mailto:${c.contactEmail}`} className="block text-[13px] text-faint hover:text-fg">
                         {c.contactEmail}
                       </a>
                     )}
@@ -889,8 +887,8 @@ export function ClientsPage() {
                 <tr>
                   <td colSpan={5} className="px-6 py-14 text-center">
                     <Users size={22} className="mx-auto mb-2 text-faint" />
-                    <div className="text-[14px] font-medium">No clients yet</div>
-                    <p className="mt-1 text-[13px] text-muted">They’re added automatically when you create a project from a won lead.</p>
+                    <div className="text-[16px] font-medium">No clients yet</div>
+                    <p className="mt-1 text-[15px] text-muted">They’re added automatically when you create a project from a won lead.</p>
                   </td>
                 </tr>
               )}

@@ -35,7 +35,8 @@ Radijusi: 6 px (dugmad, inputi), 10 px (kartice), 14 px (modali).
 ## Tipografija
 
 - **Geist** (ili Inter) za UI, **Geist Mono** za brojeve/ID-jeve/kod.
-- Veličine (samo ove, u px): **11** oznake i brojači · **12** sporedni tekst i kontrole od 28px · **13** osnovni tekst i kontrole od 34px · **14** naslovi kartica, opis stranice, duži tekst · **16** naslovi dijaloga · **20 / 24 / 28** naslovi i velike brojke (KPI: 20 na telefonu, 28 na računaru). Polovične veličine (12.5, 13.5…) se ne koriste.
+- Veličine (samo ove, u px): **12** oznake i brojači · **13** sporedni tekst i kontrole od 34px · **15** osnovni tekst i kontrole od 40px · **16** naslovi kartica, duži tekst, naslov u gornjoj traci · **18** naslovi dijaloga · **22 / 26 / 30** veliki naslovi i brojke. Polovične veličine se ne koriste.
+- Na telefonu su polja za unos 16px (index.css), da iOS ne uvećava stranicu.
 - Težine samo 400 / 500 / 600.
 
 ## Komponente i biblioteke
@@ -72,7 +73,16 @@ Radijusi: 6 px (dugmad, inputi), 10 px (kartice), 14 px (modali).
 
 
 ## Komponente (apps/web/src/lib/ui.tsx)
-- Dve veličine kontrola: **md = 34px** (glavna dugmad, polja, padajući meniji, `rounded-lg`) i **sm = 28px** (dugmad u redovima, čipovi, tabovi, `rounded-md`). Druge visine se ne koriste.
-- Dugmad: `btnPrimary`, `btnSecondary`, `btnGhost`, `btnDanger`, `btnSm`, `btnSmPrimary`, `btnIcon`. Polja: `input` (34px), `field` (bez visine, za textarea), `select`.
+- Dve veličine kontrola: **md = 40px** (glavna dugmad, polja, padajući meniji, `rounded-lg`) i **sm = 34px** (dugmad u redovima, čipovi, tabovi, `rounded-md`). Druge visine se ne koriste.
+- Dugmad: `btnPrimary`, `btnSecondary`, `btnGhost`, `btnDanger`, `btnSm`, `btnSmPrimary`, `btnIcon`. Polja: `input` (40px), `field` (bez visine, za textarea), `select`.
 - Prekidač: `Segmented` (ili `segWrap` + `segItem`). Kartica: `Card`. Prazno stanje: `EmptyState`. Oznaka: `Badge` (neutral / accent / success / warning / danger).
 - Nova stranica koristi ove komponente — bez novih ručno pisanih visina i zaobljenja.
+
+## Okvir aplikacije (redizajn, decembar 2026)
+
+- **Naslov stranice je samo u gornjoj traci** (16px). Stranice nemaju veliki naslov ni opis ispod njega; `h1` postoji samo za čitače ekrana (`sr-only`). Dugmad stranice idu desno, u prvi red.
+- **Meni:** Sales (Today, Leads, Pipeline, Outreach, Meetings, Campaigns, Agents, pa „More“: Contacts, Overview, Sources, AI Router) i Delivery (Projects, My tasks, Inbox, Clients, Cycles, Assistant, „More“: Reports). Prekidač Sales/Delivery je na vrhu menija.
+- **Telefon:** donja traka sa pet dugmadi (Sales: Today, Leads, Outreach, Agents, Menu · Delivery: Projects, My tasks, Inbox, Assistant, Menu); „Menu“ otvara ceo meni. Sadržaj ima donji razmak da ga traka ne pokrije.
+- **Početna:** aplikacija bez adrese otvara **Today** (`#/today`): šta čeka tebe, najbolji novi leadovi, tim agenata i ulaz u jutarnji sastanak. `#/` ostaje Leads.
+- **Bez prelivanja na telefonu:** mreže od dve kolone imaju `grid-cols-[minmax(0,1fr)]` kao osnovu, inače dugačak tekst (`truncate`) raširi stranicu. Tabovi koji ne staju idu u jedan red sa horizontalnim skrolom.
+- **Tekst:** jedna kratka rečenica gde objašnjenje stvarno pomaže; bez opisa koji ponavljaju naslov.

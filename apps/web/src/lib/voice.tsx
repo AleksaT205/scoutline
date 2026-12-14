@@ -202,12 +202,12 @@ export function VoiceButton({ value, onChange, className = "", size = "md" }: { 
   const live = v.state === "listening" || v.state === "recording";
   return (
     <span className={`inline-flex shrink-0 items-center ${/\babsolute\b/.test(className) ? "" : "relative"} ${className}`}>
-      <span className={`inline-flex ${size === "sm" ? "h-[28px]" : "h-[34px]"} items-stretch overflow-hidden rounded-md border border-line bg-surface`}>
+      <span className={`inline-flex ${size === "sm" ? "h-[34px]" : "h-[40px]"} items-stretch overflow-hidden rounded-md border border-line bg-surface`}>
         <button
           type="button"
           onClick={v.toggle}
           disabled={v.state === "transcribing"}
-          className={`grid ${size === "sm" ? "w-[28px]" : "w-[34px]"} place-items-center ${live ? "bg-danger/10 text-danger" : "text-muted hover:text-fg"} disabled:opacity-60`}
+          className={`grid ${size === "sm" ? "w-[34px]" : "w-[40px]"} place-items-center ${live ? "bg-danger/10 text-danger" : "text-muted hover:text-fg"} disabled:opacity-60`}
           aria-label={live ? "Stop voice input" : "Talk instead of typing"}
           title={live ? "Stop" : `Talk instead of typing (${v.lang === "sr" ? "Serbian" : "English"})`}
         >
@@ -217,7 +217,7 @@ export function VoiceButton({ value, onChange, className = "", size = "md" }: { 
           type="button"
           onClick={() => v.setLang(v.lang === "sr" ? "en" : "sr")}
           disabled={v.active}
-          className="border-l border-line px-1.5 font-mono text-[11px] font-semibold tracking-wide text-muted hover:text-fg disabled:opacity-50"
+          className="border-l border-line px-1.5 font-mono text-[12px] font-semibold tracking-wide text-muted hover:text-fg disabled:opacity-50"
           aria-label={`Voice language: ${v.lang === "sr" ? "Serbian" : "English"}. Click to switch.`}
           title="Language you speak — click to switch"
         >
@@ -225,10 +225,10 @@ export function VoiceButton({ value, onChange, className = "", size = "md" }: { 
         </button>
       </span>
       {v.blocked ? (
-        <span role="alertdialog" aria-label="Turn on the microphone" className="absolute right-0 top-full z-20 mt-1.5 w-[280px] rounded-lg border border-line bg-surface p-3 text-left text-[12px] leading-relaxed text-muted shadow-float">
-          <span className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold text-fg">
+        <span role="alertdialog" aria-label="Turn on the microphone" className="absolute right-0 top-full z-20 mt-1.5 w-[280px] rounded-lg border border-line bg-surface p-3 text-left text-[13px] leading-relaxed text-muted shadow-float">
+          <span className="mb-1 flex items-center gap-1.5 text-[15px] font-semibold text-fg">
             <Mic size={13} className="text-danger" /> Microphone isn't available
-            {micReason && <span className="ml-auto font-mono text-[11px] font-normal text-faint">{micReason}</span>}
+            {micReason && <span className="ml-auto font-mono text-[12px] font-normal text-faint">{micReason}</span>}
           </span>
           {micReason === "NotFoundError" || micReason === "OverconstrainedError" ? (
             <>No microphone found. Plug one in, or pick the right one in <b className="text-fg">chrome://settings/content/microphone</b> (the menu at the top), then reload.</>
@@ -248,17 +248,17 @@ export function VoiceButton({ value, onChange, className = "", size = "md" }: { 
             </>
           )}
           <span className="mt-2 flex gap-2">
-            <button type="button" onClick={() => window.location.reload()} className="rounded-md bg-fg px-2.5 py-1 text-[12px] font-medium text-bg hover:opacity-90">
+            <button type="button" onClick={() => window.location.reload()} className="rounded-md bg-fg px-2.5 py-1 text-[13px] font-medium text-bg hover:opacity-90">
               Reload
             </button>
-            <button type="button" onClick={v.clearError} className="rounded-md border border-line px-2.5 py-1 text-[12px] hover:text-fg">
+            <button type="button" onClick={v.clearError} className="rounded-md border border-line px-2.5 py-1 text-[13px] hover:text-fg">
               Close
             </button>
           </span>
         </span>
       ) : (
         v.error && (
-          <span role="status" className="absolute right-0 top-full z-10 mt-1 w-max max-w-[260px] rounded-md border border-danger/40 bg-surface px-2 py-1 text-[12px] text-danger shadow-float">
+          <span role="status" className="absolute right-0 top-full z-10 mt-1 w-max max-w-[260px] rounded-md border border-danger/40 bg-surface px-2 py-1 text-[13px] text-danger shadow-float">
             {v.error}
           </span>
         )

@@ -47,7 +47,7 @@ function LeadPicker({ value, onChange }: { value: string; onChange: (id: string)
   }, [q, leads]);
   if (chosen)
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-line bg-bg px-3 py-1.5 text-[13px]">
+      <div className="flex items-center gap-2 rounded-lg border border-line bg-bg px-3 py-1.5 text-[15px]">
         <span className="truncate">
           {chosen.company ? `${chosen.company} — ` : ""}
           {chosen.title}
@@ -64,7 +64,7 @@ function LeadPicker({ value, onChange }: { value: string; onChange: (id: string)
         <ul className="absolute z-10 mt-1 w-full rounded-lg border border-line bg-surface py-1 shadow-float">
           {list.map((l) => (
             <li key={l.id}>
-              <button className="block w-full truncate px-3 py-1.5 text-left text-[13px] hover:bg-surface-2" onClick={() => (onChange(l.id), setQ(""))}>
+              <button className="block w-full truncate px-3 py-1.5 text-left text-[15px] hover:bg-surface-2" onClick={() => (onChange(l.id), setQ(""))}>
                 {l.company ? `${l.company} — ` : ""}
                 {l.title}
               </button>
@@ -131,12 +131,12 @@ function NewMeeting({ onCreated }: { onCreated: (id: string) => void }) {
             <Upload size={13} /> Upload file
             <input type="file" accept=".txt,.vtt,.srt,.md,text/plain,text/vtt" className="hidden" onChange={(e) => e.target.files?.[0] && void readFile(e.target.files[0])} />
           </label>
-          <span className="text-[12px] text-faint">{text ? `${text.length.toLocaleString("en")} characters` : ""}</span>
+          <span className="text-[13px] text-faint">{text ? `${text.length.toLocaleString("en")} characters` : ""}</span>
           <button className={`${btnPrimary} ml-auto`} disabled={busy || text.trim().length < 40} onClick={() => void submit()}>
             {busy ? <Loader2 size={14} className="animate-spin" /> : <CalendarCheck size={14} />} Extract notes
           </button>
         </div>
-        {err && <p className="text-[12px] text-danger">{err}</p>}
+        {err && <p className="text-[13px] text-danger">{err}</p>}
       </div>
     </Card>
   );
@@ -145,7 +145,7 @@ function NewMeeting({ onCreated }: { onCreated: (id: string) => void }) {
 function Item({ it, extra }: { it: MeetingItem; extra?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className="py-1 text-[13px]">
+    <li className="py-1 text-[15px]">
       <div className="flex items-start gap-1.5">
         <span className="flex-1">{it.text}</span>
         {extra}
@@ -162,7 +162,7 @@ function Item({ it, extra }: { it: MeetingItem; extra?: React.ReactNode }) {
           <Badge tone="warning">Unverified</Badge>
         )}
       </div>
-      {open && it.quote && <p className="mt-0.5 border-l-2 border-line pl-2 text-[12px] italic text-muted">“{it.quote}”</p>}
+      {open && it.quote && <p className="mt-0.5 border-l-2 border-line pl-2 text-[13px] italic text-muted">“{it.quote}”</p>}
     </li>
   );
 }
@@ -171,7 +171,7 @@ function Section({ title, items }: { title: string; items: MeetingItem[] }) {
   if (!items.length) return null;
   return (
     <div>
-      <div className="mb-0.5 text-[12px] uppercase tracking-wider text-faint">{title}</div>
+      <div className="mb-0.5 text-[13px] uppercase tracking-wider text-faint">{title}</div>
       <ul>
         {items.map((it, i) => (
           <Item key={i} it={it} />
@@ -241,7 +241,7 @@ function MeetingView({ id, onClose, onChanged }: { id: string; onClose: () => vo
       title={
         <span className="flex flex-wrap items-center gap-2">
           {m.title}
-          <span className="text-[13px] font-normal text-muted">{day(m.heldAt)}</span>
+          <span className="text-[15px] font-normal text-muted">{day(m.heldAt)}</span>
           {m.status === "processing" && <Badge tone="accent">Processing…</Badge>}
           {m.status === "failed" && <Badge tone="danger">Failed</Badge>}
           {m.appliedAt && <Badge tone="success">Applied to lead</Badge>}
@@ -285,15 +285,15 @@ function MeetingView({ id, onClose, onChanged }: { id: string; onClose: () => vo
       }
     >
       {m.status === "processing" && (
-        <p className="flex items-center gap-2 text-[13px] text-muted">
+        <p className="flex items-center gap-2 text-[15px] text-muted">
           <Loader2 size={14} className="animate-spin" /> Reading the transcript… usually under a minute.
         </p>
       )}
-      {m.error && <p className="mb-3 rounded-lg bg-warning/10 px-3 py-2 text-[12px] text-warning">{m.error}</p>}
+      {m.error && <p className="mb-3 rounded-lg bg-warning/10 px-3 py-2 text-[13px] text-warning">{m.error}</p>}
       {r && (
         <div className="space-y-4">
-          {r.summary && <p className="text-[14px] leading-relaxed">{r.summary}</p>}
-          <div className="flex flex-wrap gap-2 text-[12px]">
+          {r.summary && <p className="text-[16px] leading-relaxed">{r.summary}</p>}
+          <div className="flex flex-wrap gap-2 text-[13px]">
             {r.budget && <Badge tone={r.budget.verified ? "success" : "warning"}>Budget: {r.budget.text}</Badge>}
             {r.timeline && <Badge tone={r.timeline.verified ? "success" : "warning"}>Timeline: {r.timeline.text}</Badge>}
             {r.sentiment !== "unknown" && <Badge tone={r.sentiment === "positive" ? "success" : r.sentiment === "negative" ? "danger" : "neutral"}>Mood: {r.sentiment}</Badge>}
@@ -307,7 +307,7 @@ function MeetingView({ id, onClose, onChanged }: { id: string; onClose: () => vo
           </div>
           {r.nextSteps.length > 0 && (
             <div>
-              <div className="mb-0.5 text-[12px] uppercase tracking-wider text-faint">Next steps</div>
+              <div className="mb-0.5 text-[13px] uppercase tracking-wider text-faint">Next steps</div>
               <ul>
                 {r.nextSteps.map((s: NextStep, i) => (
                   <Item
@@ -316,7 +316,7 @@ function MeetingView({ id, onClose, onChanged }: { id: string; onClose: () => vo
                     extra={
                       <span className="flex shrink-0 items-center gap-1.5">
                         <Badge tone={s.owner === "us" ? "accent" : "neutral"}>{s.owner === "us" ? "Us" : s.owner === "client" ? "Client" : "?"}</Badge>
-                        {s.due && <span className="text-[12px] text-muted">{s.due}</span>}
+                        {s.due && <span className="text-[13px] text-muted">{s.due}</span>}
                         {editable && (
                           <input type="checkbox" checked={picked.has(i)} onChange={(e) => setPicked((p) => (e.target.checked ? new Set(p).add(i) : (p.delete(i), new Set(p))))} aria-label="Include as a task" />
                         )}
@@ -327,7 +327,7 @@ function MeetingView({ id, onClose, onChanged }: { id: string; onClose: () => vo
               </ul>
             </div>
           )}
-          {!r.summary && !r.nextSteps.length && !r.decisions.length && <p className="text-[13px] text-muted">Nothing clear was found in the transcript.</p>}
+          {!r.summary && !r.nextSteps.length && !r.decisions.length && <p className="text-[15px] text-muted">Nothing clear was found in the transcript.</p>}
 
           {editable && (
             <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
@@ -342,35 +342,35 @@ function MeetingView({ id, onClose, onChanged }: { id: string; onClose: () => vo
               </button>
               <span className="ml-auto flex items-center gap-1.5">
                 <Segmented value={lang} onChange={setLang} options={[["en", "EN"], ["de", "DE"], ["sr", "SR"]]} />
-                <label className="flex items-center gap-1 text-[12px] text-muted" title="Also put it as the lead's email draft (Outreach → Prepare email)">
+                <label className="flex items-center gap-1 text-[13px] text-muted" title="Also put it as the lead's email draft (Outreach → Prepare email)">
                   <input type="checkbox" checked={asEmail} disabled={!m.leadId} onChange={(e) => setAsEmail(e.target.checked)} /> as lead email
                 </label>
                 <button className={btnSm} disabled={!!busy} onClick={() => void run("proposal", async () => void (await teamFetch(`/meetings/${id}/proposal`, { method: "POST", body: JSON.stringify({ lang, useAsEmail: asEmail && !!m.leadId }) })))}>
                   {busy === "proposal" ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12} />} Draft proposal
                 </button>
               </span>
-              {!m.leadId && <span className="w-full text-[12px] text-faint">Link the meeting to a lead to apply it, create a project or use the proposal as an email.</span>}
+              {!m.leadId && <span className="w-full text-[13px] text-faint">Link the meeting to a lead to apply it, create a project or use the proposal as an email.</span>}
             </div>
           )}
-          {msg && <p className="text-[12px] text-muted">{msg}</p>}
+          {msg && <p className="text-[13px] text-muted">{msg}</p>}
           {m.proposal && (
             <div>
-              <div className="mb-1 flex items-center text-[12px] uppercase tracking-wider text-faint">
+              <div className="mb-1 flex items-center text-[13px] uppercase tracking-wider text-faint">
                 Proposal draft
                 <button className="ml-auto normal-case tracking-normal text-muted hover:text-fg" onClick={() => void navigator.clipboard.writeText(m.proposal!)}>
                   Copy
                 </button>
               </div>
-              <div className="whitespace-pre-line rounded-lg border border-line bg-bg p-3 text-[13px] leading-relaxed text-muted">{m.proposal}</div>
+              <div className="whitespace-pre-line rounded-lg border border-line bg-bg p-3 text-[15px] leading-relaxed text-muted">{m.proposal}</div>
             </div>
           )}
         </div>
       )}
       <div className="mt-3">
-        <button className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-fg" onClick={() => setShowT((v) => !v)}>
+        <button className="inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg" onClick={() => setShowT((v) => !v)}>
           <ChevronDown size={12} className={showT ? "rotate-180" : ""} /> Transcript{m.participants ? ` · ${m.participants}` : ""}
         </button>
-        {showT && <pre className="mt-1 max-h-[320px] overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-bg p-2 text-[12px] text-muted">{m.transcript}</pre>}
+        {showT && <pre className="mt-1 max-h-[320px] overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-bg p-2 text-[13px] text-muted">{m.transcript}</pre>}
       </div>
     </Card>
   );
@@ -396,14 +396,14 @@ export function MeetingsPage() {
             <ul>
               {rows.map((r) => (
                 <li key={r.id}>
-                  <button className="flex w-full items-center gap-2 border-b border-line py-2 text-left text-[13px] hover:bg-surface-2" onClick={() => setOpen(r.id)}>
+                  <button className="flex w-full items-center gap-2 border-b border-line py-2 text-left text-[15px] hover:bg-surface-2" onClick={() => setOpen(r.id)}>
                     <span className="truncate font-medium">{r.title}</span>
                     {r.company && <span className="truncate text-muted">{r.company}</span>}
                     {r.status === "processing" && <Badge tone="accent">Processing</Badge>}
                     {r.status === "failed" && <Badge tone="danger">Failed</Badge>}
                     {r.appliedAt && <Badge tone="success">Applied</Badge>}
-                    {r.steps > 0 && <span className="text-[12px] text-muted">{r.steps} next steps</span>}
-                    <span className="ml-auto shrink-0 text-[12px] text-faint">{day(r.heldAt)}</span>
+                    {r.steps > 0 && <span className="text-[13px] text-muted">{r.steps} next steps</span>}
+                    <span className="ml-auto shrink-0 text-[13px] text-faint">{day(r.heldAt)}</span>
                   </button>
                 </li>
               ))}

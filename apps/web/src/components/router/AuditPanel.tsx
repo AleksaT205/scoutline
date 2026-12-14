@@ -74,7 +74,7 @@ export function AuditPanel() {
     <div className="space-y-4">
       <Card
         title="Tamper-evident log"
-        sub="Every rule, client and key change is chained by hash: changing or deleting any row breaks the chain. Router decisions are sealed into the chain every 15 minutes."
+        sub="Every change is hash-chained, so edits can't go unnoticed."
         actions={
           <button onClick={() => void verify()} disabled={busy} className={btnSm}>
             {busy ? <Loader2 size={12} className="animate-spin" /> : <ShieldCheck size={12} />} Verify chain
@@ -82,7 +82,7 @@ export function AuditPanel() {
         }
       >
         {check && (
-          <div className={`mb-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-[13px] ${check.ok ? "border-success/40 bg-success-soft text-success" : "border-danger/40 bg-danger/10 text-danger"}`}>
+          <div className={`mb-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-[15px] ${check.ok ? "border-success/40 bg-success-soft text-success" : "border-danger/40 bg-danger/10 text-danger"}`}>
             {check.ok ? <ShieldCheck size={15} className="mt-0.5 shrink-0" /> : <CircleAlert size={15} className="mt-0.5 shrink-0" />}
             <span>
               {check.ok
@@ -95,16 +95,16 @@ export function AuditPanel() {
         {entries === null ? (
           <div className="h-24 animate-pulse rounded-lg bg-surface-2" />
         ) : entries.length === 0 ? (
-          <p className="text-[13px] text-muted">No entries yet.</p>
+          <p className="text-[15px] text-muted">No entries yet.</p>
         ) : (
           <ul className="divide-y divide-line rounded-lg border border-line bg-bg">
             {entries.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-2 text-[13px]">
-                <span className="num w-12 text-[12px] text-faint">#{e.id}</span>
+              <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-2 text-[15px]">
+                <span className="num w-12 text-[13px] text-faint">#{e.id}</span>
                 <span className="font-medium">{LABEL[e.action] ?? e.action}</span>
-                <span className="text-[12px] text-muted">{e.actor ?? "system"}</span>
-                <span className="ml-auto text-[12px] text-faint">{when(e.at)}</span>
-                <span className="basis-full break-words pl-[60px] text-[12px] text-muted">{summary(e)}</span>
+                <span className="text-[13px] text-muted">{e.actor ?? "system"}</span>
+                <span className="ml-auto text-[13px] text-faint">{when(e.at)}</span>
+                <span className="basis-full break-words pl-[60px] text-[13px] text-muted">{summary(e)}</span>
               </li>
             ))}
           </ul>

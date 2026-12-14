@@ -10,8 +10,8 @@ export const GROUP_TONE: Record<string, string> = {
   local: "bg-warning/15 text-warning",
 };
 export function GroupTag({ g }: { g: string | null }) {
-  if (!g) return <span className="rounded bg-danger/10 px-1.5 py-px font-mono text-[11px] text-danger">blocked</span>;
-  return <span className={`rounded px-1.5 py-px font-mono text-[11px] ${GROUP_TONE[g] ?? "bg-surface-2 text-muted"}`}>{g}</span>;
+  if (!g) return <span className="rounded bg-danger/10 px-1.5 py-px font-mono text-[12px] text-danger">blocked</span>;
+  return <span className={`rounded px-1.5 py-px font-mono text-[12px] ${GROUP_TONE[g] ?? "bg-surface-2 text-muted"}`}>{g}</span>;
 }
 
 export const ms = (v: number | null | undefined) => (v === null || v === undefined ? "—" : v >= 10_000 ? `${(v / 1000).toFixed(0)} s` : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`);
@@ -28,7 +28,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
         setDone(true);
         setTimeout(() => setDone(false), 1500);
       }}
-      className="inline-flex h-[28px] shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2 text-[12px] font-medium text-muted hover:bg-surface-2 hover:text-fg"
+      className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2 text-[13px] font-medium text-muted hover:bg-surface-2 hover:text-fg"
     >
       {done ? <Check size={12} className="text-success" /> : <Copy size={12} />} {done ? "Copied" : label}
     </button>
@@ -50,8 +50,8 @@ export function Toggle({ label, hint, checked, onChange, disabled }: { label: st
         <span className={`absolute top-[2px] size-[14px] rounded-full bg-white shadow transition-all ${checked ? "left-[16px]" : "left-[2px]"}`} />
       </button>
       <span className="min-w-0">
-        <span className="block text-[13px] font-medium">{label}</span>
-        {hint && <span className="block text-[12px] text-muted">{hint}</span>}
+        <span className="block text-[15px] font-medium">{label}</span>
+        {hint && <span className="block text-[13px] text-muted">{hint}</span>}
       </span>
     </label>
   );
@@ -59,5 +59,5 @@ export function Toggle({ label, hint, checked, onChange, disabled }: { label: st
 
 export function ErrorNote({ text }: { text: string | null }) {
   if (!text) return null;
-  return <div className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[13px] text-danger">{text}</div>;
+  return <div className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[15px] text-danger">{text}</div>;
 }

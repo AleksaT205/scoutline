@@ -67,19 +67,19 @@ export function NotificationsBell() {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="relative grid size-[34px] place-items-center rounded-lg border border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg"
+        className="relative grid size-[40px] place-items-center rounded-lg border border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg"
         aria-label={unread ? `Notifications (${unread} new)` : "Notifications"}
         aria-expanded={open}
       >
         <Bell size={15} />
-        {unread > 0 && <span className="num absolute -right-1 -top-1 grid h-[16px] min-w-[16px] place-items-center rounded-full bg-accent px-1 text-[11px] font-medium text-white">{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && <span className="num absolute -right-1 -top-1 grid h-[16px] min-w-[16px] place-items-center rounded-full bg-accent px-1 text-[12px] font-medium text-white">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (
         <div className="fixed inset-x-3 top-14 z-40 rounded-xl border border-line bg-surface shadow-float sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[380px]">
           <div className="flex items-center border-b border-line px-3 py-2.5">
-            <span className="text-[13px] font-medium">Notifications</span>
+            <span className="text-[15px] font-medium">Notifications</span>
             {unread > 0 && (
-              <button onClick={markRead} className="ml-auto inline-flex items-center gap-1 text-[12px] text-muted hover:text-fg">
+              <button onClick={markRead} className="ml-auto inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg">
                 <CheckCheck size={13} /> Mark all read
               </button>
             )}
@@ -94,15 +94,15 @@ export function NotificationsBell() {
                 >
                   <span className="mt-0.5">{ICON[n.kind]}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium">{n.title}</span>
-                    <span className="block truncate text-[12px] text-muted">{n.sub}</span>
+                    <span className="block truncate text-[15px] font-medium">{n.title}</span>
+                    <span className="block truncate text-[13px] text-muted">{n.sub}</span>
                   </span>
-                  <span className="num shrink-0 text-[11px] text-faint">{ago(n.at)}</span>
+                  <span className="num shrink-0 text-[12px] text-faint">{ago(n.at)}</span>
                   {n.at > seen && <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />}
                 </a>
               </li>
             ))}
-            {items.length === 0 && <li className="px-3 py-8 text-center text-[13px] text-faint">You're all caught up.</li>}
+            {items.length === 0 && <li className="px-3 py-8 text-center text-[15px] text-faint">You're all caught up.</li>}
           </ul>
         </div>
       )}

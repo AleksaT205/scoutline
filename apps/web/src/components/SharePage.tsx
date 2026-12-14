@@ -35,27 +35,27 @@ export function SharePage({ token }: { token: string }) {
           </svg>
         </div>
         <span className="font-semibold tracking-tight">Scoutline</span>
-        <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[12px] text-muted">
+        <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[13px] text-muted">
           <Eye size={12} /> View only
         </span>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search…"
-          className="ml-auto hidden h-[34px] w-64 rounded-lg border border-line bg-surface px-3 text-[13px] outline-none placeholder:text-faint focus:border-accent/55 sm:block"
+          className="ml-auto hidden h-[40px] w-64 rounded-lg border border-line bg-surface px-3 text-[15px] outline-none placeholder:text-faint focus:border-accent/55 sm:block"
         />
       </header>
       <main className="mx-auto max-w-[1480px] px-4 pt-7 pb-10 sm:px-6">
         {error ? (
           <div className="mx-auto mt-16 max-w-md rounded-xl border border-line bg-surface p-6 text-center">
             <div className="text-base font-semibold">Link not available</div>
-            <p className="mt-1 text-[13px] text-muted">{error}</p>
+            <p className="mt-1 text-[15px] text-muted">{error}</p>
           </div>
         ) : (
           <>
-            <h1 className="text-2xl font-semibold tracking-tight">{data?.label ?? "Shared leads"}</h1>
-            <p className="mt-0.5 mb-5 text-[14px] text-muted">{data ? `${data.items.length} leads, scored and ranked.` : "Loading…"}</p>
-            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <h1 className="text-[26px] font-semibold tracking-tight">{data?.label ?? "Shared leads"}</h1>
+            <p className="mt-0.5 mb-5 text-[16px] text-muted">{data ? `${data.items.length} leads, scored and ranked.` : "Loading…"}</p>
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
               <LeadsTable leads={items} selectedId={selected?.id} onSelect={setSelectedId} />
               {selected && (
                 <aside className="rounded-xl border border-line bg-surface p-[18px] shadow-float xl:sticky xl:top-[72px]">
@@ -63,23 +63,23 @@ export function SharePage({ token }: { token: string }) {
                     <ScoreRing score={selected.score} size={56} stroke={5} />
                     <div className="min-w-0">
                       <div className="text-base font-semibold leading-snug tracking-tight">{selected.title}</div>
-                      <div className="mt-1 text-[13px] text-muted">
+                      <div className="mt-1 text-[15px] text-muted">
                         {selected.company} · {flag(selected.country)} {selected.city}
                       </div>
-                      <div className="text-[12px] text-faint">
+                      <div className="text-[13px] text-faint">
                         {selected.source} · {timeAgo(selected.postedMinutesAgo)} · {CATEGORY_LABEL[selected.category]}
                       </div>
                     </div>
                   </div>
                   {selected.why.length > 0 && (
-                    <ul className="mt-4 ml-4 list-disc space-y-1 text-[13px] leading-relaxed text-muted">
+                    <ul className="mt-4 ml-4 list-disc space-y-1 text-[15px] leading-relaxed text-muted">
                       {selected.why.map((w) => (
                         <li key={w}>{w}</li>
                       ))}
                     </ul>
                   )}
                   {selected.url && (
-                    <a href={selected.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex h-[34px] w-full items-center justify-center gap-1.5 rounded-lg bg-fg text-[13px] font-medium text-bg hover:opacity-90">
+                    <a href={selected.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-fg text-[15px] font-medium text-bg hover:opacity-90">
                       <ExternalLink size={14} /> Open original post
                     </a>
                   )}

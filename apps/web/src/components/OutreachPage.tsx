@@ -98,7 +98,7 @@ function MessageCard({ m, editable, onChanged }: { m: Message; editable: boolean
       }
     >
       {m.consentWarning && m.status === "draft" && (
-        <p className="mb-3 flex items-start gap-1.5 rounded-lg bg-warning/10 px-3 py-2 text-[12px] text-warning">
+        <p className="mb-3 flex items-start gap-1.5 rounded-lg bg-warning/10 px-3 py-2 text-[13px] text-warning">
           <AlertTriangle size={13} className="mt-0.5 shrink-0" /> {m.consentWarning}
         </p>
       )}
@@ -106,15 +106,15 @@ function MessageCard({ m, editable, onChanged }: { m: Message; editable: boolean
         <div className="space-y-2">
           <input className={input} value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" />
           <textarea className={`${field} min-h-[160px] py-2 leading-relaxed`} value={body} onChange={(e) => setBody(e.target.value)} aria-label="Message" />
-          <p className="text-[12px] text-faint">Your signature and a “reply no thanks to stop” line are added when it is sent.</p>
+          <p className="text-[13px] text-faint">Your signature and a “reply no thanks to stop” line are added when it is sent.</p>
         </div>
       ) : (
-        <div className="whitespace-pre-line rounded-lg border border-line bg-bg p-3 text-[13px] leading-relaxed text-muted">
+        <div className="whitespace-pre-line rounded-lg border border-line bg-bg p-3 text-[15px] leading-relaxed text-muted">
           <div className="mb-1.5 font-medium text-fg">{m.subject}</div>
           {m.body}
         </div>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
         {m.status === "sent" && <span>Sent {when(m.sentAt)} · {m.sentVia === "manual" ? "by hand" : "from Scoutline"}{m.approvedBy ? ` · approved by ${m.approvedBy}` : ""}</span>}
         {m.status === "approved" && <span>Approved by {m.approvedBy} — goes out in the next sending window</span>}
         {m.error && <span className="text-danger">{m.error}</span>}
@@ -204,7 +204,7 @@ function Replies({ editable }: { editable: boolean }) {
           title={
             <span className="flex flex-wrap items-center gap-2">
               {r.fromEmail} <Badge tone={CLASS[r.class]?.[1] ?? "neutral"}>{CLASS[r.class]?.[0] ?? r.class}</Badge>
-              <span className="text-[12px] font-normal text-faint">{when(r.receivedAt)}</span>
+              <span className="text-[13px] font-normal text-faint">{when(r.receivedAt)}</span>
             </span>
           }
           sub={r.leadId ? <a href={`#/?lead=${r.leadId}`} className="hover:text-fg">{r.company ? `${r.company} — ` : ""}{r.leadTitle}</a> : undefined}
@@ -225,7 +225,7 @@ function Replies({ editable }: { editable: boolean }) {
             )
           }
         >
-          {r.text && <p className="line-clamp-6 whitespace-pre-line text-[13px] text-muted">{r.text}</p>}
+          {r.text && <p className="line-clamp-6 whitespace-pre-line text-[15px] text-muted">{r.text}</p>}
         </Card>
       ))}
     </div>
@@ -258,16 +258,16 @@ function OptOuts({ editable, owner }: { editable: boolean; owner: boolean }) {
           </button>
         </div>
       )}
-      {err && <p className="mb-2 text-[12px] text-danger">{err}</p>}
+      {err && <p className="mb-2 text-[13px] text-danger">{err}</p>}
       <ul>
         {(items ?? []).map((o) => (
-          <li key={o.value} className="flex items-center gap-2 border-b border-line py-2 text-[13px] last:border-0">
+          <li key={o.value} className="flex items-center gap-2 border-b border-line py-2 text-[15px] last:border-0">
             <span className="font-medium">{o.value}</span>
             <span className="text-muted">{o.reason ?? ""}</span>
             <Badge>{o.source === "reply" ? "From a reply" : "Added by hand"}</Badge>
             {owner && (
               <button
-                className={`${btnGhost} ml-auto h-[28px]`}
+                className={`${btnGhost} ml-auto h-[34px]`}
                 onClick={() => void askConfirm({ title: `Allow messages to ${o.value} again?`, message: "Only do this if it was added by mistake.", confirmLabel: "Remove" }).then((ok) => ok && teamFetch(`/outreach/opt-outs?value=${encodeURIComponent(o.value)}`, { method: "DELETE" }).then(load))}
               >
                 Remove
@@ -276,7 +276,7 @@ function OptOuts({ editable, owner }: { editable: boolean; owner: boolean }) {
           </li>
         ))}
       </ul>
-      {items && !items.length && <p className="text-[13px] text-muted">Nobody yet.</p>}
+      {items && !items.length && <p className="text-[15px] text-muted">Nobody yet.</p>}
     </Card>
   );
 }
@@ -313,13 +313,13 @@ function SettingsTab({ owner }: { owner: boolean }) {
       setBusy(false);
     }
   };
-  const row = "grid gap-1 text-[12px] text-muted sm:grid-cols-[160px_1fr] sm:items-center";
+  const row = "grid gap-1 text-[13px] text-muted sm:grid-cols-[160px_1fr] sm:items-center";
   return (
     <Card
       title="Sending mailbox"
-      sub="Use a separate domain and mailbox for outreach (e.g. hello@getacme.com), warmed up before real use, so your main company email is never at risk. Messages are plain text, without tracking."
+      sub="Use a separate, warmed-up domain so your main email is never at risk."
     >
-      <div className="mb-3 flex flex-wrap gap-2 text-[12px]">
+      <div className="mb-3 flex flex-wrap gap-2 text-[13px]">
         <Badge tone={data.configured ? "success" : "warning"}>{data.configured ? "Ready" : "Not set up — use “Open in mail” + “Sent it myself”"}</Badge>
         <span className="text-muted">
           Sent today: {data.sentToday}/{s.dailyLimit} · window {data.window}
@@ -370,10 +370,10 @@ function SettingsTab({ owner }: { owner: boolean }) {
           <button className={btnSecondary} disabled={busy} onClick={() => void save(true)}>
             {busy ? <Loader2 size={13} className="animate-spin" /> : <Settings2 size={13} />} Save & test connection
           </button>
-          {msg && <span className="text-[12px] text-muted">{msg}</span>}
+          {msg && <span className="text-[13px] text-muted">{msg}</span>}
         </div>
       )}
-      {!owner && <p className="mt-2 text-[12px] text-faint">Only the workspace owner can change the mailbox.</p>}
+      {!owner && <p className="mt-2 text-[13px] text-faint">Only the workspace owner can change the mailbox.</p>}
     </Card>
   );
 }
@@ -401,11 +401,11 @@ export function OutreachPage() {
   ];
   return (
     <div className="mx-auto max-w-[980px] space-y-4">
-      <div className="flex flex-wrap gap-1 border-b border-line pb-2">
+      <div className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0">
         {tabs.map(([k, l, c]) => (
-          <button key={k} onClick={() => setTab(k)} className={`inline-flex h-[30px] items-center gap-1.5 rounded-md px-3 text-[13px] ${tab === k ? "bg-surface-2 font-medium text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
+          <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={`inline-flex h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[15px] ${tab === k ? "bg-surface-2 font-medium text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
             {l}
-            {c ? <span className="rounded-full bg-accent-soft px-1.5 text-[11px] text-accent">{c}</span> : null}
+            {c ? <span className="rounded-full bg-accent-soft px-1.5 text-[12px] text-accent">{c}</span> : null}
           </button>
         ))}
       </div>
@@ -428,10 +428,6 @@ export function OutreachPage() {
       {tab === "replies" && <Replies editable={editable} />}
       {tab === "optouts" && <OptOuts editable={editable} owner={owner} />}
       {tab === "settings" && <SettingsTab owner={owner} />}
-      <p className="px-1 text-[12px] text-faint">
-        Nothing is sent without a person’s approval. Sending: weekdays 8–17 (Belgrade time), at most the daily limit, a few minutes apart. Every message carries an opt-out line; a reply stops the
-        follow-ups.
-      </p>
     </div>
   );
 }

@@ -37,12 +37,12 @@ interface Mine {
 
 function SourcePill({ source }: { source: Source }) {
   const m = { app: ["Connected", "bg-success-soft text-success ring-success/30"], server: ["From server settings", "bg-surface-2 text-muted ring-line"], none: ["Not connected", "bg-surface-2 text-faint ring-line"] }[source];
-  return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${m[1]}`}>{m[0]}</span>;
+  return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-medium ring-1 ring-inset ${m[1]}`}>{m[0]}</span>;
 }
 
 function Note({ msg }: { msg: { ok: boolean; text: string } | null }) {
   if (!msg) return null;
-  return <div className={`mt-3 rounded-lg border px-3 py-2 text-[13px] ${msg.ok ? "border-success/40 bg-success-soft text-success" : "border-danger/40 bg-danger/10 text-danger"}`}>{msg.text}</div>;
+  return <div className={`mt-3 rounded-lg border px-3 py-2 text-[15px] ${msg.ok ? "border-success/40 bg-success-soft text-success" : "border-danger/40 bg-danger/10 text-danger"}`}>{msg.text}</div>;
 }
 
 interface Field {
@@ -105,10 +105,10 @@ function IntegrationCard({
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted ring-1 ring-line">{icon}</span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[14px] font-medium">{title}</span>
+            <span className="text-[16px] font-medium">{title}</span>
             <SourcePill source={source} />
           </div>
-          <div className="text-[13px] text-muted">{desc}</div>
+          <div className="text-[15px] text-muted">{desc}</div>
         </div>
       </div>
       <form autoComplete="off"
@@ -122,7 +122,7 @@ function IntegrationCard({
       >
         {fields.map((f) => (
           <label key={f.key} className={f.half ? "" : "sm:col-span-2"}>
-            <span className="mb-1 block text-[12px] text-muted">{f.label}</span>
+            <span className="mb-1 block text-[13px] text-muted">{f.label}</span>
             <input
               className={`${input} ${f.secret ? "num" : ""}`}
               type={f.secret ? "password" : (f.type ?? "text")}
@@ -136,10 +136,10 @@ function IntegrationCard({
             />
           </label>
         ))}
-        {help && <div className="text-[12px] leading-relaxed text-faint sm:col-span-2">{help}</div>}
+        {help && <div className="text-[13px] leading-relaxed text-faint sm:col-span-2">{help}</div>}
         {canEdit && (
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <button disabled={!!busy} className="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[13px] font-medium text-bg disabled:opacity-50">
+            <button disabled={!!busy} className="inline-flex h-[40px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[15px] font-medium text-bg disabled:opacity-50">
               {busy === "save" ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Save
             </button>
             {test && (
@@ -158,7 +158,7 @@ function IntegrationCard({
                     setBusy(null);
                   }
                 }}
-                className="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium hover:bg-surface-2 disabled:opacity-50"
+                className="inline-flex h-[40px] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[15px] font-medium hover:bg-surface-2 disabled:opacity-50"
               >
                 {busy === "test" ? <Loader2 size={13} className="animate-spin" /> : <Plug size={13} />} Test connection
               </button>
@@ -168,7 +168,7 @@ function IntegrationCard({
                 type="button"
                 disabled={!!busy}
                 onClick={async () => (await askConfirm(`Remove ${title} settings saved in the app?`)) && void save(Object.fromEntries(fields.filter((f) => f.secret).map((f) => [f.key, null])), "remove")}
-                className="ml-auto h-[34px] rounded-lg px-2 text-[13px] text-muted hover:text-danger"
+                className="ml-auto h-[40px] rounded-lg px-2 text-[15px] text-muted hover:text-danger"
               >
                 Remove
               </button>
@@ -210,7 +210,7 @@ function MyIntegrations() {
   if (!me) return <div className="h-32 animate-pulse rounded-xl bg-surface-2" />;
   if (!me.account)
     return (
-      <section className="rounded-xl border border-line bg-surface p-5 text-[13px] text-muted">Sign in with your own account (not the team password) to connect your personal GitHub and choose your AI agent.</section>
+      <section className="rounded-xl border border-line bg-surface p-5 text-[15px] text-muted">Sign in with your own account (not the team password) to connect your personal GitHub and choose your AI agent.</section>
     );
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
@@ -220,10 +220,10 @@ function MyIntegrations() {
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[14px] font-medium">Your GitHub</span>
-            {me.github?.set ? <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success ring-1 ring-inset ring-success/30">Connected as {me.github.login ?? "?"}</span> : <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-faint ring-1 ring-inset ring-line">Not connected</span>}
+            <span className="text-[16px] font-medium">Your GitHub</span>
+            {me.github?.set ? <span className="rounded-full bg-success-soft px-2 py-0.5 text-[12px] font-medium text-success ring-1 ring-inset ring-success/30">Connected as {me.github.login ?? "?"}</span> : <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[12px] text-faint ring-1 ring-inset ring-line">Not connected</span>}
           </div>
-          <div className="text-[13px] text-muted">Issues you create and tasks you hand to Claude/Codex are opened under your name, in your repos. Without it, the workspace token is used.</div>
+          <div className="text-[15px] text-muted">Issues you create and tasks you hand to Claude/Codex are opened under your name, in your repos. Without it, the workspace token is used.</div>
         </div>
       </div>
       <form autoComplete="off"
@@ -234,56 +234,56 @@ function MyIntegrations() {
         }}
       >
         <input className={`${input} num min-w-[240px] flex-1`} type="password" {...NO_AUTOFILL} name="integration-personal-github" value={token} onChange={(e) => setToken(e.target.value)} placeholder={me.github?.set ? `Saved ${me.github.hint ?? ""} · paste a new token to replace` : "github_pat_…"} />
-        <button disabled={busy || !token.trim()} className="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[13px] font-medium text-bg disabled:opacity-50">
+        <button disabled={busy || !token.trim()} className="inline-flex h-[40px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[15px] font-medium text-bg disabled:opacity-50">
           {busy ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Connect
         </button>
         {me.github?.set && (
-          <button type="button" disabled={busy} onClick={() => void put({ githubToken: null }, "Disconnected.")} className="h-[34px] rounded-lg px-2 text-[13px] text-muted hover:text-danger">
+          <button type="button" disabled={busy} onClick={() => void put({ githubToken: null }, "Disconnected.")} className="h-[40px] rounded-lg px-2 text-[15px] text-muted hover:text-danger">
             Disconnect
           </button>
         )}
       </form>
-      <p className="mt-2 text-[12px] leading-relaxed text-faint">
+      <p className="mt-2 text-[13px] leading-relaxed text-faint">
         GitHub → Settings → Developer settings → Fine-grained tokens → your repos (or All repositories) → permissions: <b className="text-muted">Contents, Issues, Pull requests, Actions, Workflows, Secrets — Read and write</b>. Then “Set up automatically” on a project does the rest. Stored encrypted; nobody can see it after saving.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
         <Bot size={15} className="text-accent" />
-        <span className="text-[13px]">Default AI agent</span>
-        <div className="inline-flex rounded-lg border border-line bg-bg p-0.5 text-[12px]">
+        <span className="text-[15px]">Default AI agent</span>
+        <div className="inline-flex rounded-lg border border-line bg-bg p-0.5 text-[13px]">
           {(["claude", "codex"] as const).map((a) => (
-            <button key={a} type="button" disabled={busy} onClick={() => me.agent !== a && void put({ agent: a }, `Default agent: ${a === "claude" ? "Claude" : "Codex"}.`)} className={`h-[28px] rounded-md px-3 ${me.agent === a ? "bg-surface text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
+            <button key={a} type="button" disabled={busy} onClick={() => me.agent !== a && void put({ agent: a }, `Default agent: ${a === "claude" ? "Claude" : "Codex"}.`)} className={`h-[34px] rounded-md px-3 ${me.agent === a ? "bg-surface text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
               {a === "claude" ? "Claude (Anthropic)" : "Codex (OpenAI)"}
             </button>
           ))}
         </div>
-        <span className="text-[12px] text-faint">Shown first on every task. Uses your own subscription through GitHub.</span>
+        <span className="text-[13px] text-faint">Shown first on every task. Uses your own subscription through GitHub.</span>
       </div>
       <div className="mt-4 border-t border-line pt-4">
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-2 text-[15px]">
           <span className="font-medium">Your Claude Code token</span>
-          <span className="text-[12px] text-faint">for “Build with Claude” and “Assign to Claude” — work you start runs on your Claude Pro/Max subscription</span>
-          {me.claudeCode?.set && <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success ring-1 ring-inset ring-success/30">Saved {me.claudeCode.hint}</span>}
+          <span className="text-[13px] text-faint">for “Build with Claude” and “Assign to Claude” — work you start runs on your Claude Pro/Max subscription</span>
+          {me.claudeCode?.set && <span className="rounded-full bg-success-soft px-2 py-0.5 text-[12px] font-medium text-success ring-1 ring-inset ring-success/30">Saved {me.claudeCode.hint}</span>}
         </div>
         <ClaudeKeyForm saved={!!me.claudeCode?.set} busy={busy} placeholder="sk-ant-oat…" onSave={(k) => void put({ claudeCodeToken: k }, k ? "Claude Code token saved — use “Set up automatically” on a project's Code tab." : "Claude Code token removed.")} />
-        <p className="mt-1.5 text-[12px] text-faint">
+        <p className="mt-1.5 text-[13px] text-faint">
           In a terminal run <code className="num text-muted">claude setup-token</code>, sign in, and paste the token here. To switch accounts, paste a new one. Scoutline copies it into the repo (secret <code className="num">CLAUDE_CODE_OAUTH_TOKEN</code>) when you start a task.
         </p>
       </div>
       <div className="mt-4 border-t border-line pt-4">
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-2 text-[15px]">
           <span className="font-medium">Your Claude API key</span>
-          <span className="text-[12px] text-faint">optional · for the AI Assistant with Claude models (billed to your Anthropic account)</span>
-          {me.anthropic?.set && <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success ring-1 ring-inset ring-success/30">Saved {me.anthropic.hint}</span>}
+          <span className="text-[13px] text-faint">optional · for the AI Assistant with Claude models (billed to your Anthropic account)</span>
+          {me.anthropic?.set && <span className="rounded-full bg-success-soft px-2 py-0.5 text-[12px] font-medium text-success ring-1 ring-inset ring-success/30">Saved {me.anthropic.hint}</span>}
         </div>
         <ClaudeKeyForm saved={!!me.anthropic?.set} busy={busy} onSave={(k) => void put({ anthropicKey: k }, k ? "Claude key saved." : "Claude key removed.")} />
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
           <span className="font-medium">Your Figma token</span>
-          <span className="text-[12px] text-faint">optional · shows design previews in tasks</span>
-          {me.figma?.set && <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success ring-1 ring-inset ring-success/30">Saved {me.figma.hint}</span>}
+          <span className="text-[13px] text-faint">optional · shows design previews in tasks</span>
+          {me.figma?.set && <span className="rounded-full bg-success-soft px-2 py-0.5 text-[12px] font-medium text-success ring-1 ring-inset ring-success/30">Saved {me.figma.hint}</span>}
         </div>
         <ClaudeKeyForm saved={!!me.figma?.set} busy={busy} placeholder="figd_…" validate={false} onSave={(k) => void put({ figmaToken: k }, k ? "Figma token saved." : "Figma token removed.")} />
-        <p className="mt-1.5 text-[12px] text-faint">Figma → Settings → Security → Personal access tokens (scope: File content — read).</p>
-        <p className="mt-1.5 text-[12px] text-faint">Without a key the Assistant uses free models. Your Claude subscription (Pro/Max) works for agents on GitHub, not for API calls.</p>
+        <p className="mt-1.5 text-[13px] text-faint">Figma → Settings → Security → Personal access tokens (scope: File content — read).</p>
+        <p className="mt-1.5 text-[13px] text-faint">Without a key the Assistant uses free models. Your Claude subscription (Pro/Max) works for agents on GitHub, not for API calls.</p>
       </div>
       <Note msg={msg} />
     </section>
@@ -304,11 +304,11 @@ function ClaudeKeyForm({ saved, busy, onSave, placeholder = "sk-ant-…" }: { sa
       }}
     >
       <input className={`${input} num min-w-[240px] flex-1`} type="password" {...NO_AUTOFILL} name="integration-personal-key" value={k} onChange={(e) => setK(e.target.value)} placeholder={saved ? "Saved · paste a new key to replace" : placeholder} />
-      <button disabled={busy || !k.trim()} className="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[13px] font-medium text-bg disabled:opacity-50">
+      <button disabled={busy || !k.trim()} className="inline-flex h-[40px] items-center gap-1.5 rounded-lg bg-fg px-3 text-[15px] font-medium text-bg disabled:opacity-50">
         <Check size={13} /> Save
       </button>
       {saved && (
-        <button type="button" disabled={busy} onClick={() => onSave(null)} className="h-[34px] rounded-lg px-2 text-[13px] text-muted hover:text-danger">
+        <button type="button" disabled={busy} onClick={() => onSave(null)} className="h-[40px] rounded-lg px-2 text-[15px] text-muted hover:text-danger">
           Remove
         </button>
       )}
@@ -331,16 +331,16 @@ export function IntegrationsSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="mb-2 text-[12px] font-medium uppercase tracking-wider text-faint">Personal</div>
+        <div className="mb-2 text-[13px] font-medium uppercase tracking-wider text-faint">Personal</div>
         <MyIntegrations />
       </div>
       {user?.role !== "viewer" && (
         <div>
-          <div className="mb-2 flex items-center gap-2 text-[12px] font-medium uppercase tracking-wider text-faint">
+          <div className="mb-2 flex items-center gap-2 text-[13px] font-medium uppercase tracking-wider text-faint">
             Workspace
             {w && !w.canEdit && <span className="normal-case tracking-normal text-faint">· only the owner can change these</span>}
           </div>
-          {error && <div className="mb-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</div>}
+          {error && <div className="mb-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[15px] text-danger">{error}</div>}
           {!w ? (
             <div className="h-40 animate-pulse rounded-xl bg-surface-2" />
           ) : (
@@ -442,7 +442,7 @@ export function IntegrationsSettings() {
               />
             </div>
           )}
-          <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-faint">
+          <p className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-faint">
             <ShieldCheck size={13} /> Secrets are stored encrypted and never shown again. Values set here override the server settings (Coolify).
           </p>
         </div>

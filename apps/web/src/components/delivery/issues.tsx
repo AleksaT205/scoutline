@@ -29,7 +29,7 @@ const preferredAgent = () =>
 // ── Izbornici (status, prioritet, osoba) — isti u kartici, detalju i novom tasku ──
 export function StatusMenu({ value, onChange, disabled, showLabel = true }: { value: IssueStatus; onChange: (s: IssueStatus) => void; disabled?: boolean; showLabel?: boolean }) {
   return (
-    <Menu label="Status" value={value} disabled={disabled} onChange={onChange} options={ISSUE_STATUSES.map((s) => ({ value: s, label: ISSUE_STATUS_META[s].label, icon: <StatusIcon status={s} /> }))} className="h-[28px] px-1.5">
+    <Menu label="Status" value={value} disabled={disabled} onChange={onChange} options={ISSUE_STATUSES.map((s) => ({ value: s, label: ISSUE_STATUS_META[s].label, icon: <StatusIcon status={s} /> }))} className="h-[34px] px-1.5">
       <StatusIcon status={value} />
       {showLabel && <span className="text-fg">{ISSUE_STATUS_META[value].label}</span>}
     </Menu>
@@ -37,7 +37,7 @@ export function StatusMenu({ value, onChange, disabled, showLabel = true }: { va
 }
 export function PriorityMenu({ value, onChange, disabled, showLabel = true }: { value: number; onChange: (p: number) => void; disabled?: boolean; showLabel?: boolean }) {
   return (
-    <Menu label="Priority" value={value} disabled={disabled} onChange={onChange} options={PRIORITY_META.map((p) => ({ value: p.value, label: p.label, icon: <PriorityIcon priority={p.value} /> }))} className="h-[28px] px-1.5">
+    <Menu label="Priority" value={value} disabled={disabled} onChange={onChange} options={PRIORITY_META.map((p) => ({ value: p.value, label: p.label, icon: <PriorityIcon priority={p.value} /> }))} className="h-[34px] px-1.5">
       <PriorityIcon priority={value} />
       {showLabel && <span className={value ? "text-fg" : "text-muted"}>{PRIORITY_META[value]?.label}</span>}
     </Menu>
@@ -48,7 +48,7 @@ export function AssigneeMenu({ value, name, onChange, disabled, showLabel = true
   const options = [{ value: null as string | null, label: "Unassigned", icon: <Avatar name={null} size={18} /> }, ...members.map((m) => ({ value: m.id as string | null, label: m.name, icon: <Avatar name={m.name} size={18} />, hint: m.email.split("@")[0] }))];
   const current = members.find((m) => m.id === value)?.name ?? name;
   return (
-    <Menu label="Assignee" value={value} disabled={disabled} onChange={onChange} options={options} className="h-[28px] px-1.5">
+    <Menu label="Assignee" value={value} disabled={disabled} onChange={onChange} options={options} className="h-[34px] px-1.5">
       <Avatar name={value ? current : null} size={18} />
       {showLabel && <span className={value ? "text-fg" : "text-muted"}>{value ? current : "Unassigned"}</span>}
     </Menu>
@@ -128,13 +128,13 @@ export function NewIssueDialog({
       >
         <div className="space-y-2 px-4 pt-3">
           {!projectId && (
-            <Menu label="Project" value={pid} onChange={setPid} options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.key }))} className="h-[28px] border border-line px-2">
-              <span className="num text-[11px] text-faint">{project?.key ?? "—"}</span>
+            <Menu label="Project" value={pid} onChange={setPid} options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.key }))} className="h-[34px] border border-line px-2">
+              <span className="num text-[12px] text-faint">{project?.key ?? "—"}</span>
               <span className="max-w-[260px] truncate text-fg">{project?.name ?? "Pick a project"}</span>
             </Menu>
           )}
-          <input autoFocus className="w-full bg-transparent py-1 text-[16px] font-medium outline-none placeholder:text-faint" placeholder="Task title" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <textarea className="h-28 w-full resize-none bg-transparent text-[14px] leading-relaxed text-muted outline-none placeholder:text-faint" placeholder="Add description… (what needs to be done, how we know it's done)" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <input autoFocus className="w-full bg-transparent py-1 text-[18px] font-medium outline-none placeholder:text-faint" placeholder="Task title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <textarea className="h-28 w-full resize-none bg-transparent text-[16px] leading-relaxed text-muted outline-none placeholder:text-faint" placeholder="Add description… (what needs to be done, how we know it's done)" value={description} onChange={(e) => setDescription(e.target.value)} />
           <div className="flex flex-wrap items-center gap-1.5 pb-3">
             <div className="rounded-md border border-line">
               <StatusMenu value={st} onChange={setSt} />
@@ -150,14 +150,14 @@ export function NewIssueDialog({
         </div>
         <div className="flex flex-col gap-3 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:gap-2">
           <div className="flex items-center gap-4 sm:gap-2">
-            <label className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-muted">
+            <label className="inline-flex items-center gap-1.5 whitespace-nowrap text-[15px] text-muted">
               <input type="checkbox" checked={more} onChange={(e) => setMore(e.target.checked)} className="accent-[var(--accent)]" /> Create more
             </label>
-            <label className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-muted">
+            <label className="inline-flex items-center gap-1.5 whitespace-nowrap text-[15px] text-muted">
               <input type="checkbox" checked={inCycle} onChange={(e) => setInCycle(e.target.checked)} className="accent-[var(--accent)]" /> Current cycle
             </label>
           </div>
-          <span className="ml-auto hidden text-[12px] text-faint sm:inline">⌘ Enter to create</span>
+          <span className="ml-auto hidden text-[13px] text-faint sm:inline">⌘ Enter to create</span>
           <div className="grid grid-cols-2 gap-2 sm:flex">
             <button type="button" onClick={onClose} className={btnSecondary}>
               Cancel
@@ -186,7 +186,7 @@ function Card({ issue, onOpen, onDragStart, dragging, editable, onChange }: { is
       onClick={onOpen}
       className={`group cursor-pointer rounded-lg border border-line bg-surface p-2.5 shadow-sm transition-all hover:border-line-2 hover:shadow-float ${dragging ? "opacity-40" : ""}`}
     >
-      <div className="flex items-center gap-1.5 text-[12px] text-faint">
+      <div className="flex items-center gap-1.5 text-[13px] text-faint">
         <span className="num">{issue.key}</span>
         <span className="ml-auto">
           <AssigneeMenu value={issue.assigneeId} name={issue.assigneeName} onChange={(assigneeId) => onChange({ assigneeId })} disabled={!editable} showLabel={false} />
@@ -196,24 +196,24 @@ function Card({ issue, onOpen, onDragStart, dragging, editable, onChange }: { is
         <span className="mt-[3px]">
           <StatusIcon status={issue.status} size={13} />
         </span>
-        <div className="line-clamp-3 text-[13px] font-medium leading-snug">{issue.title}</div>
+        <div className="line-clamp-3 text-[15px] font-medium leading-snug">{issue.title}</div>
       </div>
       {/* Red sa oznakama samo kad ima šta da pokaže (bez praznog „no priority“) */}
       {(issue.priority > 0 || issue.labels.length > 0 || !!issue.estimate || !!issue.dueDate) && (
-      <div className="mt-2 flex flex-wrap items-center gap-1 text-[12px] text-muted">
+      <div className="mt-2 flex flex-wrap items-center gap-1 text-[13px] text-muted">
         {issue.priority > 0 && (
           <span className="rounded border border-line">
             <PriorityMenu value={issue.priority} onChange={(priority) => onChange({ priority })} disabled={!editable} showLabel={false} />
           </span>
         )}
         {issue.labels.map((l) => (
-          <span key={l} className="inline-flex h-[22px] items-center gap-1 rounded-full border border-line px-1.5 text-[11px]">
+          <span key={l} className="inline-flex h-[22px] items-center gap-1 rounded-full border border-line px-1.5 text-[12px]">
             <span className="size-1.5 rounded-full bg-accent" /> {l}
           </span>
         ))}
-        {issue.estimate ? <span className="num inline-flex h-[22px] items-center rounded border border-line px-1.5 text-[11px]">{issue.estimate} pt</span> : null}
+        {issue.estimate ? <span className="num inline-flex h-[22px] items-center rounded border border-line px-1.5 text-[12px]">{issue.estimate} pt</span> : null}
         {issue.dueDate && (
-          <span className={`inline-flex h-[22px] items-center gap-1 rounded border border-line px-1.5 text-[11px] ${overdue ? "text-danger" : ""}`}>
+          <span className={`inline-flex h-[22px] items-center gap-1 rounded border border-line px-1.5 text-[12px] ${overdue ? "text-danger" : ""}`}>
             <CalendarDays size={11} /> {fmtDate(issue.dueDate)}
           </span>
         )}
@@ -291,12 +291,12 @@ export function IssueBoard({ issues, setIssues, onOpen, onNew, showProject }: { 
                 }}
                 className={`flex min-h-[460px] flex-col rounded-xl border p-2 transition-colors ${over?.status === status ? "border-accent/50 bg-accent-soft" : "border-line bg-bg"}`}
               >
-                <div className="mb-2 flex items-center gap-2 px-1 text-[13px]">
+                <div className="mb-2 flex items-center gap-2 px-1 text-[15px]">
                   <StatusIcon status={status} />
                   <span className="font-medium">{ISSUE_STATUS_META[status].label}</span>
                   <span className="num text-faint">{items.length}</span>
                   {onNew && editable && (
-                    <button onClick={() => onNew(status)} className="ml-auto grid size-[28px] place-items-center rounded-md text-faint hover:bg-surface-2 hover:text-fg" aria-label={`New task in ${ISSUE_STATUS_META[status].label}`}>
+                    <button onClick={() => onNew(status)} className="ml-auto grid size-[34px] place-items-center rounded-md text-faint hover:bg-surface-2 hover:text-fg" aria-label={`New task in ${ISSUE_STATUS_META[status].label}`}>
                       <Plus size={14} />
                     </button>
                   )}
@@ -318,18 +318,18 @@ export function IssueBoard({ issues, setIssues, onOpen, onNew, showProject }: { 
                       }}
                     >
                       {over?.before === i.id && dragId !== i.id && <div className="mb-2 h-0.5 rounded bg-accent" />}
-                      {showProject && <div className="mb-0.5 truncate px-1 text-[11px] text-faint">{i.projectName}</div>}
+                      {showProject && <div className="mb-0.5 truncate px-1 text-[12px] text-faint">{i.projectName}</div>}
                       <Card issue={i} onOpen={() => onOpen(i)} onDragStart={() => setDragId(i.id)} dragging={dragId === i.id} editable={editable} onChange={(b) => void update(i.id, b)} />
                     </div>
                   ))}
-                  {items.length === 0 && <div className="grid flex-1 place-items-center rounded-lg border border-dashed border-line text-[12px] text-faint">{editable ? "Drop issues here" : "No issues"}</div>}
+                  {items.length === 0 && <div className="grid flex-1 place-items-center rounded-lg border border-dashed border-line text-[13px] text-faint">{editable ? "Drop issues here" : "No issues"}</div>}
                 </div>
               </div>
             );
           })}
         </div>
       </div>
-      <button onClick={() => setShowCanceled((v) => !v)} className="mt-2 text-[12px] text-faint hover:text-fg">
+      <button onClick={() => setShowCanceled((v) => !v)} className="mt-2 text-[13px] text-faint hover:text-fg">
         {showCanceled ? "Hide canceled" : `Show canceled (${by.get("canceled")?.length ?? 0})`}
       </button>
     </>
@@ -339,34 +339,34 @@ export function IssueBoard({ issues, setIssues, onOpen, onNew, showProject }: { 
 // ── Lista grupisana po statusu (Linear „list view“) ──
 export function IssueList({ issues, onOpen, showProject, empty = "No tasks yet." }: { issues: Issue[]; onOpen: (i: Issue) => void; showProject?: boolean; empty?: string }) {
   const groups = ISSUE_STATUSES.map((s) => ({ status: s, items: issues.filter((i) => i.status === s).sort((a, b) => a.priority - b.priority || a.sortOrder - b.sortOrder) })).filter((g) => g.items.length);
-  if (!issues.length) return <div className="grid place-items-center rounded-xl border border-dashed border-line px-6 py-14 text-[13px] text-faint">{empty}</div>;
+  if (!issues.length) return <div className="grid place-items-center rounded-xl border border-dashed border-line px-6 py-14 text-[15px] text-faint">{empty}</div>;
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-surface">
       {groups.map((g) => (
         <div key={g.status}>
-          <div className="flex items-center gap-2 border-b border-line bg-bg px-4 py-2 text-[13px]">
+          <div className="flex items-center gap-2 border-b border-line bg-bg px-4 py-2 text-[15px]">
             <StatusIcon status={g.status} />
             <span className="font-medium">{ISSUE_STATUS_META[g.status].label}</span>
             <span className="num text-faint">{g.items.length}</span>
           </div>
           {g.items.map((i) => (
-            <button key={i.id} onClick={() => onOpen(i)} className="flex w-full items-center gap-2.5 border-b border-line px-3 py-2.5 text-left text-[13px] last:border-b-0 hover:bg-surface-2 sm:gap-3 sm:px-4 sm:py-2">
+            <button key={i.id} onClick={() => onOpen(i)} className="flex w-full items-center gap-2.5 border-b border-line px-3 py-2.5 text-left text-[15px] last:border-b-0 hover:bg-surface-2 sm:gap-3 sm:px-4 sm:py-2">
               {/* Na telefonu: bez prazne ikone prioriteta i uža šifra — više mesta za naslov */}
               <span className={i.priority > 0 ? "" : "hidden sm:inline-flex"}>
                 <PriorityIcon priority={i.priority} />
               </span>
-              <span className="num w-[52px] shrink-0 text-[12px] text-faint sm:w-[72px] sm:text-[12px]">{i.key}</span>
+              <span className="num w-[52px] shrink-0 text-[13px] text-faint sm:w-[72px] sm:text-[13px]">{i.key}</span>
               <span className="hidden sm:inline-flex">
                 <StatusIcon status={i.status} />
               </span>
               <span className="min-w-0 flex-1 truncate">{i.title}</span>
               {i.labels.slice(0, 2).map((l) => (
-                <span key={l} className="hidden h-[20px] items-center rounded-full border border-line px-1.5 text-[11px] text-muted md:inline-flex">
+                <span key={l} className="hidden h-[20px] items-center rounded-full border border-line px-1.5 text-[12px] text-muted md:inline-flex">
                   {l}
                 </span>
               ))}
-              {showProject && <span className="hidden max-w-[160px] truncate text-[12px] text-muted lg:inline">{i.projectName}</span>}
-              {i.dueDate && <span className={`num hidden text-[12px] sm:inline ${i.status !== "done" && Date.parse(i.dueDate) < Date.now() ? "text-danger" : "text-muted"}`}>{fmtDate(i.dueDate)}</span>}
+              {showProject && <span className="hidden max-w-[160px] truncate text-[13px] text-muted lg:inline">{i.projectName}</span>}
+              {i.dueDate && <span className={`num hidden text-[13px] sm:inline ${i.status !== "done" && Date.parse(i.dueDate) < Date.now() ? "text-danger" : "text-muted"}`}>{fmtDate(i.dueDate)}</span>}
               <Avatar name={i.assigneeName} size={20} />
             </button>
           ))}
@@ -543,7 +543,7 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/30 backdrop-blur-[2px]" onMouseDown={onClose}>
       <aside onMouseDown={(e) => e.stopPropagation()} className="flex h-full w-full max-w-[640px] flex-col border-l border-line bg-surface shadow-float" aria-label={`Issue ${issue.key}`}>
-        <div className="flex items-center gap-2 border-b border-line px-5 py-3 text-[13px] text-muted">
+        <div className="flex items-center gap-2 border-b border-line px-5 py-3 text-[15px] text-muted">
           <a href={`#/delivery/projects/${issue.projectId}`} onClick={onClose} className="truncate hover:text-fg">
             {issue.projectName}
           </a>
@@ -581,7 +581,7 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
             rows={1}
             onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
             onBlur={() => title.trim() && title !== issue.title && void save({ title: title.trim() })}
-            className="field-sizing-content w-full resize-none bg-transparent text-[20px] font-semibold leading-snug tracking-tight outline-none"
+            className="field-sizing-content w-full resize-none bg-transparent text-[22px] font-semibold leading-snug tracking-tight outline-none"
             aria-label="Title"
           />
           <textarea
@@ -590,12 +590,12 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
             onChange={(e) => setDescription(e.target.value)}
             onBlur={() => description !== (issue.description ?? "") && void save({ description })}
             placeholder={editable ? "Add description…" : "No description"}
-            className="mt-2 min-h-[120px] w-full resize-y bg-transparent text-[14px] leading-relaxed text-muted outline-none placeholder:text-faint"
+            className="mt-2 min-h-[120px] w-full resize-y bg-transparent text-[16px] leading-relaxed text-muted outline-none placeholder:text-faint"
             aria-label="Description"
           />
 
           {/* Svojstva */}
-          <div className="mt-3 grid grid-cols-[96px_1fr] items-center gap-x-3 gap-y-1.5 rounded-xl border border-line bg-bg p-3 text-[13px]">
+          <div className="mt-3 grid grid-cols-[96px_1fr] items-center gap-x-3 gap-y-1.5 rounded-xl border border-line bg-bg p-3 text-[15px]">
             <span className="text-faint">Status</span>
             <div>
               <StatusMenu value={issue.status} onChange={(status) => void save({ status })} disabled={!editable} />
@@ -610,7 +610,7 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
             </div>
             <span className="text-faint">Estimate</span>
             <div>
-              <Menu label="Estimate" value={issue.estimate} disabled={!editable} onChange={(estimate) => void save({ estimate })} options={ESTIMATES.map((v) => ({ value: v, label: v ? `${v} point${v > 1 ? "s" : ""}` : "No estimate" }))} className="h-[28px] px-1.5">
+              <Menu label="Estimate" value={issue.estimate} disabled={!editable} onChange={(estimate) => void save({ estimate })} options={ESTIMATES.map((v) => ({ value: v, label: v ? `${v} point${v > 1 ? "s" : ""}` : "No estimate" }))} className="h-[34px] px-1.5">
                 <span className={issue.estimate ? "text-fg" : "text-muted"}>{issue.estimate ? `${issue.estimate} pt` : "No estimate"}</span>
               </Menu>
             </div>
@@ -620,11 +620,11 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
               disabled={!editable}
               value={toDateInput(issue.dueDate)}
               onChange={(e) => void save({ dueDate: e.target.value ? new Date(`${e.target.value}T12:00:00Z`).toISOString() : null })}
-              className="h-[28px] w-fit rounded-md bg-transparent px-1.5 text-fg outline-none hover:bg-surface-2"
+              className="h-[34px] w-fit rounded-md bg-transparent px-1.5 text-fg outline-none hover:bg-surface-2"
             />
             <span className="text-faint">Cycle</span>
             <div>
-              <Menu label="Cycle" value={issue.cycleId} disabled={!editable} onChange={(cycleId) => void save({ cycleId })} options={cycleOptions} className="h-[28px] px-1.5">
+              <Menu label="Cycle" value={issue.cycleId} disabled={!editable} onChange={(cycleId) => void save({ cycleId })} options={cycleOptions} className="h-[34px] px-1.5">
                 <RefreshCcw size={13} className={issue.cycleId ? "text-accent" : "text-faint"} />
                 <span className={issue.cycleId ? "text-fg" : "text-muted"}>{currentCycleName ? cycleLabel(currentCycleName) : issue.cycleId ? "Cycle" : "No cycle"}</span>
               </Menu>
@@ -632,7 +632,7 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
             <span className="text-faint">Labels</span>
             <div className="flex flex-wrap items-center gap-1">
               {issue.labels.map((l) => (
-                <span key={l} className="inline-flex h-[24px] items-center gap-1 rounded-full border border-line px-2 text-[12px]">
+                <span key={l} className="inline-flex h-[24px] items-center gap-1 rounded-full border border-line px-2 text-[13px]">
                   <span className="size-1.5 rounded-full bg-accent" /> {l}
                   {editable && (
                     <button onClick={() => void save({ labels: issue.labels.filter((x) => x !== l) })} className="text-faint hover:text-fg" aria-label={`Remove label ${l}`}>
@@ -655,7 +655,7 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
                       }
                     }}
                     placeholder="Add label"
-                    className="w-24 bg-transparent text-[12px] outline-none placeholder:text-faint"
+                    className="w-24 bg-transparent text-[13px] outline-none placeholder:text-faint"
                   />
                 </label>
               )}
@@ -664,10 +664,10 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
           {/* AI agent i GitHub — samo kad projekat ima repo (bez repoa je to samo šum) */}
           {(repoUrl || issue.agent || links.some((l) => l.kind !== "figma")) && (
           <div className="mt-3 rounded-xl border border-line bg-bg p-3">
-            <div className="flex flex-wrap items-center gap-2 text-[13px]">
+            <div className="flex flex-wrap items-center gap-2 text-[15px]">
               <Bot size={14} className="text-accent" />
               <span className="font-medium">AI agent</span>
-              {issue.agent && <span className="rounded-full bg-accent-soft px-2 py-px text-[11px] text-accent">Working: {issue.agent === "codex" ? "Codex" : "Claude"}</span>}
+              {issue.agent && <span className="rounded-full bg-accent-soft px-2 py-px text-[12px] text-accent">Working: {issue.agent === "codex" ? "Codex" : "Claude"}</span>}
               {editable && (
                 <div className="ml-auto flex gap-1.5">
                   {(firstAgent === "codex" ? (["codex", "claude"] as const) : (["claude", "codex"] as const)).map((a) => (
@@ -676,7 +676,7 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
                       disabled={!!agentBusy || !repoUrl}
                       title={!repoUrl ? "Add the project's GitHub repo first (Edit project)" : a === "claude" ? "Starts Build with Claude for this task — the conversation stays in Scoutline, the PR is opened under your name" : "Opens a GitHub issue in the project repo with a short brief and @codex"}
                       onClick={() => void handToAgent(a)}
-                      className={`inline-flex h-[28px] items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium disabled:opacity-40 ${a === firstAgent ? "bg-fg text-bg hover:opacity-90" : "border border-line bg-surface hover:bg-surface-2"}`}
+                      className={`inline-flex h-[34px] items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium disabled:opacity-40 ${a === firstAgent ? "bg-fg text-bg hover:opacity-90" : "border border-line bg-surface hover:bg-surface-2"}`}
                     >
                       {agentBusy === a ? <Loader2 size={12} className="animate-spin" /> : null}
                       {issue.agent === a ? "Ask again" : `Assign to ${a === "claude" ? "Claude" : "Codex"}`}
@@ -689,7 +689,7 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
               <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   onClick={() => setLocalOpen(true)}
-                  className="inline-flex h-[28px] items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12px] font-medium hover:bg-surface-2"
+                  className="inline-flex h-[34px] items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[13px] font-medium hover:bg-surface-2"
                   title="Run Claude Code on your computer for this task — live preview on localhost, then a pull request"
                 >
                   Work locally
@@ -708,18 +708,18 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
                       setAgentBusy(null);
                     }
                   }}
-                  className="inline-flex h-[28px] items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12px] font-medium hover:bg-surface-2 disabled:opacity-40"
+                  className="inline-flex h-[34px] items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[13px] font-medium hover:bg-surface-2 disabled:opacity-40"
                   title="Creates a branch named after this task (e.g. acme-12-login-page) from the main branch"
                 >
                   {agentBusy === "branch" ? <Loader2 size={12} className="animate-spin" /> : null} Create branch
                 </button>
               </div>
             )}
-            {repoUrl && <p className="mt-1.5 text-[12px] text-faint">Opens a GitHub issue in the project repo with a short brief, using your GitHub (Settings → Integrations) or the workspace token. The repo needs the Claude app / Codex connected once.</p>}
+            {repoUrl && <p className="mt-1.5 text-[13px] text-faint">Opens a GitHub issue in the project repo with a short brief, using your GitHub (Settings → Integrations) or the workspace token. The repo needs the Claude app / Codex connected once.</p>}
             {links.some((l) => l.kind !== "figma") && (
               <ul className="mt-2 space-y-1">
                 {links.filter((l) => l.kind !== "figma").map((l) => (
-                  <li key={l.id} className="flex items-center gap-2 text-[13px]">
+                  <li key={l.id} className="flex items-center gap-2 text-[15px]">
                     {l.kind === "pr" ? (
                       l.state === "merged" ? (
                         <GitMerge size={13} className="text-accent" />
@@ -735,7 +735,7 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
                       </span>{" "}
                       {l.title}
                     </a>
-                    <span className="text-[11px] text-faint">{l.kind === "pr" ? l.state : "issue"}</span>
+                    <span className="text-[12px] text-faint">{l.kind === "pr" ? l.state : "issue"}</span>
                   </li>
                 ))}
               </ul>
@@ -752,20 +752,20 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
           )}
 
           {/* Aktivnost */}
-          <div className="mt-6 text-[12px] font-medium uppercase tracking-wider text-faint">Activity</div>
+          <div className="mt-6 text-[13px] font-medium uppercase tracking-wider text-faint">Activity</div>
           <ol className="mt-2 space-y-3">
             {visibleEvents(events ?? []).map((e) =>
               e.type === "comment" ? (
                 <li key={e.id} className="rounded-xl border border-line bg-bg p-3">
-                  <div className="mb-1 flex items-center gap-2 text-[12px]">
+                  <div className="mb-1 flex items-center gap-2 text-[13px]">
                     <Avatar name={e.actor} size={18} />
                     <span className="font-medium">{e.actor}</span>
                     <span className="text-faint">{ago(e.createdAt)}</span>
                   </div>
-                  <div className="whitespace-pre-wrap text-[13px] leading-relaxed text-muted">{String((e.data as { text?: string } | null)?.text ?? "")}</div>
+                  <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted">{String((e.data as { text?: string } | null)?.text ?? "")}</div>
                 </li>
               ) : (
-                <li key={e.id} className="flex items-center gap-2 px-1 text-[12px] text-muted">
+                <li key={e.id} className="flex items-center gap-2 px-1 text-[13px] text-muted">
                   <span className="size-1.5 shrink-0 rounded-full bg-line-2" />
                   <span>
                     <span className="text-fg">{e.actor}</span> {eventText(e, { ...names, ...cycleNames })}
@@ -799,16 +799,16 @@ export function IssueDetail({ issue, onClose, onChanged, onDeleted }: { issue: I
                 onChange={(e) => setComment(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && (e.currentTarget.form?.requestSubmit(), e.preventDefault())}
                 placeholder="Leave a comment…"
-                className="h-16 w-full resize-none bg-transparent px-1 text-[13px] outline-none placeholder:text-faint"
+                className="h-16 w-full resize-none bg-transparent px-1 text-[15px] outline-none placeholder:text-faint"
               />
               <div className="flex justify-end">
-                <button disabled={busy || !comment.trim()} className="inline-flex h-[28px] items-center gap-1.5 rounded-md bg-fg px-2.5 text-[12px] font-medium text-bg disabled:opacity-40">
+                <button disabled={busy || !comment.trim()} className="inline-flex h-[34px] items-center gap-1.5 rounded-md bg-fg px-2.5 text-[13px] font-medium text-bg disabled:opacity-40">
                   {busy ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />} Comment
                 </button>
               </div>
             </form>
           )}
-          <div className="mt-4 text-[12px] text-faint">
+          <div className="mt-4 text-[13px] text-faint">
             Created by {issue.createdBy ?? "team"} · {fmtDate(issue.createdAt)}
             {issue.completedAt && ` · completed ${fmtDate(issue.completedAt)}`}
           </div>

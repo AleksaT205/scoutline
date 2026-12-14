@@ -54,9 +54,9 @@ const marginCls = (pct: number | null) => (pct === null ? "text-muted" : pct < 0
 function Kpi({ label, value, sub, cls = "" }: { label: string; value: string; sub?: string; cls?: string }) {
   return (
     <div className="rounded-xl border border-line bg-surface px-4 py-4">
-      <div className="text-[13px] text-muted">{label}</div>
-      <div className={`num mt-1.5 text-[20px] font-semibold leading-tight tracking-tight sm:text-[28px] ${cls}`}>{value}</div>
-      {sub && <div className="mt-0.5 text-[12px] text-faint">{sub}</div>}
+      <div className="text-[15px] text-muted">{label}</div>
+      <div className={`num mt-1.5 text-[22px] font-semibold leading-tight tracking-tight sm:text-[28px] ${cls}`}>{value}</div>
+      {sub && <div className="mt-0.5 text-[13px] text-faint">{sub}</div>}
     </div>
   );
 }
@@ -73,7 +73,7 @@ function WeekChart({ weeks }: { weeks: Report["weeks"] }) {
           </div>
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[11px] text-faint">
+      <div className="mt-1.5 flex justify-between text-[12px] text-faint">
         <span>{weeks[0]?.week.slice(5)}</span>
         <span className="inline-flex items-center gap-3">
           <span className="inline-flex items-center gap-1">
@@ -121,16 +121,16 @@ function RatesDialog({ open, onClose, report, onSaved }: { open: boolean; onClos
         }}
       >
         <div className="space-y-3 px-4 py-4">
-          <p className="text-[13px] text-muted">What an hour of work costs the company (salary, taxes, overhead). Used to calculate project cost and margin. Leave a person empty to use the default.</p>
+          <p className="text-[15px] text-muted">What an hour of work costs the company (salary, taxes, overhead). Used to calculate project cost and margin. Leave a person empty to use the default.</p>
           <label className="block">
-            <span className="mb-1 block text-[12px] text-muted">Default (€ / hour)</span>
-            <input className={`${field} num h-[34px] w-32`} inputMode="decimal" value={def} onChange={(e) => setDef(e.target.value)} />
+            <span className="mb-1 block text-[13px] text-muted">Default (€ / hour)</span>
+            <input className={`${field} num h-[40px] w-32`} inputMode="decimal" value={def} onChange={(e) => setDef(e.target.value)} />
           </label>
           <div className="divide-y divide-line rounded-xl border border-line">
             {report.members.map((m) => (
-              <label key={m.id} className="flex items-center gap-3 px-3 py-2 text-[13px]">
+              <label key={m.id} className="flex items-center gap-3 px-3 py-2 text-[15px]">
                 <span className="flex-1">{m.name}</span>
-                <input className={`${field} num h-[28px] w-24`} inputMode="decimal" placeholder={def} value={members[m.id] ?? ""} onChange={(e) => setMembers({ ...members, [m.id]: e.target.value })} aria-label={`${m.name} cost per hour`} />
+                <input className={`${field} num h-[34px] w-24`} inputMode="decimal" placeholder={def} value={members[m.id] ?? ""} onChange={(e) => setMembers({ ...members, [m.id]: e.target.value })} aria-label={`${m.name} cost per hour`} />
               </label>
             ))}
           </div>
@@ -181,15 +181,12 @@ export function ReportsPage() {
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-end gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Reports</h1>
-          <p className="mt-0.5 text-[14px] text-muted">Profit per project, where the time goes, and what AI saves you.</p>
-        </div>
+      <div className="mb-5 flex flex-wrap items-center justify-end gap-2">
+        <h1 className="sr-only">Reports</h1>
         <div className="flex flex-wrap gap-2 sm:ml-auto">
-          <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-[12px]">
+          <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-[13px]">
             {PERIODS.map(([d, l]) => (
-              <button key={d} onClick={() => setDays(d)} className={`h-[28px] rounded-md px-2.5 ${days === d ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
+              <button key={d} onClick={() => setDays(d)} className={`h-[34px] rounded-md px-2.5 ${days === d ? "bg-surface-2 text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
                 {l}
               </button>
             ))}
@@ -218,14 +215,14 @@ export function ReportsPage() {
       </section>
 
       {/* Profitabilnost po projektu */}
-      <div className="mb-2 text-[12px] font-medium uppercase tracking-wider text-faint">Profit by project (to date)</div>
+      <div className="mb-2 text-[13px] font-medium uppercase tracking-wider text-faint">Profit by project (to date)</div>
       <ul className="mb-6 space-y-2 md:hidden">
         {projects.map((p) => (
           <li key={p.id}>
             <a href={`#/delivery/projects/${p.id}`} className="block rounded-xl border border-line bg-surface p-3">
               <div className="flex items-center gap-1.5">
-                <span className="num rounded bg-surface-2 px-1.5 py-px text-[11px] text-muted ring-1 ring-line">{p.key}</span>
-                <span className="truncate text-[14px] font-medium">{p.name}</span>
+                <span className="num rounded bg-surface-2 px-1.5 py-px text-[12px] text-muted ring-1 ring-line">{p.key}</span>
+                <span className="truncate text-[16px] font-medium">{p.name}</span>
               </div>
               <div className="mt-2 grid grid-cols-3 gap-2 text-center">
                 {[
@@ -234,13 +231,13 @@ export function ReportsPage() {
                   ["Margin", p.revenue && p.cost > 0 ? eur2(p.margin) : "—", marginCls(p.marginPct)],
                 ].map(([l, v, cls]) => (
                   <div key={l} className="rounded-lg bg-bg py-1.5">
-                    <div className={`num text-[14px] font-semibold ${cls}`}>{v}</div>
-                    <div className="text-[11px] text-faint">{l}</div>
+                    <div className={`num text-[16px] font-semibold ${cls}`}>{v}</div>
+                    <div className="text-[12px] text-faint">{l}</div>
                   </div>
                 ))}
               </div>
               {p.budgetUsedPct !== null && (
-                <div className="mt-2 flex items-center gap-2 text-[12px] text-muted">
+                <div className="mt-2 flex items-center gap-2 text-[13px] text-muted">
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
                     <div className={`h-full rounded-full ${p.budgetUsedPct > 100 ? "bg-danger" : p.budgetUsedPct > 80 ? "bg-warning" : "bg-accent"}`} style={{ width: `${Math.min(100, p.budgetUsedPct)}%` }} />
                   </div>
@@ -253,9 +250,9 @@ export function ReportsPage() {
       </ul>
       <div className="mb-6 hidden overflow-hidden rounded-xl border border-line bg-surface md:block">
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-[13px]">
+          <table className="w-full border-collapse text-[15px]">
             <thead>
-              <tr className="border-b border-line text-left text-xs text-faint">
+              <tr className="border-b border-line text-left text-[13px] text-faint">
                 <th className="px-3 py-2.5 font-medium">Project</th>
                 <th className="px-3 py-2.5 text-right font-medium">Value</th>
                 <th className="px-3 py-2.5 text-right font-medium">Hours</th>
@@ -271,11 +268,11 @@ export function ReportsPage() {
                 <tr key={p.id} className="border-b border-line last:border-0 hover:bg-surface-2">
                   <td className="max-w-[300px] px-3 py-2.5">
                     <a href={`#/delivery/projects/${p.id}`} className="flex items-center gap-2 font-medium hover:underline">
-                      <span className="num rounded bg-surface-2 px-1.5 py-px text-[11px] text-muted ring-1 ring-line">{p.key}</span>
+                      <span className="num rounded bg-surface-2 px-1.5 py-px text-[12px] text-muted ring-1 ring-line">{p.key}</span>
                       <span className="truncate">{p.name}</span>
                     </a>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 pl-0.5 text-xs text-muted">
-                      <span className={`rounded-full px-1.5 py-px text-[11px] ring-1 ring-inset ${PROJECT_STATUS_META[p.status].cls}`}>{PROJECT_STATUS_META[p.status].label}</span>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 pl-0.5 text-[13px] text-muted">
+                      <span className={`rounded-full px-1.5 py-px text-[12px] ring-1 ring-inset ${PROJECT_STATUS_META[p.status].cls}`}>{PROJECT_STATUS_META[p.status].label}</span>
                       {p.customerName ?? "No client"} · {p.billing === "hourly" ? `hourly €${p.hourlyRateEur ?? 0}` : "fixed"}
                       {p.issues.agentDone > 0 && (
                         <span className="inline-flex items-center gap-0.5 text-accent" title="Tasks completed by AI agents">
@@ -292,7 +289,7 @@ export function ReportsPage() {
                   </td>
                   <td className={`num px-3 py-2.5 text-right font-medium ${marginCls(p.marginPct)}`} title={p.cost === 0 ? "No time or AI cost logged yet" : undefined}>
                     {p.revenue && p.cost > 0 ? eur2(p.margin) : <span className="font-normal text-faint">not started</span>}
-                    {p.marginPct !== null && <div className="text-[11px] font-normal">{p.marginPct}%</div>}
+                    {p.marginPct !== null && <div className="text-[12px] font-normal">{p.marginPct}%</div>}
                   </td>
                   <td className="hidden px-3 py-2.5 lg:table-cell">
                     {p.budgetUsedPct !== null ? (
@@ -300,7 +297,7 @@ export function ReportsPage() {
                         <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
                           <div className={`h-full rounded-full ${p.budgetUsedPct > 100 ? "bg-danger" : p.budgetUsedPct > 80 ? "bg-warning" : "bg-accent"}`} style={{ width: `${Math.min(100, p.budgetUsedPct)}%` }} />
                         </div>
-                        <span className="num text-[12px] text-muted">{p.budgetUsedPct}%</span>
+                        <span className="num text-[13px] text-muted">{p.budgetUsedPct}%</span>
                       </div>
                     ) : (
                       <span className="text-faint">—</span>
@@ -311,7 +308,7 @@ export function ReportsPage() {
               ))}
               {data && projects.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-[13px] text-faint">
+                  <td colSpan={8} className="px-6 py-12 text-center text-[15px] text-faint">
                     No projects yet. Create one in Projects, then log time on tasks.
                   </td>
                 </tr>
@@ -329,24 +326,24 @@ export function ReportsPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section className="rounded-xl border border-line bg-surface p-4">
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-[14px] font-semibold">Hours per week</h2>
-            <span className="text-[12px] text-faint">all projects</span>
+            <h2 className="text-[16px] font-semibold">Hours per week</h2>
+            <span className="text-[13px] text-faint">all projects</span>
           </div>
           {data ? <WeekChart weeks={data.weeks} /> : <div className="h-[150px] animate-pulse rounded bg-surface-2" />}
         </section>
 
         <section className="rounded-xl border border-line bg-surface p-4">
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-[14px] font-semibold">Time by person</h2>
-            <span className="text-[12px] text-faint">this period</span>
+            <h2 className="text-[16px] font-semibold">Time by person</h2>
+            <span className="text-[13px] text-faint">this period</span>
           </div>
           <ul className="space-y-2.5">
             {(data?.people ?? []).map((p) => (
               <li key={p.name}>
-                <div className="mb-1 flex items-baseline justify-between text-[13px]">
+                <div className="mb-1 flex items-baseline justify-between text-[15px]">
                   <span>{p.name}</span>
                   <span className="num text-muted">
                     {p.hours} h · {eur2(p.cost)}
@@ -357,7 +354,7 @@ export function ReportsPage() {
                 </div>
               </li>
             ))}
-            {data && data.people.length === 0 && <li className="text-[13px] text-faint">No time logged in this period. Open a task and use “Log”.</li>}
+            {data && data.people.length === 0 && <li className="text-[15px] text-faint">No time logged in this period. Open a task and use “Log”.</li>}
           </ul>
         </section>
       </div>
@@ -365,7 +362,7 @@ export function ReportsPage() {
       <section className="mt-4 rounded-xl border border-line bg-surface p-4">
         <div className="mb-3 flex items-center gap-2">
           <Bot size={15} className="text-accent" />
-          <h2 className="text-[14px] font-semibold">AI this period</h2>
+          <h2 className="text-[16px] font-semibold">AI this period</h2>
         </div>
         <div className="grid grid-cols-2 gap-3">
           {[
@@ -373,9 +370,9 @@ export function ReportsPage() {
             ["Tasks done by AI agents", data ? String(data.ai.agentTasks) : "—", data ? `${data.ai.agentPoints} points · Claude / Codex` : ""],
           ].map(([l, v, s]) => (
             <div key={l} className="rounded-lg border border-line bg-bg px-3 py-3">
-              <div className="text-[12px] text-muted">{l}</div>
-              <div className="num mt-1 text-[20px] font-semibold">{v}</div>
-              <div className="text-[12px] text-faint">{s}</div>
+              <div className="text-[13px] text-muted">{l}</div>
+              <div className="num mt-1 text-[22px] font-semibold">{v}</div>
+              <div className="text-[13px] text-faint">{s}</div>
             </div>
           ))}
         </div>

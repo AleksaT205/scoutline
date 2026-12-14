@@ -100,7 +100,7 @@ function RuleForm({ draft, clients, onCancel, onSaved }: { draft: Draft; clients
   };
   const triSel = (k: "tools" | "agent", label: string) => (
     <label className="block">
-      <span className="mb-1 block text-[12px] text-muted">{label}</span>
+      <span className="mb-1 block text-[13px] text-muted">{label}</span>
       <Select value={d[k]} onChange={(e) => set(k, e.target.value as Tri)} className={`${select} w-full`} aria-label={label}>
         <option value="any">Any</option>
         <option value="yes">Yes</option>
@@ -111,22 +111,22 @@ function RuleForm({ draft, clients, onCancel, onSaved }: { draft: Draft; clients
   return (
     <div className="space-y-3 rounded-xl border border-accent/40 bg-surface p-4">
       <div className="flex items-center gap-2">
-        <h3 className="text-[14px] font-semibold">{d.id ? "Edit rule (saves a new version)" : "New rule"}</h3>
+        <h3 className="text-[16px] font-semibold">{d.id ? "Edit rule (saves a new version)" : "New rule"}</h3>
         <button onClick={onCancel} className="ml-auto text-muted hover:text-fg" aria-label="Close">
           <X size={16} />
         </button>
       </div>
       <div className="grid gap-3 sm:grid-cols-[1fr_110px_140px]">
         <label className="block">
-          <span className="mb-1 block text-[12px] text-muted">Name</span>
+          <span className="mb-1 block text-[13px] text-muted">Name</span>
           <input className={input} value={d.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Long code reviews → smart" />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[12px] text-muted">Priority</span>
+          <span className="mb-1 block text-[13px] text-muted">Priority</span>
           <input className={`${input} num`} type="number" min={0} value={d.priority} onChange={(e) => set("priority", e.target.value)} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[12px] text-muted">Send to</span>
+          <span className="mb-1 block text-[13px] text-muted">Send to</span>
           <Select value={d.target} onChange={(e) => set("target", e.target.value)} className={`${select} w-full`} aria-label="Send to">
             <option value="fast">fast</option>
             <option value="smart">smart</option>
@@ -136,7 +136,7 @@ function RuleForm({ draft, clients, onCancel, onSaved }: { draft: Draft; clients
       </div>
       {!d.id && (
         <label className="block">
-          <span className="mb-1 block text-[12px] text-muted">Applies to</span>
+          <span className="mb-1 block text-[13px] text-muted">Applies to</span>
           <Select value={d.clientId} onChange={(e) => set("clientId", e.target.value)} className={`${select} w-full sm:w-72`} aria-label="Applies to">
             <option value="">All clients (global)</option>
             {clients.map((c) => (
@@ -148,29 +148,29 @@ function RuleForm({ draft, clients, onCancel, onSaved }: { draft: Draft; clients
         </label>
       )}
       <div className="rounded-lg border border-line bg-bg p-3">
-        <div className="mb-2 text-[12px] font-medium uppercase tracking-wider text-faint">When (all must match)</div>
+        <div className="mb-2 text-[13px] font-medium uppercase tracking-wider text-faint">When (all must match)</div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-[12px] text-muted">Requested model matches (regex)</span>
+            <span className="mb-1 block text-[13px] text-muted">Requested model matches (regex)</span>
             <input className={`${input} num`} value={d.model} onChange={(e) => set("model", e.target.value)} placeholder="opus|sonnet" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[12px] text-muted">Prompt text matches (regex)</span>
+            <span className="mb-1 block text-[13px] text-muted">Prompt text matches (regex)</span>
             <input className={`${input} num`} value={d.keywords} onChange={(e) => set("keywords", e.target.value)} placeholder="\\b(refactor|debug)\\b" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[12px] text-muted">Prompt at least (chars)</span>
+            <span className="mb-1 block text-[13px] text-muted">Prompt at least (chars)</span>
             <input className={`${input} num`} type="number" min={0} value={d.minChars} onChange={(e) => set("minChars", e.target.value)} />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[12px] text-muted">Prompt at most (chars)</span>
+            <span className="mb-1 block text-[13px] text-muted">Prompt at most (chars)</span>
             <input className={`${input} num`} type="number" min={0} value={d.maxChars} onChange={(e) => set("maxChars", e.target.value)} />
           </label>
           {triSel("tools", "Has tools")}
           {triSel("agent", "From an agent (Claude Code…)")}
         </div>
         <div className="mt-3">
-          <span className="mb-1 block text-[12px] text-muted">Agent request class</span>
+          <span className="mb-1 block text-[13px] text-muted">Agent request class</span>
           <div className="flex flex-wrap gap-1.5">
             {REQUEST_CLASSES.map((rc) => {
               const on = d.requestClass.includes(rc);
@@ -179,7 +179,7 @@ function RuleForm({ draft, clients, onCancel, onSaved }: { draft: Draft; clients
                   key={rc}
                   type="button"
                   onClick={() => set("requestClass", on ? d.requestClass.filter((x) => x !== rc) : [...d.requestClass, rc])}
-                  className={`h-[28px] rounded-md border px-2.5 font-mono text-[12px] ${on ? "border-accent/60 bg-accent-soft text-accent" : "border-line bg-surface text-muted hover:text-fg"}`}
+                  className={`h-[34px] rounded-md border px-2.5 font-mono text-[13px] ${on ? "border-accent/60 bg-accent-soft text-accent" : "border-line bg-surface text-muted hover:text-fg"}`}
                   aria-pressed={on}
                 >
                   {rc}
@@ -189,7 +189,7 @@ function RuleForm({ draft, clients, onCancel, onSaved }: { draft: Draft; clients
           </div>
         </div>
       </div>
-      <p className="text-[12px] text-muted">
+      <p className="text-[13px] text-muted">
         Summary: <span className="text-fg">{describeCondition(cond)}</span> → <GroupTag g={d.target} />. Lower priority runs first; client rules run before global ones.
       </p>
       <ErrorNote text={error} />
@@ -240,10 +240,10 @@ function TestBox({ clients }: { clients: ClientOpt[] }) {
             </option>
           ))}
         </Select>
-        <label className="inline-flex items-center gap-1.5 text-[13px] text-muted">
+        <label className="inline-flex items-center gap-1.5 text-[15px] text-muted">
           <input type="checkbox" checked={t.agent} onChange={(e) => setT({ ...t, agent: e.target.checked })} /> Agent
         </label>
-        <label className="inline-flex items-center gap-1.5 text-[13px] text-muted">
+        <label className="inline-flex items-center gap-1.5 text-[15px] text-muted">
           <input type="checkbox" checked={t.tools} onChange={(e) => setT({ ...t, tools: e.target.checked })} /> Tools
         </label>
         <button onClick={() => void run()} disabled={busy} className={`${btnSm} sm:ml-auto`}>
@@ -251,7 +251,7 @@ function TestBox({ clients }: { clients: ClientOpt[] }) {
         </button>
       </div>
       {res && (
-        <div className="mt-3 rounded-lg border border-line bg-bg px-3 py-2 text-[13px]">
+        <div className="mt-3 rounded-lg border border-line bg-bg px-3 py-2 text-[15px]">
           {res.blocked ? (
             <span className="text-danger">{res.blocked}</span>
           ) : (
@@ -310,10 +310,10 @@ export function RulesPanel({ clients }: { clients: ClientOpt[] }) {
               return (
                 <li key={p.id} className="flex flex-wrap items-start gap-3 rounded-lg border border-line bg-bg p-3">
                   <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-medium">
+                    <div className="text-[15px] font-medium">
                       {p.name}: {cur ? <GroupTag g={cur.target} /> : null} → <GroupTag g={p.target} />
                     </div>
-                    <p className="mt-1 text-[12px] text-muted">{p.reason}</p>
+                    <p className="mt-1 text-[13px] text-muted">{p.reason}</p>
                   </div>
                   <div className="flex gap-2">
                     <button onClick={() => void act(p.id, "reject")} disabled={!!busy} className={btnSm}>
@@ -334,7 +334,7 @@ export function RulesPanel({ clients }: { clients: ClientOpt[] }) {
 
       <Card
         title="Routing rules"
-        sub="The first matching rule decides where a request goes. Rules run in code — no extra model calls, no tokens."
+        sub="The first matching rule wins."
         actions={
           <button onClick={() => setDraft({ ...emptyDraft })} className={btnSm}>
             <Plus size={12} /> New rule
@@ -347,9 +347,9 @@ export function RulesPanel({ clients }: { clients: ClientOpt[] }) {
           <EmptyState title="No active rules" text="Every request goes to fast. Add a rule to send some requests to smart or local." />
         ) : (
           <div className="-mx-4 overflow-x-auto sm:-mx-5">
-            <table className="w-full min-w-[640px] border-collapse text-[13px]">
+            <table className="w-full min-w-[640px] border-collapse text-[15px]">
               <thead>
-                <tr className="border-y border-line text-left text-[12px] text-faint">
+                <tr className="border-y border-line text-left text-[13px] text-faint">
                   <th className="w-14 px-4 py-2 font-medium sm:pl-5">#</th>
                   <th className="px-2 py-2 font-medium">Rule</th>
                   <th className="w-20 px-2 py-2 font-medium">Send to</th>
@@ -366,14 +366,14 @@ export function RulesPanel({ clients }: { clients: ClientOpt[] }) {
                         <div className="flex flex-wrap items-center gap-1.5 font-medium">
                           {r.name}
                           {r.clientName && <Badge tone="accent">{r.clientName}</Badge>}
-                          {r.version > 1 && <span className="text-[11px] font-normal text-faint">v{r.version}</span>}
+                          {r.version > 1 && <span className="text-[12px] font-normal text-faint">v{r.version}</span>}
                         </div>
-                        <div className="mt-0.5 break-words text-[12px] text-muted">{describeCondition(r.condition)}</div>
+                        <div className="mt-0.5 break-words text-[13px] text-muted">{describeCondition(r.condition)}</div>
                       </td>
                       <td className="px-2 py-2.5">
                         <GroupTag g={r.target} />
                       </td>
-                      <td className="num px-2 py-2.5 text-[12px] text-muted">
+                      <td className="num px-2 py-2.5 text-[13px] text-muted">
                         {r.stats.requests ? (
                           <>
                             {r.stats.requests.toLocaleString()} req
@@ -385,13 +385,13 @@ export function RulesPanel({ clients }: { clients: ClientOpt[] }) {
                       </td>
                       <td className="px-4 py-2.5 sm:pr-5">
                         <div className="flex justify-end gap-1">
-                          <button onClick={() => setDraft(toDraft(r))} className="grid size-[28px] place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg" aria-label={`Edit ${r.name}`} title="Edit">
+                          <button onClick={() => setDraft(toDraft(r))} className="grid size-[34px] place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg" aria-label={`Edit ${r.name}`} title="Edit">
                             <Pencil size={13} />
                           </button>
-                          <button onClick={() => setHistory(history === r.lineage ? null : r.lineage)} className="grid size-[28px] place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg" aria-label={`History of ${r.name}`} title="Versions">
+                          <button onClick={() => setHistory(history === r.lineage ? null : r.lineage)} className="grid size-[34px] place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg" aria-label={`History of ${r.name}`} title="Versions">
                             <History size={13} />
                           </button>
-                          <button onClick={() => void act(r.id, "archive", `Turn off “${r.name}”? You can restore it from its history.`)} className="grid size-[28px] place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-danger" aria-label={`Turn off ${r.name}`} title="Turn off">
+                          <button onClick={() => void act(r.id, "archive", `Turn off “${r.name}”? You can restore it from its history.`)} className="grid size-[34px] place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-danger" aria-label={`Turn off ${r.name}`} title="Turn off">
                             <Archive size={13} />
                           </button>
                         </div>
@@ -403,7 +403,7 @@ export function RulesPanel({ clients }: { clients: ClientOpt[] }) {
                         <td colSpan={4} className="px-2 py-2 pr-4 sm:pr-5">
                           <ul className="space-y-1">
                             {versions(r.lineage).map((v) => (
-                              <li key={v.id} className="flex flex-wrap items-center gap-2 text-[12px]">
+                              <li key={v.id} className="flex flex-wrap items-center gap-2 text-[13px]">
                                 <span className="num w-8 text-faint">v{v.version}</span>
                                 <GroupTag g={v.target} />
                                 <span className="min-w-0 flex-1 truncate text-muted">{describeCondition(v.condition)}</span>
@@ -428,7 +428,7 @@ export function RulesPanel({ clients }: { clients: ClientOpt[] }) {
           </div>
         )}
         {rules && rules.some((r) => r.status === "archived" && !active.some((a) => a.lineage === r.lineage)) && (
-          <details className="mt-3 text-[12px] text-muted">
+          <details className="mt-3 text-[13px] text-muted">
             <summary className="cursor-pointer">Turned off rules</summary>
             <ul className="mt-2 space-y-1">
               {[...new Map(rules.filter((r) => r.status === "archived" && !active.some((a) => a.lineage === r.lineage)).map((r) => [r.lineage, r])).values()].map((r) => (

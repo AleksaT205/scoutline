@@ -1,157 +1,195 @@
-import { AtSign, BarChart3, Bot, Target, CalendarCheck, Send, Building2, CircleDot, FolderKanban, Inbox, MessagesSquare, Kanban, LayoutGrid, RefreshCcw, Route, Rss, Search, Settings, Users, X } from "lucide-react";
+import { useState } from "react";
+import {
+  AtSign, BarChart3, Bot, Building2, CalendarCheck, ChevronDown, CircleDot, FolderKanban, Home, Inbox, Kanban, LayoutGrid, Menu, MessagesSquare, RefreshCcw, Route, Rss, Search, Send, Settings, Target, Users, X,
+} from "lucide-react";
+import { useCached } from "../lib/cache";
 import { useInboxCount } from "../lib/delivery";
 import { onlySpace, useSessionUser } from "../lib/session";
 import { useOrganization } from "../lib/org";
 import type { ApiStatus } from "../lib/api";
 import { prefetchHref } from "../pages";
 
-// Meni je grupisan po tome šta radiš: prvo svakodnevni rad, pa planiranje, pa uvid
-const prospecting = (leadCount: number | undefined) => [
-  { group: "Find work", label: "Leads", icon: Search, count: leadCount, href: "#/", page: "leads" },
-  { group: "Find work", label: "Pipeline", icon: Kanban, href: "#/pipeline", page: "pipeline" },
-  { group: "Find work", label: "Contacts", icon: AtSign, href: "#/contacts", page: "contacts" },
-  { group: "Find work", label: "Outreach", icon: Send, href: "#/outreach", page: "outreach" },
-  { group: "Find work", label: "Meetings", icon: CalendarCheck, href: "#/meetings", page: "meetings" },
-  { group: "Insights", label: "Campaigns", icon: Target, href: "#/campaigns", page: "campaigns" },
-  { group: "Insights", label: "Overview", icon: LayoutGrid, href: "#/overview", page: "overview" },
-  { group: "Insights", label: "Sources", icon: Rss, href: "#/sources", page: "sources" },
-  { group: "AI Ops", label: "Agents", icon: Bot, href: "#/agents", page: "agents" },
-  { group: "AI Ops", label: "AI Router", icon: Route, href: "#/router", page: "router" },
+/**
+ * Meni: Sales (svakodnevni rad sa leadovima) i Delivery (projekti). Glavne stavke su uvek vidljive, retko korišćene
+ * su pod „More“. Na telefonu je donja traka sa pet najvažnijih stranica, a „Menu“ otvara ceo meni.
+ */
+type Item = { label: string; icon: typeof Search; href: string; page: string; count?: number };
+
+const SALES: Item[] = [
+  { label: "Today", icon: Home, href: "#/today", page: "today" },
+  { label: "Leads", icon: Search, href: "#/", page: "leads" },
+  { label: "Pipeline", icon: Kanban, href: "#/pipeline", page: "pipeline" },
+  { label: "Outreach", icon: Send, href: "#/outreach", page: "outreach" },
+  { label: "Meetings", icon: CalendarCheck, href: "#/meetings", page: "meetings" },
+  { label: "Campaigns", icon: Target, href: "#/campaigns", page: "campaigns" },
+  { label: "Agents", icon: Bot, href: "#/agents", page: "agents" },
 ];
-const delivery = [
-  { group: "Work", label: "Projects", icon: FolderKanban, href: "#/delivery", page: "projects" },
-  { group: "Work", label: "My tasks", icon: CircleDot, href: "#/delivery/issues", page: "issues" },
-  { group: "Work", label: "Inbox", icon: Inbox, href: "#/delivery/inbox", page: "inbox" },
-  { group: "Plan", label: "Clients", icon: Building2, href: "#/delivery/clients", page: "clients" },
-  { group: "Plan", label: "Cycles", icon: RefreshCcw, href: "#/delivery/cycles", page: "cycles" },
-  { group: "Insights", label: "Reports", icon: BarChart3, href: "#/delivery/reports", page: "reports" },
-  { group: "Insights", label: "Assistant", icon: MessagesSquare, href: "#/delivery/assistant", page: "assistant" },
+const SALES_MORE: Item[] = [
+  { label: "Contacts", icon: AtSign, href: "#/contacts", page: "contacts" },
+  { label: "Overview", icon: LayoutGrid, href: "#/overview", page: "overview" },
+  { label: "Sources", icon: Rss, href: "#/sources", page: "sources" },
+  { label: "AI Router", icon: Route, href: "#/router", page: "router" },
+];
+const DELIVERY: Item[] = [
+  { label: "Projects", icon: FolderKanban, href: "#/delivery", page: "projects" },
+  { label: "My tasks", icon: CircleDot, href: "#/delivery/issues", page: "issues" },
+  { label: "Inbox", icon: Inbox, href: "#/delivery/inbox", page: "inbox" },
+  { label: "Clients", icon: Building2, href: "#/delivery/clients", page: "clients" },
+  { label: "Cycles", icon: RefreshCcw, href: "#/delivery/cycles", page: "cycles" },
+  { label: "Assistant", icon: MessagesSquare, href: "#/delivery/assistant", page: "assistant" },
+];
+const DELIVERY_MORE: Item[] = [{ label: "Reports", icon: BarChart3, href: "#/delivery/reports", page: "reports" }];
+const WORKSPACE: Item[] = [
+  { label: "Team", icon: Users, href: "#/team", page: "team" },
+  { label: "Settings", icon: Settings, href: "#/settings", page: "settings" },
 ];
 export const DELIVERY_PAGES = ["inbox", "issues", "projects", "project", "cycles", "clients", "reports", "assistant"];
-const formatCost = (v?: number) => (v === undefined ? "—" : v > 0 && v < 0.01 ? `$${v.toFixed(4)}` : `$${v.toFixed(2)}`);
+const isActive = (i: Item, page: string) => page === i.page || (i.page === "projects" && page === "project");
 
-const workspace = [
-  { label: "Team", icon: Users, href: "#/team" },
-  { label: "Settings", icon: Settings, href: "#/settings" },
-];
+/** Poruke koje čekaju odobrenje (brojač na Outreach-u). */
+function useDraftCount(enabled: boolean) {
+  const q = useCached<{ counts?: { draft?: number } }>(enabled ? "/outreach/queue?status=draft" : null, { staleMs: 30_000, refreshMs: 60_000 });
+  return q.data?.counts?.draft || undefined;
+}
 
-function NavItem({ label, icon: Icon, count, active, href, soon }: { label: string; icon: typeof Search; count?: number; active?: boolean; href?: string; soon?: boolean }) {
-  if (soon) {
-    return (
-      <span className="flex cursor-default items-center gap-2.5 rounded-md px-2 py-[7px] text-[13px] text-faint" title="Coming soon">
-        <Icon size={16} strokeWidth={1.8} />
-        {label}
-        <span className="ml-auto text-[11px] uppercase tracking-wider">soon</span>
-      </span>
-    );
-  }
+function NavItem({ item, active, onNavigate }: { item: Item; active: boolean; onNavigate?: () => void }) {
+  const Icon = item.icon;
   return (
     <a
-      href={href}
-      onMouseEnter={() => href && prefetchHref(href)}
-      onFocus={() => href && prefetchHref(href)}
-      onTouchStart={() => href && prefetchHref(href)}
-      className={`flex items-center gap-2.5 rounded-md px-2 py-[7px] text-[13px] transition-colors ${
-        active ? "bg-surface-2 text-fg ring-1 ring-line ring-inset" : "text-muted hover:bg-surface-2 hover:text-fg"
-      }`}
+      href={item.href}
+      onClick={onNavigate}
+      onMouseEnter={() => prefetchHref(item.href)}
+      onFocus={() => prefetchHref(item.href)}
+      onTouchStart={() => prefetchHref(item.href)}
+      aria-current={active ? "page" : undefined}
+      className={`flex h-[42px] items-center gap-3 rounded-[10px] px-3 text-[15px] font-medium transition-colors lg:h-[38px] ${active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-fg"}`}
     >
-      <Icon size={16} strokeWidth={1.8} />
-      {label}
-      {count !== undefined && <span className={`num ml-auto text-[11px] ${active ? "text-accent" : "text-muted"}`}>{count}</span>}
+      <Icon size={18} strokeWidth={1.8} />
+      {item.label}
+      {item.count ? <span className="num ml-auto grid h-[22px] min-w-[22px] place-items-center rounded-full bg-accent px-1.5 text-[12px] font-medium text-white">{item.count}</span> : null}
     </a>
   );
 }
 
-function StatusCard({ status, aiCostUsd }: { status: ApiStatus; aiCostUsd?: number }) {
+function StatusDot({ status }: { status: ApiStatus }) {
   const online = status.state === "online";
-  const dot = online ? "bg-success" : status.state === "offline" ? "bg-danger" : "bg-faint";
-  const title = online ? "All systems normal" : status.state === "offline" ? "Service unavailable" : "Checking status…";
-  const detail = online
-    ? `Response ${status.latencyMs} ms · checked just now`
-    : status.state === "offline"
-      ? "Reconnecting automatically"
-      : "Connecting…";
+  const label = online ? "All systems normal" : status.state === "offline" ? "Service unavailable — reconnecting" : "Connecting…";
   return (
-    <div className="rounded-[10px] border border-line bg-surface p-3 text-xs text-muted">
-      <div className="mb-1 flex items-center gap-2 font-medium text-fg">
-        <span className={`size-[7px] rounded-full ${dot} ${online ? "shadow-[0_0_0_3px_var(--success-soft)]" : ""}`} />
-        {title}
-      </div>
-      <div>{detail}</div>
+    <div className="flex items-center gap-2 px-3 text-[13px] text-muted" title={online ? `Response ${status.latencyMs} ms` : undefined}>
+      <span className={`size-2 rounded-full ${online ? "bg-success" : status.state === "offline" ? "bg-danger" : "bg-faint"}`} />
+      {label}
     </div>
   );
 }
 
-export function Sidebar({ status, open, onClose, leadCount, aiCostUsd, page }: { status: ApiStatus; open: boolean; onClose: () => void; leadCount?: number; aiCostUsd?: number; page: string }) {
-  const inbox = useInboxCount(DELIVERY_PAGES.includes(page));
+export function Sidebar({ status, open, onClose, page }: { status: ApiStatus; open: boolean; onClose: () => void; leadCount?: number; aiCostUsd?: number; page: string }) {
   const user = useSessionUser();
-  const only = onlySpace(user); // korisnik sa pristupom samo jednom delu nema prekidač
+  const only = onlySpace(user);
   const org = useOrganization();
+  const inDelivery = only === "delivery" || (only !== "sales" && DELIVERY_PAGES.includes(page));
+  const inboxCount = useInboxCount(inDelivery);
+  const drafts = useDraftCount(!inDelivery);
+  const main = inDelivery ? DELIVERY.map((i) => (i.page === "inbox" ? { ...i, count: inboxCount || undefined } : i)) : SALES.map((i) => (i.page === "outreach" ? { ...i, count: drafts } : i));
+  const more = inDelivery ? DELIVERY_MORE.filter((i) => i.page !== "reports" || !user || user.role === "owner") : SALES_MORE;
+  const moreActive = more.some((i) => isActive(i, page));
+  const [moreOpen, setMoreOpen] = useState(false);
+  const showMore = moreOpen || moreActive;
   return (
     <>
-      {open && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={onClose} />}
+      {open && <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={onClose} />}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[232px] flex-col gap-5 overflow-y-auto border-r border-line bg-bg px-3 py-4 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
-          open ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col gap-4 overflow-y-auto border-r border-line bg-surface px-3 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] transition-transform lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-[240px] lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
+        aria-label="Main menu"
       >
-        <div className="flex items-center gap-2.5 px-2 font-semibold tracking-tight">
-          {org?.logoUrl ? (
-            <img src={org.logoUrl} alt="" className="size-[26px] shrink-0 rounded-lg object-cover" />
-          ) : (
-          <div className="grid size-[26px] place-items-center rounded-lg bg-gradient-to-br from-accent to-[#b4a9ff] shadow-[0_6px_18px_-6px_var(--accent)]">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-            </svg>
-          </div>
-          )}
-          <span className="min-w-0 truncate">{org?.name || "Scoutline"}</span>
-          {org?.name ? <span className="ml-auto text-[11px] font-normal text-faint max-lg:hidden">Scoutline</span> : <span className="ml-auto rounded border border-line px-1.5 text-[11px] font-normal text-faint">Beta</span>}
-          <button className="-mr-1.5 ml-auto grid size-[34px] shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 lg:hidden" onClick={onClose} aria-label="Close menu">
-            <X size={16} />
+        <div className="flex items-center gap-2.5 px-2">
+          <a href="#/today" onClick={onClose} className="flex min-w-0 items-center gap-2.5 font-semibold tracking-tight">
+            {org?.logoUrl ? (
+              <img src={org.logoUrl} alt="" className="size-[30px] shrink-0 rounded-[9px] object-cover" />
+            ) : (
+              <span className="grid size-[30px] shrink-0 place-items-center rounded-[9px] bg-gradient-to-br from-accent to-[#a195ff]">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                </svg>
+              </span>
+            )}
+            <span className="truncate text-[16px]">{org?.name || "Scoutline"}</span>
+          </a>
+          <button className="-mr-1 ml-auto grid size-[40px] shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 lg:hidden" onClick={onClose} aria-label="Close menu">
+            <X size={18} />
           </button>
         </div>
-        {/* Prostor: prodaja (leadovi) ili isporuka (projekti) — kao timovi u Linear-u */}
+
         {!only && (
-        <div className="grid grid-cols-2 rounded-lg border border-line bg-surface p-0.5 text-[13px] lg:text-[12px]" role="tablist" aria-label="Workspace area">
-          {(
-            [
-              ["Sales", "#/", !DELIVERY_PAGES.includes(page)],
-              ["Delivery", "#/delivery", DELIVERY_PAGES.includes(page)],
-            ] as const
-          ).map(([label, href, on]) => (
-            <a key={label} href={href} onMouseEnter={() => prefetchHref(href)} onTouchStart={() => prefetchHref(href)} role="tab" aria-selected={on} className={`flex h-[34px] items-center justify-center rounded-md transition-colors lg:h-[28px] ${on ? "bg-surface-2 font-medium text-fg ring-1 ring-line ring-inset" : "text-muted hover:text-fg"}`}>
-              {label}
-            </a>
-          ))}
-        </div>
+          <div className="grid grid-cols-2 rounded-[10px] bg-surface-2 p-1 text-[15px]" role="tablist" aria-label="Workspace area">
+            {(
+              [
+                ["Sales", "#/today", !inDelivery],
+                ["Delivery", "#/delivery", inDelivery],
+              ] as const
+            ).map(([label, href, on]) => (
+              <a key={label} href={href} onClick={onClose} onMouseEnter={() => prefetchHref(href)} role="tab" aria-selected={on} className={`flex h-[36px] items-center justify-center rounded-lg font-medium transition-colors lg:h-[32px] ${on ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
+                {label}
+              </a>
+            ))}
+          </div>
         )}
-        {(() => {
-          const inDelivery = DELIVERY_PAGES.includes(page);
-          const items = inDelivery ? delivery.filter((i) => i.page !== "reports" || !user || user.role === "owner") : prospecting(leadCount);
-          const groups = [...new Set(items.map((i) => i.group))];
-          return groups.map((gname) => (
-            <nav key={gname} className="flex flex-col gap-0.5">
-              <div className="px-2 pb-1.5 text-[11px] uppercase tracking-wider text-faint">{gname}</div>
-              {items
-                .filter((i) => i.group === gname)
-                .map((i) => (
-                  <NavItem key={i.label} label={i.label} icon={i.icon} href={i.href} count={"count" in i ? (i.count as number | undefined) : i.page === "inbox" && inbox ? inbox : undefined} active={page === i.page || (i.page === "projects" && page === "project")} />
-                ))}
-            </nav>
-          ));
-        })()}
+
         <nav className="flex flex-col gap-0.5">
-          <div className="px-2 pb-1.5 text-[11px] uppercase tracking-wider text-faint">Workspace</div>
-          {workspace.map((i) => (
-            <NavItem key={i.label} {...i} active={page === i.label.toLowerCase()} />
+          {main.map((i) => (
+            <NavItem key={i.page} item={i} active={isActive(i, page)} onNavigate={onClose} />
           ))}
+          {more.length > 0 && (
+            <>
+              <button type="button" onClick={() => setMoreOpen((v) => !v)} aria-expanded={showMore} className="flex h-[42px] items-center gap-3 rounded-[10px] px-3 text-[15px] font-medium text-muted hover:bg-surface-2 hover:text-fg lg:h-[38px]">
+                <ChevronDown size={18} strokeWidth={1.8} className={`transition-transform ${showMore ? "" : "-rotate-90"}`} />
+                More
+              </button>
+              {showMore && more.map((i) => <NavItem key={i.page} item={i} active={isActive(i, page)} onNavigate={onClose} />)}
+            </>
+          )}
         </nav>
-        <div className="mt-auto">
-          <StatusCard status={status} aiCostUsd={aiCostUsd} />
+
+        <div className="mt-auto flex flex-col gap-0.5 border-t border-line pt-3">
+          {WORKSPACE.map((i) => (
+            <NavItem key={i.page} item={i} active={isActive(i, page)} onNavigate={onClose} />
+          ))}
+          <div className="pt-2">
+            <StatusDot status={status} />
+          </div>
         </div>
       </aside>
     </>
+  );
+}
+
+/** Donja traka na telefonu: četiri najvažnije stranice dela u kome si + Menu (ceo meni). */
+export function MobileNav({ page, onMenu }: { page: string; onMenu: () => void }) {
+  const user = useSessionUser();
+  const only = onlySpace(user);
+  const inDelivery = only === "delivery" || (only !== "sales" && DELIVERY_PAGES.includes(page));
+  const drafts = useDraftCount(!inDelivery);
+  const inboxCount = useInboxCount(inDelivery);
+  const items: Item[] = inDelivery
+    ? [DELIVERY[0]!, DELIVERY[1]!, { ...DELIVERY[2]!, count: inboxCount || undefined }, DELIVERY[5]!]
+    : [SALES[0]!, SALES[1]!, { ...SALES[3]!, count: drafts }, SALES[6]!];
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 px-1 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden" aria-label="Quick navigation">
+      {items.map((i) => {
+        const Icon = i.icon;
+        const on = isActive(i, page);
+        return (
+          <a key={i.page} href={i.href} aria-current={on ? "page" : undefined} className={`relative flex h-[52px] flex-col items-center justify-center gap-1 rounded-lg text-[12px] font-medium ${on ? "text-accent" : "text-muted"}`}>
+            <Icon size={22} strokeWidth={on ? 2.1 : 1.8} />
+            {i.label}
+            {i.count ? <span className="num absolute top-0.5 left-[55%] grid h-[17px] min-w-[17px] place-items-center rounded-full bg-danger px-1 text-[11px] text-white">{i.count}</span> : null}
+          </a>
+        );
+      })}
+      <button type="button" onClick={onMenu} className="flex h-[52px] flex-col items-center justify-center gap-1 rounded-lg text-[12px] font-medium text-muted" aria-label="Open menu">
+        <Menu size={22} strokeWidth={1.8} />
+        Menu
+      </button>
+    </nav>
   );
 }
