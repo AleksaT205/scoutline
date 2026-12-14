@@ -11,6 +11,7 @@ import { LEAD_STATUSES, NO_COUNTRY, detectCountry, normalizeAlerts, parseLeadQue
 import { htmlTitle, mainText, scoreItem, sendLeadToTelegram, telegramConfigured } from "@radar/scoring";
 import { safeFetchHtml } from "./safe-fetch.js";
 import { setLeadSaved } from "./saved.js";
+import { talentRoutes } from "./talent.js";
 import { auth, type Actor } from "./auth.js";
 import { checkHealth } from "./monitor.js";
 import { llmProxy, routerAdmin } from "./router.js";
@@ -136,6 +137,7 @@ export function createApp(getDb: () => Db) {
   app.route("/", meetingRoutes(getDb, a));
   app.route("/", teamAgentRoutes(getDb, a));
   app.route("/", campaignRoutes(getDb, a));
+  app.route("/", talentRoutes(getDb, a));
   app.route("/", searchRoutes(getDb, a.readGuard));
   app.route("/", setupRoutes(getDb, a));
 

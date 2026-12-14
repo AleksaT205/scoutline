@@ -20,9 +20,11 @@
     "@radar/scoring": "workspace:*",
     "@radar/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
+    "fflate": "^0.8.4",
     "hono": "^4.13.19",
     "imapflow": "^2.12.1",
     "libsodium-wrappers": "0.7.15",
+    "unpdf": "^0.12.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

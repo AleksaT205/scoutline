@@ -24,6 +24,7 @@ const loaders = {
   campaigns: () => import("./components/CampaignsPage"),
   today: () => import("./components/TodayPage"),
   saved: () => import("./components/SavedPage"),
+  talent: () => import("./components/TalentPage"),
 };
 type Loader = keyof typeof loaders;
 
@@ -44,6 +45,7 @@ export const OutreachPage = lazy(() => loaders.outreach().then((m) => ({ default
 export const MeetingsPage = lazy(() => loaders.meetings().then((m) => ({ default: m.MeetingsPage })));
 export const AgentsPage = lazy(() => loaders.agents().then((m) => ({ default: m.AgentsPage })));
 export const CampaignsPage = lazy(() => loaders.campaigns().then((m) => ({ default: m.CampaignsPage })));
+export const TalentPage = lazy(() => loaders.talent().then((m) => ({ default: m.TalentPage })));
 export const SavedPage = lazy(() => loaders.saved().then((m) => ({ default: m.SavedPage })));
 export const TodayPage = lazy(() => loaders.today().then((m) => ({ default: m.TodayPage })));
 export const RouterPage = lazy(() => loaders.router().then((m) => ({ default: m.RouterPage })));
@@ -67,6 +69,7 @@ const ROUTES: Array<[prefix: string, chunk: Loader | null, data: string[]]> = [
   ["#/campaigns", "campaigns", ["/campaigns"]],
   ["#/today", "today", ["/agents/today"]],
   ["#/saved", "saved", [SAVED_KEY]],
+  ["#/talent", "talent", ["/talent"]],
   ["#/settings", "settings", []],
   ["#/team", "settings", []],
   ["#/router", "router", []],

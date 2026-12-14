@@ -1,3 +1,4 @@
+import { LeadTalent } from "./LeadTalent";
 import { SaveButton } from "./SaveButton";
 import { savedByLabel, since } from "../lib/saved";
 import { useEffect, useState } from "react";
@@ -308,6 +309,7 @@ export function LeadDetail({ lead, live, onUpdated }: { lead: UiLead; live: bool
       <StatusBar lead={lead} live={live} onUpdated={onUpdated} />
       {live && <FollowUp lead={lead} onUpdated={onUpdated} />}
       {live && lead.company && <FindContacts lead={lead} />}
+      {live && <LeadTalent leadId={lead.id} leadTitle={lead.title} />}
 
       <div className="mt-[18px]">
         <Label>Signals</Label>

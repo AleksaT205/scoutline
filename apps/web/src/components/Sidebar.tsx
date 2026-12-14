@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  AtSign, BarChart3, Bookmark, Bot, Building2, CalendarCheck, ChevronDown, CircleDot, FolderKanban, Home, Inbox, Kanban, LayoutGrid, Menu, MessagesSquare, RefreshCcw, Route, Rss, Search, Send, Settings, Target, Users, X,
+  AtSign, BarChart3, Bookmark, Bot, Contact, Building2, CalendarCheck, ChevronDown, CircleDot, FolderKanban, Home, Inbox, Kanban, LayoutGrid, Menu, MessagesSquare, RefreshCcw, Route, Rss, Search, Send, Settings, Target, Users, X,
 } from "lucide-react";
 import { useCached } from "../lib/cache";
 import { useInboxCount } from "../lib/delivery";
@@ -20,6 +20,7 @@ const SALES: Item[] = [
   { label: "Today", icon: Home, href: "#/today", page: "today" },
   { label: "Leads", icon: Search, href: "#/", page: "leads" },
   { label: "Saved", icon: Bookmark, href: "#/saved", page: "saved" },
+  { label: "Talent", icon: Contact, href: "#/talent", page: "talent" },
   { label: "Pipeline", icon: Kanban, href: "#/pipeline", page: "pipeline" },
   { label: "Outreach", icon: Send, href: "#/outreach", page: "outreach" },
   { label: "Meetings", icon: CalendarCheck, href: "#/meetings", page: "meetings" },

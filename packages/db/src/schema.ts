@@ -815,3 +815,52 @@ export const campaigns = pgTable("campaigns", {
   createdBy: text("created_by"),
   ...timestamps,
 });
+
+/** Talent: ljudi za koje tražimo posao (tim, saradnici) — profil, dostupnost i CV. Agenti ih vide i preporučuju za leadove. */
+export const talentAvailabilityEnum = pgEnum("talent_availability", ["available", "partly", "busy"]);
+export const talentProfiles = pgTable(
+  "talent_profiles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    headline: text("headline"), // npr. „Senior React / Node developer“
+    seniority: text("seniority"), // junior | mid | senior | lead
+    skills: jsonb("skills").$type<string[]>().default([]).notNull(),
+    categories: jsonb("categories").$type<string[]>().default([]).notNull(), // ServiceCategory
+    languages: jsonb("languages").$type<string[]>().default([]).notNull(),
+    location: text("location"),
+    rateEur: integer("rate_eur"), // po satu
+    hoursPerWeek: integer("hours_per_week"),
+    availability: talentAvailabilityEnum("availability").default("available").notNull(),
+    availableFrom: timestamp("available_from", { withTimezone: true }),
+    email: text("email"),
+    notes: text("notes"),
+    cvText: text("cv_text"), // tekst CV-ja (iz PDF/DOCX ili upisan) — za AI i agente
+    cvName: text("cv_name"),
+    cvMime: text("cv_mime"),
+    cvSize: integer("cv_size"),
+    cvData: bytea("cv_data"), // originalni fajl
+    cvUpdatedAt: timestamp("cv_updated_at", { withTimezone: true }),
+    active: boolean("active").default(true).notNull(),
+    createdBy: text("created_by"),
+    ...timestamps,
+  },
+  (t) => [index("talent_active_idx").on(t.active)],
+);
+
+/** CV prilagođen jednom leadu (AI ili agent), da se pošalje uz ponudu. */
+export const talentCvs = pgTable(
+  "talent_cvs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    profileId: uuid("profile_id").references(() => talentProfiles.id, { onDelete: "cascade" }).notNull(),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    title: text("title"),
+    content: text("content").notNull(),
+    lang: text("lang"),
+    model: text("model"),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("talent_cvs_profile_idx").on(t.profileId)],
+);

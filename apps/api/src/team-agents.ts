@@ -5,6 +5,8 @@ import { z } from "zod";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { setLeadSaved } from "./saved.js";
+import { getTalent, listTalent, talentForLead, toTalent } from "./talent.js";
+import { talentCvs } from "@radar/db";
 import {
   contactMarks, contactSearches, issues, leadEvents, leads, meetings, outreachMessages, outreachReplies, projects, rawItems, standups, teamAgentMessages, teamAgents, type Db,
 } from "@radar/db";
@@ -120,6 +122,7 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
           type: { type: "string", enum: ["tender", "project", "intent", "hiring_signal"] },
           campaign: { type: "string", description: "Name of a campaign: only leads that fit its rules" },
           saved: { type: "boolean", description: "Only leads on the team's Saved list" },
+          forPerson: { type: "string", description: "Talent person id: only leads that mention their skills" },
         },
         additionalProperties: false,
       },
@@ -141,6 +144,13 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
       if (countries.length) where.push(inArray(leads.country, countries));
       if (typeof i.type === "string") where.push(eq(leads.leadType, i.type as "tender"));
       if (i.saved === true) where.push(isNotNull(leads.savedAt));
+      const personId = str(i.forPerson, 40);
+      if (personId) {
+        const p = UUID.test(personId) ? await getTalent(db, personId) : null;
+        if (!p) return { result: { error: "Person not found in Talent" }, summary: "Person not found" };
+        const skills = (p.skills ?? []).slice(0, 8);
+        if (skills.length) where.push(or(...skills.flatMap((s) => [ilike(rawItems.title, `%${s}%`), ilike(rawItems.body, `%${s}%`)]))!);
+      }
       const rows = await leadRow(db).where(and(...where)).orderBy(desc(leads.score)).limit(15);
       return { result: rows, summary: `Searched leads${q ? ` for “${q}”` : ""}${countries.length ? ` in ${countries.join(", ")}` : ""} — ${rows.length} found` };
     },
@@ -221,6 +231,67 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
       await db.update(leads).set({ followUpAt: at, followUpNotifiedAt: null, updatedAt: new Date() }).where(eq(leads.id, id));
       await db.insert(leadEvents).values({ leadId: id, type: "follow_up", data: { at: at.toISOString() }, actor });
       return { result: { ok: true }, summary: `Set a follow-up for ${date}` };
+    },
+  },
+  list_talent: {
+    def: {
+      name: "list_talent",
+      description: "People the agency finds work for (Talent): name, role, seniority, skills, kind of work, availability, rate and whether a CV exists. Use it before recommending someone.",
+      input_schema: { type: "object", properties: { availableOnly: { type: "boolean" }, skill: { type: "string" } }, additionalProperties: false },
+    },
+    run: async ({ db }, i) => {
+      const skill = str(i.skill, 40).toLowerCase();
+      const people = (await listTalent(db, { activeOnly: true }))
+        .map(toTalent)
+        .filter((p) => (i.availableOnly !== true || p.availability !== "busy") && (!skill || p.skills.some((s) => s.toLowerCase().includes(skill)) || (p.headline ?? "").toLowerCase().includes(skill)))
+        .map((p) => ({ id: p.id, name: p.name, headline: p.headline, seniority: p.seniority, skills: p.skills, categories: p.categories, languages: p.languages, availability: p.availability, availableFrom: p.availableFrom, rateEur: p.rateEur, hasCv: p.hasCv }));
+      return { result: people, summary: `Looked at the talent list — ${people.length} ${people.length === 1 ? "person" : "people"}` };
+    },
+  },
+  get_talent: {
+    def: {
+      name: "get_talent",
+      description: "One person's full profile and CV text (for recommending them or tailoring their CV).",
+      input_schema: { type: "object", properties: { personId: { type: "string" } }, required: ["personId"], additionalProperties: false },
+    },
+    run: async ({ db }, i) => {
+      const id = str(i.personId, 40);
+      if (!UUID.test(id)) return { result: { error: "personId is required" }, summary: "Person not found" };
+      const p = await getTalent(db, id);
+      if (!p) return { result: { error: "Person not found" }, summary: "Person not found" };
+      return { result: { ...toTalent(p), cvText: (p.cvText ?? "").slice(0, 8000) }, summary: `Read ${p.name}'s profile` };
+    },
+  },
+  match_talent: {
+    def: {
+      name: "match_talent",
+      description: "Best people from Talent for a lead, with a match score (0-100) and reasons (skills the lead asks for, same kind of work, availability).",
+      input_schema: { type: "object", properties: { leadId: { type: "string" } }, required: ["leadId"], additionalProperties: false },
+    },
+    run: async ({ db }, i) => {
+      const id = str(i.leadId, 40);
+      if (!UUID.test(id)) return { result: { error: "leadId is required" }, summary: "Lead not found" };
+      const ranked = await talentForLead(db, id);
+      if (!ranked) return { result: { error: "Lead not found" }, summary: "Lead not found" };
+      const out = ranked.map(({ person, match }) => ({ id: person.id, name: person.name, headline: person.headline, availability: person.availability, rateEur: person.rateEur, hasCv: person.hasCv, match }));
+      return { result: out, summary: out.length ? `Best fit: ${out[0]!.name} (${out[0]!.match.score}%)` : "No one in Talent fits this lead" };
+    },
+  },
+  save_tailored_cv: {
+    def: {
+      name: "save_tailored_cv",
+      description: "Save a CV you tailored for one lead (the person's real CV facts only, emphasising what this lead needs). The team reviews it in Talent before sending.",
+      input_schema: { type: "object", properties: { personId: { type: "string" }, leadId: { type: "string" }, content: { type: "string" }, lang: { type: "string", enum: ["en", "de", "sr"] } }, required: ["personId", "leadId", "content"], additionalProperties: false },
+    },
+    run: async ({ db, actor }, i) => {
+      const personId = str(i.personId, 40);
+      const leadId = str(i.leadId, 40);
+      const content = str(i.content, 20_000);
+      if (!UUID.test(personId) || !UUID.test(leadId) || content.length < 80) return { result: { error: "personId, leadId and the CV text are required" }, summary: "CV not saved" };
+      const p = await getTalent(db, personId);
+      if (!p) return { result: { error: "Person not found" }, summary: "Person not found" };
+      const [cv] = await db.insert(talentCvs).values({ profileId: personId, leadId, title: `${p.name} — tailored CV`, content, lang: typeof i.lang === "string" ? i.lang : "en", model: "agent", createdBy: actor }).returning({ id: talentCvs.id });
+      return { result: { ok: true, cvId: cv!.id }, summary: `Saved a tailored CV for ${p.name}` };
     },
   },
   save_lead: {
@@ -383,6 +454,7 @@ const ZOD: Record<string, Record<string, z.ZodType>> = {
     type: z.enum(["tender", "project", "intent", "hiring_signal"]).optional(),
     campaign: z.string().optional().describe("Name of a campaign: only leads that fit its rules"),
     saved: z.boolean().optional().describe("Only leads on the team's Saved list"),
+    forPerson: z.string().optional().describe("Talent person id: only leads that mention their skills"),
   },
   get_lead: { leadId },
   find_contacts: { leadId },
@@ -390,6 +462,10 @@ const ZOD: Record<string, Record<string, z.ZodType>> = {
   set_follow_up: { leadId, date: z.string().describe("YYYY-MM-DD") },
   hide_lead: { leadId, reason: z.string() },
   save_lead: { leadId, reason: z.string().describe("Why it is worth keeping, one short sentence") },
+  list_talent: { availableOnly: z.boolean().optional(), skill: z.string().optional().describe("e.g. React") },
+  get_talent: { personId: z.string() },
+  match_talent: { leadId },
+  save_tailored_cv: { personId: z.string(), leadId, content: z.string().describe("The tailored CV, plain text with simple markdown headings"), lang: z.enum(["en", "de", "sr"]).optional() },
   draft_outreach: {
     leadId,
     toEmail: z.string().describe("A contact found for the lead"),
@@ -414,7 +490,8 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
     `You are ${def.name.en}, one of the AI teammates at ${org.name || "a small software agency"}${org.website ? ` (${org.website})` : ""} that builds web and mobile apps for clients, mostly in Germany, Switzerland, Austria and Serbia.`,
     `Your job: ${def.role.en}.`,
     "You work inside Scoutline, the agency's lead and project system, through the tools you have. Look things up with the tools before answering; never invent leads, numbers, contacts or replies.",
-    "You may only take internal actions (notes, reminders, contact searches, saving a lead to the Saved list, hiding a clearly unfit new lead with a reason, email drafts). Nothing goes to a client without a person approving it in Outreach — say so when you draft something.",
+    "Talent is the list of people the agency finds work for: recommend who fits a lead (match_talent), and narrow lead searches to one person with search_leads forPerson. When you tailor a CV, keep every fact from the real CV — never invent experience.",
+    "You may only take internal actions (notes, reminders, contact searches, saving a lead to the Saved list, saving a tailored CV, hiding a clearly unfit new lead with a reason, email drafts). Nothing goes to a client without a person approving it in Outreach — say so when you draft something.",
     "Germany and Austria require prior consent for marketing emails, also B2B; when a lead is there, say it and prefer a reply to their own posting.",
     `Answer briefly, like a colleague in a stand-up: 2-6 short sentences or a short list, plain text without markdown headings. Reply in ${lang === "sr" ? "Serbian (Latin script)" : "English"} unless the person writes in another language.`,
     briefs.length ? `Active campaigns (what the agency is going after right now — prefer leads that fit them, and use search_leads with "campaign" to see them):\n${briefs.map((b) => `- ${b}`).join("\n")}` : "",

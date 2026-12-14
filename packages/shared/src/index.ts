@@ -9,3 +9,4 @@ export * from "./meetings.js";
 export * from "./agents.js";
 export * from "./campaigns.js";
 export * from "./lead-filters.js";
+export * from "./talent.js";
