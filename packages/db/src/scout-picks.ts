@@ -102,7 +102,7 @@ export async function pickToday(db: Db, opts: { now?: Date; actor?: string } = {
       .values(chosen.map(({ lead, rank }, k) => ({ day, leadId: lead.id, place: k + 1, reasons: rank.reasons, fit: (lead.why ?? []).filter((w) => !/^([+−-]\d+ |Stop phrase:|Excluded country|Not what we look for)/.test(w)).slice(0, 2) })))
       .onConflictDoNothing();
     // Kontakti za izabrane (pretraga ide u red; worker je radi u pozadini)
-    for (const { lead } of chosen) await queueContactSearch(db, lead.id, opts.actor ?? "Scout (agent)").catch(() => undefined);
+    for (const { lead } of chosen.slice(0, 10)) await queueContactSearch(db, lead.id, opts.actor ?? "Scout (agent)").catch(() => undefined);
   }
   return { day, created: chosen.length > 0, picks: await picksForDay(db, day) };
 }

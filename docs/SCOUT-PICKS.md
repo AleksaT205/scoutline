@@ -1,6 +1,6 @@
 # Scout-ov dnevni izbor (Faza 24)
 
-Svako jutro u **07:00 po Beogradu** Scout bira **10 najboljih prilika** (manje ako ih nema toliko) za taj dan. Izbor stoji na stranici **Today** i odvojen je od ručno sačuvanih leadova.
+Svako jutro u **07:00 po Beogradu** Scout bira **5 glavnih prilika i do 15 dodatnih** (manje ako ih nema toliko; na Today se vidi prvih pet, ostale kad se lista pomeri) za taj dan. Izbor stoji na stranici **Today** i odvojen je od ručno sačuvanih leadova.
 
 ## Kako bira (`packages/shared/src/scout-picks.ts`, `packages/db/src/scout-picks.ts`)
 - **Kandidati:** novi leadovi (status `new`), bez duplikata, sa ocenom 45+, objavljeni u poslednjih 60 dana, kojima rok nije prošao, koji nisu već u Saved, i samo posao za firmu ili freelance (nikad stalni posao).

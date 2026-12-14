@@ -1,13 +1,15 @@
 import { rankLeadsNow, type RankInput, type RankResult } from "./lead-rank.js";
 
 /**
- * Scout-ov dnevni izbor (Faza 24): 10 najboljih prilika, istim rangiranjem kao `best_leads`.
+ * Scout-ov dnevni izbor (Faza 24): 5 glavnih i do 15 dodatnih prilika, istim rangiranjem kao `best_leads`.
  * - samo posao za firmu (team) i freelance; stalni posao nikad
  * - bez leadova koji su bili u izboru poslednjih 7 dana i bez onih koje je tim odbacio
  * - bar jedan posao za firmu i bar jedan freelance, kad postoje
  * - jedna firma najviše jednom
  */
-export const PICKS_PER_DAY = 10;
+export const PICKS_PER_DAY = 20;
+/** Prvih pet su glavni izbor; ostali su dodatni (vide se kad se lista pomeri). */
+export const PICKS_MAIN = 5;
 export const PICK_REPEAT_DAYS = 7;
 export const DISMISS_REASONS = ["wrong_tech", "small_budget", "wrong_country", "not_for_us"] as const;
 export type DismissReason = (typeof DISMISS_REASONS)[number];

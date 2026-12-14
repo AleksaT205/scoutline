@@ -210,7 +210,7 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
   todays_picks: {
     def: {
       name: "todays_picks",
-      description: "Scout's picks for today (up to ten) (chosen every morning at 07:00 with the same ranking as best_leads, never repeating a lead from the last 7 days or one the team dismissed). Each pick has its place, why now, why it fits, and what the team did with it (new, saved, dismissed with a reason, applied). Use it first in the morning meeting and when someone asks what to work on today.",
+      description: "Scout's picks for today (places 1-5 are the main picks, up to 15 more follow) (chosen every morning at 07:00 with the same ranking as best_leads, never repeating a lead from the last 7 days or one the team dismissed). Each pick has its place, why now, why it fits, and what the team did with it (new, saved, dismissed with a reason, applied). Use it first in the morning meeting and when someone asks what to work on today.",
       input_schema: { type: "object", properties: {}, additionalProperties: false },
     },
     run: async ({ db }) => {
@@ -687,7 +687,7 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
 const PLAYBOOK: Partial<Record<AgentId, string>> = {
   scout: [
     "How you find leads:",
-    "- In the morning meeting and for 'what should we work on today' start with todays_picks: those are your picks for today (up to ten). Talk about them by place, and say which ones the team already saved or dismissed.",
+    "- In the morning meeting and for 'what should we work on today' start with todays_picks: those are your picks for today (places 1-5 are the main ones, the rest are extra options). Talk about them by place, and say which ones the team already saved or dismissed.",
     "- For 'best', 'top', 'newest', 'what should we go after' questions call best_leads first. It already ranks by score, freshness, open deadline, budget, contacts and campaigns, and leaves out expired and already-contacted leads. Pass every filter the person mentioned (countries, types, budget, source, days, category, campaign, person).",
     "- For lists, counts and specific lookups use search_leads with filters and sort; say the total it reports, not only how many you show.",
     "- If a filter returns nothing, say so and widen one filter at a time (more days, lower score, neighbouring countries), telling the person what you changed.",

@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Bookmark, Check, Loader2, Sparkles, Undo2, X } from "lucide-react";
-import { DISMISS_LABEL, DISMISS_REASONS, type DismissReason } from "@radar/shared";
+import { DISMISS_LABEL, DISMISS_REASONS, PICKS_MAIN, type DismissReason } from "@radar/shared";
 import { load, useCached } from "../lib/cache";
 import { SAVED_KEY } from "../lib/saved";
 import { canEdit, useSessionUser } from "../lib/session";
@@ -9,7 +9,7 @@ import { useDismiss } from "../lib/useDismiss";
 import { TypeBadge, flag } from "./ui";
 
 /**
- * Scout-ov dnevni izbor (Faza 24): do deset najboljih prilika za danas, sa razlozima i radnjama Open, Save, Not for us.
+ * Scout-ov dnevni izbor (Faza 24): pet glavnih i do petnaest dodatnih prilika za danas, sa razlozima i radnjama Open, Save, Not for us.
  * „Not for us“ pamti razlog (pogrešna tehnologija, premali budžet, pogrešna država…) — iz toga Scoutline uči (Faza 26).
  */
 export type Pick = {
@@ -126,16 +126,25 @@ export function ScoutPicks() {
     <section className="rounded-2xl border border-line bg-surface">
       <div className="flex items-center gap-2 px-4 pt-4 pb-2 sm:px-5">
         <Sparkles size={16} className="text-accent" />
-        <h2 className="text-[16px] font-semibold">Scout's picks today</h2>
+        <h2 className="whitespace-nowrap text-[16px] font-semibold">Scout's picks today</h2>
+        {picks && picks.length > PICKS_MAIN && <span className="whitespace-nowrap text-[13px] text-muted">top {PICKS_MAIN} of {picks.length}</span>}
         <a href="#/saved?tab=picks" className="ml-auto text-[15px] font-medium text-accent">
           History
         </a>
       </div>
       {!picks && <div className="m-4 h-40 animate-pulse rounded-xl bg-surface-2" />}
       {picks && picks.length > 0 && (
-        <ul>
-          {picks.map((p) => (
-            <PickRow key={p.id} p={p} editable={editable} onChange={update} />
+        // Pet glavnih se vidi odmah; ostali su ispod, u istoj listi koja se pomera
+        <ul className="max-h-[27rem] overflow-y-auto overscroll-contain rounded-b-2xl" tabIndex={0} aria-label="Scout's picks today">
+          {picks.map((p, k) => (
+            <Fragment key={p.id}>
+              {k === PICKS_MAIN && (
+                <li className="sticky top-0 z-10 border-t border-line bg-surface-2 px-4 py-1.5 text-[13px] font-medium text-muted sm:px-5" aria-hidden>
+                  More picks · {picks.length - PICKS_MAIN}
+                </li>
+              )}
+              <PickRow p={p} editable={editable} onChange={update} />
+            </Fragment>
           ))}
         </ul>
       )}
@@ -160,7 +169,7 @@ export function ScoutPicksHistory() {
   const q = useCached<{ days: Array<{ day: string; picks: Pick[] }> }>("/scout/picks?days=30", { staleMs: 30_000 });
   const update = (p: Pick) => q.setData((cur) => (cur ? { days: cur.days.map((d) => ({ ...d, picks: d.picks.map((x) => (x.id === p.id ? p : x)) })) } : cur));
   if (!q.data) return <div className="h-64 animate-pulse rounded-xl bg-surface-2" aria-busy="true" />;
-  if (!q.data.days.length) return <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-[15px] text-muted">No picks yet. Scout picks up to ten leads every morning at 7:00.</p>;
+  if (!q.data.days.length) return <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-[15px] text-muted">No picks yet. Scout picks five main leads and up to fifteen more every morning at 7:00.</p>;
   return (
     <div className="space-y-4">
       {q.data.days.map((d) => (
