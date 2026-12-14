@@ -504,7 +504,7 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
 type Action = { tool: string; input: unknown; ok: boolean; summary: string };
 
 /** Razgovor sa agentom: istorija + nova poruka → Claude Agent SDK sa alatima Scoutline-a, ili besplatni modeli bez alata. */
-async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lang: "en" | "sr", standupId: string | null, meeting: string | null = null) {
+async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lang: "en" | "sr", standupId: string | null, meeting: string | null = null, handoffTo: AgentId[] = []) {
   const [cfg] = await db.select().from(teamAgents).where(eq(teamAgents.id, agentId)).limit(1);
   if (cfg && !cfg.enabled) return { error: "This agent is paused (Agents → settings)." };
   const budget = cfg?.dailyTokenBudget ?? 300_000;
@@ -549,8 +549,12 @@ async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lan
     });
     // Prethodni razgovor ide kao tekst u poruku (kratko i stabilno), pa nova poruka.
     const transcript = history.map((h) => `${h.role === "user" ? `${h.actor ?? "Team"}` : def.name.en}: ${h.content}`).join("\n\n");
+    // Pitanje za kolegu se predaje kolegi (server ga prosleđuje), umesto odgovora „to je pitanje za…“
+    const handoff = handoffTo.length
+      ? `\n\nIf this is clearly meant for a colleague (they are addressed by name, or it is their job and not yours), do not answer it and do not say whose question it is. Reply with exactly one line and nothing else: HANDOFF: <id>. Colleagues: ${handoffTo.map((id) => `${id} = ${teamAgentDef(id)!.name.en} (${teamAgentDef(id)!.role.en})`).join("; ")}. Speech recognition may spell names by sound (Skaut = Scout, Rajter = Writer, Kvalifajer = Qualifier, Inboks = Inbox, Projekt lid = Project lead).`
+      : "";
     const prompt = meeting
-      ? `You are in the team's live morning meeting (spoken aloud). What was said so far:\n${meeting}\n\n${actor.name} now says to you:\n${message}\n\nAnswer out loud in 1-4 short spoken sentences, no lists, no markdown. Refer to what colleagues said when it helps. If you do something with a tool, say what you did.${lang === "sr" ? " Your answer is read aloud by a Serbian voice that stumbles on English words: use only Serbian words (poruka, zadatak, rok, sastanak, potencijalni klijent, podsetnik), never English terms, and do not read out foreign-language titles — name the company instead." : " Your answer is read aloud by an English voice: avoid Serbian words and do not read out non-English titles — name the company instead."}`
+      ? `You are in the team's live morning meeting (spoken aloud). What was said so far:\n${meeting}\n\n${actor.name} now says to you:\n${message}${handoff}\n\nAnswer out loud in 1-4 short spoken sentences, no lists, no markdown. Refer to what colleagues said when it helps. If you do something with a tool, say what you did.${lang === "sr" ? " Your answer is read aloud by a Serbian voice that stumbles on English words: use only Serbian words (poruka, zadatak, rok, sastanak, potencijalni klijent, podsetnik), never English terms, and do not read out foreign-language titles — name the company instead." : " Your answer is read aloud by an English voice: avoid Serbian words and do not read out non-English titles — name the company instead."}`
       : transcript
         ? `Earlier conversation:\n${transcript}\n\nNew message from ${actor.name}:\n${message}`
         : message;
@@ -775,7 +779,9 @@ export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "me
     const off = new Set((await db.select().from(teamAgents).where(eq(teamAgents.enabled, false))).map((x) => x.id));
     const enabled = TEAM_AGENT_IDS.filter((id) => !off.has(id));
     const current = teamAgentDef(b.current ?? "") ? (b.current as AgentId) : null;
-    const to = b.to && teamAgentDef(b.to) && !off.has(b.to) ? (b.to as AgentId) : routeMeetingMessage(message, current, enabled);
+    const direct = !!(b.to && teamAgentDef(b.to) && !off.has(b.to)); // izabran klikom ili već prosleđeno
+    const to = direct ? (b.to as AgentId) : routeMeetingMessage(message, current, enabled);
+    const others = direct ? [] : enabled.filter((id) => id !== to);
     const said = await db.select().from(teamAgentMessages).where(eq(teamAgentMessages.standupId, st.id)).orderBy(asc(teamAgentMessages.createdAt)).limit(40);
     const reports = st.reports as unknown as Array<{ name: string; text: string; needsYou: string | null }>;
     const transcript = [
@@ -783,8 +789,16 @@ export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "me
       ...said.map((m) => `${m.role === "user" ? (m.actor ?? "Team") : (teamAgentDef(m.agentId)?.name.en ?? m.agentId)}: ${m.content}`),
     ].join("\n");
     try {
-      const r = await chat(db, actorOf(c), to, message, lang, st.id, transcript.slice(-12_000));
-      return "error" in r ? c.json({ error: r.error, agentId: to }, 429) : c.json({ agentId: to, message: r.message });
+      const r = await chat(db, actorOf(c), to, message, lang, st.id, transcript.slice(-12_000), others);
+      if ("error" in r) return c.json({ error: r.error, agentId: to }, 429);
+      // Agent je predao pitanje kolegi: obriši taj pokušaj iz razgovora i javi stranici kome da ga pošalje
+      const next = /^\s*HANDOFF:\s*([a-z_]+)/i.exec(r.message!.content)?.[1]?.toLowerCase() as AgentId | undefined;
+      if (next && others.includes(next)) {
+        const [mine] = await db.select({ id: teamAgentMessages.id }).from(teamAgentMessages).where(and(eq(teamAgentMessages.standupId, st.id), eq(teamAgentMessages.agentId, to), eq(teamAgentMessages.role, "user"))).orderBy(desc(teamAgentMessages.createdAt)).limit(1);
+        await db.delete(teamAgentMessages).where(inArray(teamAgentMessages.id, [r.message!.id, ...(mine ? [mine.id] : [])]));
+        return c.json({ agentId: to, handoff: next });
+      }
+      return c.json({ agentId: to, message: r.message });
     } catch (e) {
       console.error("[agents]", e);
       return c.json({ error: `The agent could not answer (${(e as Error).message.slice(0, 160)}).`, agentId: to }, 502);

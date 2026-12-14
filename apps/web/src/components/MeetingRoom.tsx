@@ -245,12 +245,16 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
     setCaption({ name: userName, text: t });
     setThinking(guess);
     try {
-      const r = await teamFetch<{ agentId: string; message: { content: string; actions: Array<{ summary: string }> | null } }>("/agents/meeting/say", {
-        method: "POST",
-        body: JSON.stringify({ standupId, message: t, to: target ?? undefined, current: current ?? undefined, lang }),
-      });
+      type Said = { agentId: string; handoff?: string; message?: { content: string; actions: Array<{ summary: string }> | null } };
+      const ask = (to: string | null) => teamFetch<Said>("/agents/meeting/say", { method: "POST", body: JSON.stringify({ standupId, message: t, to: to ?? undefined, current: current ?? undefined, lang }) });
+      let r = await ask(target);
+      // Agent je predao pitanje kolegi: sada razmišlja taj kolega, i on odgovara
+      if (r.handoff && my === run.current) {
+        setThinking(r.handoff);
+        r = await ask(r.handoff);
+      }
       setThinking(null);
-      if (my !== run.current) return;
+      if (my !== run.current || !r.message) return;
       await say(r.agentId, r.message.content, r.message.actions?.map((a) => a.summary));
     } catch (e) {
       setThinking(null);

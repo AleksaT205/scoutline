@@ -62,6 +62,22 @@ describe("sastanak uživo", () => {
     expect(routeMeetingMessage("Dobro, a ima li nešto iz Švajcarske što nije tender za nas?", "qualifier")).toBe("qualifier"); // nastavak razgovora
     expect(routeMeetingMessage("Nađi mi firme iz Ciriha koje traže React programere", null)).toBe("scout"); // pauziran agent ne dobija reč
   });
+  it("prepoznaje engleska imena kako ih zapiše prepoznavanje govora na srpskom", () => {
+    expect(routeMeetingMessage("Skaute, koji su najbolji leadovi danas?", "pm")).toBe("scout");
+    expect(routeMeetingMessage("Скауте, шта има ново?", "pm")).toBe("scout"); // ćirilica iz prepoznavanja govora
+    expect(routeMeetingMessage("Pitanje za skauta: ima li nešto iz Nemačke?", "writer")).toBe("scout");
+    expect(routeMeetingMessage("Tragač, šta ima?", "pm")).toBe("scout"); // č na kraju reči
+    expect(routeMeetingMessage("Kvalifajer, proveri ovo", "scout")).toBe("qualifier");
+    expect(routeMeetingMessage("Rajteru, napiši poruku", "scout")).toBe("writer");
+    expect(routeMeetingMessage("Inboks, ima li odgovora?", "scout")).toBe("inbox");
+    expect(routeMeetingMessage("Projekt lid, šta kasni?", "scout")).toBe("pm");
+    expect(routeMeetingMessage("Skaute, reci rajteru da napiše poruku", "pm")).toBe("scout"); // prvi pomenut
+    expect(routeMeetingMessage("Jesi li pisao onoj firmi juče i šta su rekli na to?", "inbox")).toBe("inbox"); // „pisao“ nije Pisac
+  });
+  it("pitanje o leadovima ne ostaje kod agenta koji ne ume da ih pretražuje", () => {
+    expect(routeMeetingMessage("Koji su najbolji leadovi iz Nemačke koje imamo ove nedelje?", "pm")).toBe("scout");
+    expect(routeMeetingMessage("Koji su najbolji leadovi iz Nemačke koje imamo ove nedelje?", "qualifier")).toBe("qualifier");
+  });
   it("predaja reči i SSML sa srpskim glasom", () => {
     const r = standupReports(facts, "sr");
     expect(handoffLine(r[1], "sr")).toBe("Qualifier, ti nastavljaš.");

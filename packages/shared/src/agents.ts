@@ -145,14 +145,19 @@ export function standupReports(f: StandupFacts, lang: "en" | "sr"): StandupRepor
 
 // ── Sastanak uživo (Faza 20b) ────────────────────────────────────────────────
 
-/** Kako se agentu obraćamo po imenu (i u vokativu) ili po temi. */
+/**
+ * Kako se agentu obraćamo po imenu. Imena su engleska (Scout, Writer…), a prepoznavanje govora na srpskom ih zapiše
+ * po izgovoru („Skaute“, „Rajter“, „Kvalifajer“, „Inboks“, „Projekt lid“) — zato su tu i ti oblici, sa padežima.
+ * Granice reči su po Unicode slovima (JavaScript-ov \b ne zna za č, ć, đ, š, ž).
+ */
+const named = (alts: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${alts})(?![\\p{L}\\p{N}])`, "iu");
 const MENTIONS: Record<AgentId, RegExp> = {
-  scout: /\b(tragač\w*|tragac\w*|scout)\b/i,
-  qualifier: /\b(proveriva[čc]\w*|qualifier)\b/i,
-  writer: /\b(pis[ac]c?\w*|pišče|pisce|writer)\b/i,
-  inbox: /\b(prijemn\w*|inbox)\b/i,
-  meetings: /\b(sastanc\w*|sastanak\w*|meetings?)\b/i,
-  pm: /\b(vođ\w*|vodj\w*|vodo|project lead|pm)\b/i,
+  scout: named("traga[čc]\\p{L}*|scout\\p{L}*|sk[ao]ut\\p{L}*|skaud\\p{L}*"),
+  qualifier: named("proveriva[čc]\\p{L}*|qualifier\\p{L}*|kv[ao]lif[ai]j?er\\p{L}*|kvalifikator\\p{L}*"),
+  writer: named("pisac|pisc[aeu]\\p{L}*|pi[sš][cč]e|writer\\p{L}*|v?rajter\\p{L}*"),
+  inbox: named("prijemn\\p{L}*|inbox\\p{L}*|inboks\\p{L}*"),
+  meetings: named("sastanc\\p{L}*|sastanak\\p{L}*|meetings?|miting\\p{L}*"),
+  pm: named("vo[đd]j?[aeou]\\p{L}*|project\\s+lead\\p{L}*|pro(?:d?ž|j)ek\\p{L}*\\s+l[ie]a?d\\p{L}*|lid\\p{L}*\\s+projek\\p{L}*|pm"),
 };
 const TOPICS: Array<[AgentId, RegExp]> = [
   ["writer", /\b(napiši|napisi|poruk\w*|mejl\w*|mail\w*|email\w*|ponud\w*|nacrt\w*|draft\w*|write|proposal)\b/i],
@@ -164,12 +169,20 @@ const TOPICS: Array<[AgentId, RegExp]> = [
 ];
 
 /** Kome je upućeno ono što je rečeno na sastanku: po imenu, pa po temi, inače onome ko je poslednji govorio. */
-export function routeMeetingMessage(text: string, current: AgentId | null, enabled: readonly AgentId[] = TEAM_AGENT_IDS): AgentId {
+export function routeMeetingMessage(input: string, current: AgentId | null, enabled: readonly AgentId[] = TEAM_AGENT_IDS): AgentId {
+  const text = cyrToLat(input); // prepoznavanje govora za srpski vraća ćirilicu
   const ok = (id: AgentId) => enabled.includes(id);
-  for (const id of TEAM_AGENT_IDS) if (ok(id) && MENTIONS[id].test(text)) return id;
+  // Po imenu: ako ih je više („Skaute, reci Rajteru…“), reč dobija onaj ko je prvi pomenut
+  const mentioned = TEAM_AGENT_IDS.filter(ok)
+    .map((id) => ({ id, at: MENTIONS[id].exec(text)?.index ?? -1 }))
+    .filter((m) => m.at >= 0)
+    .sort((a, b) => a.at - b.at)[0];
+  if (mentioned) return mentioned.id;
   if (current && ok(current) && text.trim().split(/\s+/).length <= 6) return current; // kratak odgovor („da“, „može, uradi“) ide onome ko je pitao
-  // Jasno tuđa tema (poruke, odgovori, projekti…) ide tom agentu; opšta pitanja o leadovima ostaju kod onoga sa kim pričaš
-  for (const [id, rx] of TOPICS) if (id !== "scout" && id !== current && ok(id) && rx.test(text)) return id;
+  // Jasno tuđa tema (poruke, odgovori, projekti…) ide tom agentu. Opšta pitanja o leadovima ostaju kod onoga sa kim
+  // pričaš ako on uopšte radi sa leadovima; inače (Project lead) idu Scout-u.
+  const canSearch = !!current && !!TEAM_AGENTS.find((d) => d.id === current)?.tools.some((t) => t === "search_leads" || t === "get_lead");
+  for (const [id, rx] of TOPICS) if ((id !== "scout" || !canSearch) && id !== current && ok(id) && rx.test(text)) return id;
   if (current && ok(current)) return current;
   for (const [id, rx] of TOPICS) if (ok(id) && rx.test(text)) return id;
   return enabled[0] ?? "scout";
