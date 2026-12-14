@@ -18,7 +18,7 @@ export const workForOf = (e: Engagement | null | undefined, leadType?: string | 
 /** Izvori na kojima je svaki posao freelance. */
 const FREELANCE_SOURCES = /^(freelancer|codeur|email-(upwork|pph|malt|freelancer|guru|contra))$/;
 /** Oglasne table za zaposlenje: bez znakova ugovora, oglas je stalni posao. */
-const JOB_BOARDS = /^(himalayas|arbeitnow(-ch)?|jobicy|remoteok|wwr|remotive|hn|workingnomads|helloworld|startit-jobs|email-linkedin)$/;
+const JOB_BOARDS = /^(cryptojobslist|cryptocurrencyjobs|himalayas|arbeitnow(-ch)?|jobicy|remoteok|wwr|remotive|hn|workingnomads|helloworld|startit-jobs|email-linkedin)$/;
 
 // Klijent jasno traži spoljni tim (ne „mi smo agencija i zapošljavamo“) — važi svuda
 const TEAM_ASK = new RegExp(

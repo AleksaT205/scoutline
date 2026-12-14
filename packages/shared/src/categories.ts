@@ -5,6 +5,7 @@ export const SERVICE_CATEGORIES = [
   "backend_api",
   "mobile",
   "ai_integration",
+  "blockchain",
   "automation",
   "devops_deploy",
   "bugfix_maintenance",

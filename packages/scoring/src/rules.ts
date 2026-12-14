@@ -1,7 +1,7 @@
 import { isPeriodicPay, type Industry, type ServiceCategory } from "@radar/shared";
 
 /** Brzi filter bez AI-a: da li je oglas uopšte vezan za razvoj softvera. Gleda se naziv pozicije. */
-const DEV_TITLE = /\b(developer|engineer|engineering|full[- ]?stack|front[- ]?end|back[- ]?end|software|programmer|entwickler|programmierer|informatiker|d[ée]veloppeur|devops|sre|web|mobile|ios|android|react|node|python|java|php|ruby|golang|\.net|typescript|javascript|ai|ml|llm|data engineer|automation|mvp|programer|razvoj)\b/i;
+const DEV_TITLE = /\b(developer|engineer|engineering|full[- ]?stack|front[- ]?end|back[- ]?end|software|programmer|entwickler|programmierer|informatiker|d[ée]veloppeur|devops|sre|web|mobile|ios|android|react|node|python|java|php|ruby|golang|\.net|typescript|javascript|ai|ml|llm|data engineer|blockchain|web3|solidity|smart contracts?|solana|dapp|rust|automation|mvp|programer|razvoj)\b/i;
 const DEV_BODY = /\b(developer|engineer|full[- ]?stack|front[- ]?end|back[- ]?end|software|react|next\.?js|node(\.js)?|typescript|python|django|laravel|php|rails|golang|devops|kubernetes|llm|chatbot|automation|n8n|mvp|saas)\b/i;
 const EXCLUDE = /\b(unpaid|volunteer|internship|intern|praktikum|werkstudent|commission[- ]only|equity[- ]only|no budget)\b/i;
 const NON_SOFTWARE_TITLE = /\b(mechanical|electrical|civil|chemical|hardware|process|manufacturing|field service|sales|account executive|recruiter|marketing (manager|associate|specialist)|go-to-market|designer|bookkeep|accountant|buchhalt|customer success|nurse|physician|doctor|lawyer|attorney|tutor|writer|annotat\w*|rater|evaluator|ai trainer|put .* to the test|driver|warehouse|lager|pflege|operator|technician|technicien)\b/i;
@@ -15,6 +15,7 @@ export function passesPrefilter(title: string, body: string, opts: { allowBody?:
 }
 
 const CATEGORY_RULES: Array<[RegExp, ServiceCategory]> = [
+  [/\b(blockchain|web3|smart contracts?|solidity|solana|ethereum|evm|defi|dapps?|tokeni[sz]ation|crypto wallet|nft)\b/i, "blockchain"],
   [/\b(ai|llm|gpt|openai|machine learning|ml engineer|chatbot|rag)\b/i, "ai_integration"],
   [/\b(n8n|zapier|make\.com|automation|workflow)\b/i, "automation"],
   [/\b(devops|sre|platform engineer|kubernetes|terraform|aws|infrastructure|ci\/cd)\b/i, "devops_deploy"],

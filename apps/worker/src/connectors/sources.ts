@@ -11,8 +11,12 @@ const remoteok: Connector = {
   async fetch() {
     type Job = { id: string; company?: string; position?: string; description?: string; location?: string; salary_min?: number; salary_max?: number; date?: string; url?: string; tags?: string[] };
     const data = await getJson<Array<Job | { legal: string }>>("https://remoteok.com/api");
-    return data
+    // Web3 oglasi posebno (opšti spisak ih retko sadrži); greška ovde ne obara ceo izvor
+    const web3 = await getJson<Array<Job | { legal: string }>>("https://remoteok.com/api?tag=web3").catch(() => []);
+    const seen = new Set<string>();
+    return [...data, ...web3]
       .filter((j): j is Job => "id" in j && !!(j as Job).position)
+      .filter((j) => !seen.has(String(j.id)) && !!seen.add(String(j.id)))
       .map((j) => ({
         externalId: String(j.id),
         url: j.url ?? `https://remoteok.com/remote-jobs/${j.id}`,

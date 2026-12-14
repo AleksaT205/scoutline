@@ -175,5 +175,72 @@ const workingNomads: Connector = {
   },
 };
 
+// ── Web3 / kripto oglasi ──────────────────────────────────────────────────────
+// Oba izvora su oglasi za posao: stalni poslovi ostaju sa niskom ocenom, a ugovori (contract, freelance) prolaze kao freelance.
+const rss = new XMLParser({ ignoreAttributes: true });
+type RssItem = { title?: string; link?: string; description?: string; pubDate?: string; guid?: string };
+const rssItems = (doc: { rss?: { channel?: { item?: RssItem | RssItem[] } } }) => [doc?.rss?.channel?.item ?? []].flat() as RssItem[];
+const unescape = (s: string) => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+
+/** „Role at Company“ → [uloga, firma] */
+export function splitRoleAtCompany(title: string): { role: string; company: string | null } {
+  const t = unescape(unescape(title)).trim();
+  const i = t.lastIndexOf(" at ");
+  return i > 0 && i < t.length - 4 ? { role: t.slice(0, i).trim(), company: t.slice(i + 4).trim() } : { role: t, company: null };
+}
+
+const cryptoJobsList: Connector = {
+  id: "cryptojobslist",
+  name: "CryptoJobsList",
+  kind: "rss",
+  intervalMinutes: 120,
+  defaultType: "hiring_signal",
+  async fetch() {
+    return rssItems(rss.parse(await getText("https://crypto.jobs/feed/rss")))
+      .filter((it) => it.title && it.link)
+      .map((it) => {
+        const { role, company } = splitRoleAtCompany(String(it.title));
+        const m = /-at-([a-z0-9-]+)\.png/.exec(String(it.description ?? ""));
+        return {
+          externalId: String(it.guid ?? it.link),
+          url: String(it.link),
+          title: role,
+          body: htmlToText(it.description),
+          companyName: company ?? (m ? m[1]!.replace(/-/g, " ") : null),
+          location: /\bremote\b/i.test(String(it.description ?? "").slice(0, 1500)) ? "Remote" : null,
+          salaryText: null,
+          postedAt: it.pubDate ? new Date(it.pubDate) : null,
+        };
+      });
+  },
+};
+
+const cryptocurrencyJobs: Connector = {
+  id: "cryptocurrencyjobs",
+  name: "Cryptocurrency Jobs",
+  kind: "rss",
+  intervalMinutes: 180,
+  defaultType: "hiring_signal",
+  async fetch() {
+    return rssItems(rss.parse(await getText("https://cryptocurrencyjobs.co/index.xml")))
+      .filter((it) => it.title && it.link && /\/(engineering|design|product)\//.test(String(it.link)))
+      .map((it) => {
+        const { role, company } = splitRoleAtCompany(String(it.title));
+        const body = unescape(htmlToText(it.description));
+        return {
+          externalId: String(it.guid ?? it.link),
+          url: String(it.link),
+          title: role,
+          // Kratak opis ne pominje tehnologiju — izvor je ceo o blockchain-u, pa to stoji u tekstu
+          body: `${body}\nBlockchain / Web3 role (Cryptocurrency Jobs).`,
+          companyName: company,
+          location: /\bremote\b/i.test(body) ? "Remote" : null,
+          salaryText: null,
+          postedAt: it.pubDate ? new Date(it.pubDate) : null,
+        };
+      });
+  },
+};
+
 export const EXTRA_PROJECT_CONNECTORS: Connector[] = [codeur, simap];
-export const EXTRA_JOB_CONNECTORS: Connector[] = [arbeitnowCh, workingNomads];
+export const EXTRA_JOB_CONNECTORS: Connector[] = [arbeitnowCh, workingNomads, cryptoJobsList, cryptocurrencyJobs];

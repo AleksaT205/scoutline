@@ -29,3 +29,9 @@ Svako jutro u **07:00 po Beogradu** Scout bira **10 najboljih prilika** (manje a
 `GET /scout/picks` (današnji), `GET /scout/picks?day=YYYY-MM-DD`, `GET /scout/picks?days=30` (istorija), `POST /scout/picks/run`, `PATCH /scout/picks/:id` `{ status: saved | dismissed | applied | new, reason }`.
 
 Tabela `scout_picks` (migracija 0032), jedinstveno po (`day`, `lead_id`).
+
+## Ljudi u izboru i Web3 izvori
+- Jutarnji izbor gleda i ljude iz Talent: lead kome neko jako odgovara dobija +6 („Aleksa is a strong fit“), dobro poklapanje +3.
+- Nova vrsta posla **Blockchain / Web3** (`blockchain`) — za filter, pravila ocenjivanja i poklapanje sa ljudima.
+- Freelancer.com se pretražuje i po: blockchain, smart contract, solana, web3, crypto wallet, react native, angular, .net, ai agent.
+- Novi izvori: **CryptoJobsList** i **Cryptocurrency Jobs** (RSS), a RemoteOK se čita i po oznaci web3. To su oglasi za posao: stalni poslovi ostaju sa ocenom do 30, ugovori prolaze kao freelance.

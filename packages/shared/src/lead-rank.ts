@@ -14,6 +14,8 @@ export interface RankInput {
   remoteOk?: boolean | null;
   hasContacts?: boolean;
   inCampaign?: boolean;
+  /** Najbolje poklapanje sa nekim iz Talent (ime i ocena 0–100) */
+  talent?: { name: string; score: number } | null;
 }
 export interface RankResult {
   points: number; // za redosled (veće = bolje)
@@ -55,6 +57,8 @@ export function rankLeadNow(l: RankInput, now = Date.now()): RankResult {
   if (l.remoteOk === false) (p -= 10), reasons.push("not remote");
   if (l.hasContacts) (p += 4), reasons.push("contact found");
   if (l.inCampaign) (p += 5), reasons.push("fits an active campaign");
+  if (l.talent && l.talent.score >= 75) (p += 6), reasons.push(`${l.talent.name} is a strong fit`);
+  else if (l.talent && l.talent.score >= 55) (p += 3), reasons.push(`${l.talent.name} is a good fit`);
   if (l.status !== "new") (p -= 20), reasons.push(`already ${l.status}`);
   return { points: Math.round(p), reasons, expired };
 }

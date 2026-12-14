@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { cleanDomain, leadDomain, looksLikeDomain } from "@radar/contacts";
-import { PICK_REPEAT_DAYS, belgradeDay, choosePicks } from "@radar/shared";
-import { contactSearches, leads, rawItems, scoutPicks, sources } from "./schema.js";
+import { PICK_REPEAT_DAYS, belgradeDay, choosePicks, rankTalent, type TalentAvailability } from "@radar/shared";
+import { contactSearches, leads, rawItems, scoutPicks, sources, talentProfiles } from "./schema.js";
 import { leadsInActiveCampaigns } from "./campaign-match.js";
 import type { Db } from "./index.js";
 
@@ -72,21 +72,28 @@ export async function pickToday(db: Db, opts: { now?: Date; actor?: string } = {
     or(isNull(rawItems.deadline), gte(rawItems.deadline, now))!,
     sql`coalesce(${rawItems.postedAt}, ${leads.createdAt}) >= ${new Date(now.getTime() - 60 * DAY).toISOString()}::timestamptz`,
   ];
-  const cols = { id: leads.id, company: rawItems.companyName, score: leads.score, type: leads.leadType, status: leads.status, budgetEur: leads.budgetEur, postedAt: rawItems.postedAt, createdAt: leads.createdAt, deadline: rawItems.deadline, remoteOk: leads.remoteOk, workFor: WORK_FOR, why: leads.why };
+  const cols = { id: leads.id, company: rawItems.companyName, score: leads.score, type: leads.leadType, status: leads.status, budgetEur: leads.budgetEur, postedAt: rawItems.postedAt, createdAt: leads.createdAt, deadline: rawItems.deadline, remoteOk: leads.remoteOk, workFor: WORK_FOR, why: leads.why, title: rawItems.title, body: sql<string>`left(${rawItems.body}, 6000)`, category: leads.category };
   const q = () => db.select(cols).from(leads).innerJoin(rawItems, eq(leads.rawItemId, rawItems.id)).innerJoin(sources, eq(rawItems.sourceId, sources.id)).where(and(...where));
   const [byScore, byDate] = await Promise.all([q().orderBy(desc(leads.score)).limit(250), q().orderBy(sql`coalesce(${rawItems.postedAt}, ${leads.createdAt}) desc`).limit(250)]);
   const pool = [...new Map([...byScore, ...byDate].map((r) => [r.id, r])).values()];
   const ids = pool.map((r) => r.id);
   // Isključeno: bilo u izboru poslednjih 7 dana, ili ga je tim odbacio
   const since = belgradeDay(new Date(now.getTime() - PICK_REPEAT_DAYS * DAY)).day;
-  const [recent, contacts, inCampaign] = await Promise.all([
+  const [recent, contacts, inCampaign, people] = await Promise.all([
     ids.length ? db.select({ id: scoutPicks.leadId }).from(scoutPicks).where(and(inArray(scoutPicks.leadId, ids), or(gte(scoutPicks.day, since), eq(scoutPicks.status, "dismissed"))!)) : Promise.resolve([]),
     ids.length ? db.select({ id: contactSearches.leadId }).from(contactSearches).where(and(inArray(contactSearches.leadId, ids), eq(contactSearches.status, "done"), sql`${contactSearches.total} > 0`)) : Promise.resolve([]),
     leadsInActiveCampaigns(db, ids),
+    db.select({ name: talentProfiles.name, skills: talentProfiles.skills, categories: talentProfiles.categories, availability: talentProfiles.availability, availableFrom: talentProfiles.availableFrom, active: talentProfiles.active }).from(talentProfiles).where(eq(talentProfiles.active, true)),
   ]);
+  // Ko od naših ljudi najbolje odgovara leadu — dobro poklapanje diže lead u izboru
+  const team = people.map((p) => ({ ...p, availability: p.availability as TalentAvailability, availableFrom: p.availableFrom ? p.availableFrom.toISOString() : null }));
+  const bestPerson = (r: { title: string; body: string | null; category: string | null }) => {
+    const top = team.length ? rankTalent(team, r, 55)[0] : undefined;
+    return top ? { name: top.person.name, score: top.match.score } : null;
+  };
   const has = new Set(contacts.map((x) => x.id));
   const chosen = choosePicks(
-    pool.map((r) => ({ ...r, score: r.score ?? 0, status: r.status, hasContacts: has.has(r.id), inCampaign: inCampaign.has(r.id) })),
+    pool.map((r) => ({ ...r, score: r.score ?? 0, status: r.status, hasContacts: has.has(r.id), inCampaign: inCampaign.has(r.id), talent: bestPerson(r) })),
     { exclude: new Set(recent.map((r) => r.id!)), now: now.getTime() },
   );
   if (chosen.length) {

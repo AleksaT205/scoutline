@@ -6,6 +6,7 @@ export const CATEGORY_LABEL: Record<ServiceCategory, string> = {
   backend_api: "Backend / API",
   mobile: "Mobile",
   ai_integration: "AI integration",
+  blockchain: "Blockchain / Web3",
   automation: "Automation",
   devops_deploy: "DevOps / deploy",
   bugfix_maintenance: "Bug fix / maintenance",
