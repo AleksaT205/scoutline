@@ -63,6 +63,16 @@ export function OrganizationSettings() {
           <input className={input} disabled={!owner} value={f.email} onChange={set("email")} placeholder="hello@acme.studio" />
         </label>
         <label className="sm:col-span-2">
+          <span className="mb-1 block text-[13px] text-muted">What we do (the AI team reads this to know which leads fit us)</span>
+          <textarea
+            className="min-h-[120px] w-full rounded-lg border border-line bg-bg px-3 py-2 text-[15px] outline-none placeholder:text-faint focus:border-accent/60 disabled:opacity-60"
+            disabled={!owner}
+            value={f.about ?? ""}
+            onChange={(e) => setF({ ...f, about: e.target.value })}
+            placeholder={"What we build, for whom, our main technologies and the kind of projects we want."}
+          />
+        </label>
+        <label className="sm:col-span-2">
           <span className="mb-1 block text-[13px] text-muted">Invoice details (address, company ID, VAT number, bank account — printed on invoices)</span>
           <textarea
             className="min-h-[84px] w-full rounded-lg border border-line bg-bg px-3 py-2 text-[15px] outline-none placeholder:text-faint focus:border-accent/60 disabled:opacity-60"

@@ -25,8 +25,9 @@ export interface Organization {
   website: string;
   email: string;
   invoiceDetails: string; // adresa, PIB, matični broj, račun — na fakturi
+  about: string; // šta firma radi — agenti to čitaju (Scout, Writer…)
 }
-const DEFAULT_ORG: Organization = { name: "", logoUrl: "", accent: "#5b4bff", website: "", email: "", invoiceDetails: "" };
+const DEFAULT_ORG: Organization = { name: "", logoUrl: "", accent: "#5b4bff", website: "", email: "", invoiceDetails: "", about: "" };
 export async function loadOrganization(db: Db): Promise<Organization> {
   const [row] = await db.select().from(settings).where(eq(settings.key, "organization")).limit(1);
   return { ...DEFAULT_ORG, ...((row?.value as Partial<Organization>) ?? {}) };
@@ -224,6 +225,7 @@ export function workspaceRoutes(getDb: () => Db, g: Guards) {
       website: str(b.website, 200),
       email: str(b.email, 200),
       invoiceDetails: str(b.invoiceDetails, 1000),
+      about: str(b.about, 2000),
     };
     await getDb().insert(settings).values({ key: "organization", value: org }).onConflictDoUpdate({ target: settings.key, set: { value: org, updatedAt: new Date() } });
     return c.json({ organization: org });

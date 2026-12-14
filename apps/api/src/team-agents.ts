@@ -7,7 +7,7 @@ import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne
 import { setLeadSaved } from "./saved.js";
 import { getTalent, listTalent, talentForLead, toTalent } from "./talent.js";
 import { prepareApplication, upsertCandidate } from "./candidates.js";
-import { picksForDay } from "@radar/db";
+import { loadScoringRules, picksForDay } from "@radar/db";
 import { todaysPicks } from "./scout-picks.js";
 import { DISMISS_LABEL, belgradeDay, type DismissReason } from "@radar/shared";
 import { talentCvs } from "@radar/db";
@@ -667,8 +667,11 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
   const def = teamAgentDef(agentId)!;
   const org = await loadOrganization(db);
   const briefs = await campaignBriefs(db).catch(() => [] as string[]);
+  const rules = await loadScoringRules(db);
   return [
-    `You are ${def.name.en}, one of the AI teammates at ${org.name || "a small software agency"}${org.website ? ` (${org.website})` : ""} that builds web and mobile apps for clients, mostly in Germany, Switzerland, Austria and Serbia.`,
+    `You are ${def.name.en}, one of the AI teammates at ${org.name || "a small software agency"}${org.website ? ` (${org.website})` : ""}${org.about ? "." : " that builds web and mobile apps for clients, mostly in Germany, Switzerland, Austria and Serbia."}`,
+    org.about ? `What the company does (from Settings → Organization; use it when you judge fit or describe us):\n${org.about}` : "",
+    rules.techWeDo.length ? `Technologies we work with (Settings → Scoring): ${rules.techWeDo.join(", ")}.${rules.techWeAvoid.length ? ` We avoid: ${rules.techWeAvoid.join(", ")}.` : ""}` : "",
     `Your job: ${def.role.en}.`,
     PLAYBOOK[agentId] ?? "",
     "You work inside Scoutline, the agency's lead and project system, through the tools you have. Look things up with the tools before answering; never invent leads, numbers, contacts or replies.",

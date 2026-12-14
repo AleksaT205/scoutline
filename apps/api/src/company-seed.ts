@@ -40,6 +40,22 @@ const PEOPLE: Array<typeof talentProfiles.$inferInsert> = [
   },
 ];
 
+const ABOUT = 'Moonstruck (moonstruck.io) is a deep-tech engineering studio from Belgrade, Serbia. We turn complex technical problems into production-grade products, from early R&D and prototypes to scale. Four areas: (1) Digital infrastructure - cloud-native architecture, scalable backends, APIs, system integration. (2) Intelligent systems - AI agents and agentic workflows, LLM/RAG integrations, automation, data pipelines. (3) Decentralized architecture - blockchain, smart contracts (EVM, Solana), tokenization, wallets and wallet SDKs, DEX/DeFi, payments and digital identity. (4) Research and prototyping - discovery, feasibility, proof of concept, rapid MVPs. Shipped work: AgAu gold tokenization (CH), Crypto Stamp infrastructure for Croatian Post, Traken energy flexibility market, PulseDex Solana trading terminal, Nika Finance multi-chain wallet SDK, Bitcoin.com DeFi exchange, Everscale stablecoin, Web3 games, GloBox mobile marketplace, Filmio Base wallet migration. Stack: React, Next.js, Angular, TypeScript, Node.js, .NET/C#, Java, Python (FastAPI), PHP, Rust, PostgreSQL, MySQL, MongoDB, Redis, React Native (Expo), Docker, AWS, CI/CD. Best fit: Web3/blockchain products, fintech and tokenization, AI integrations, full-stack web and mobile apps; clients anywhere, remote work.';
+
+/** Treći korak: „What we do“ u Settings → Organization (agenti ga čitaju), samo ako je prazno. */
+async function ensureAbout(db: Db): Promise<void> {
+  const key = "company_seed_about";
+  const [done] = await db.select().from(settings).where(eq(settings.key, key)).limit(1);
+  if (done) return;
+  const [row] = await db.select().from(settings).where(eq(settings.key, "organization")).limit(1);
+  const org = (row?.value ?? {}) as Record<string, unknown>;
+  if (!String(org.about ?? "").trim()) {
+    const value = { ...org, about: ABOUT };
+    await db.insert(settings).values({ key: "organization", value }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
+  }
+  await db.insert(settings).values({ key, value: { at: new Date().toISOString() } }).onConflictDoNothing();
+}
+
 /** Drugi korak (kad je dodata vrsta posla „blockchain“): ljudi sa Web3 veštinama je dobijaju, jednom. */
 async function ensureBlockchainCategory(db: Db): Promise<void> {
   const key = "company_seed_blockchain";
@@ -57,6 +73,7 @@ async function ensureBlockchainCategory(db: Db): Promise<void> {
 export async function ensureCompanyProfile(db: Db): Promise<void> {
   await ensureCompanyBase(db);
   await ensureBlockchainCategory(db);
+  await ensureAbout(db);
 }
 
 async function ensureCompanyBase(db: Db): Promise<void> {

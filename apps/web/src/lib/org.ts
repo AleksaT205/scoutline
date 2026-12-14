@@ -9,6 +9,7 @@ export interface Organization {
   website: string;
   email: string;
   invoiceDetails?: string;
+  about?: string;
 }
 let cache: Promise<Organization | null> | null = null;
 const listeners = new Set<(o: Organization | null) => void>();
