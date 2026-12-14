@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Copy, FileDown, Loader2, Sparkles, Trash2, X } from "lucide-react";
 import { askConfirm } from "../lib/confirm";
 import { teamFetch } from "../lib/team";
@@ -130,7 +131,8 @@ export function CvModal({ personId, personName, leadId, leadTitle, existing, can
   };
   const title = cv?.title ?? `${personName}${leadTitle ? ` — ${leadTitle}` : ""}`;
 
-  return (
+  // U body: detalj leada ima svoj sloj ispod zaglavlja, pa bi prozor inače ostao ispod njega
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={() => !busy && onClose()}>
       <div role="dialog" aria-modal="true" aria-label="Tailored CV" className="flex max-h-[92dvh] w-full max-w-[760px] flex-col rounded-t-2xl border border-line bg-surface shadow-float sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3 border-b border-line px-5 py-3.5">
@@ -197,6 +199,7 @@ export function CvModal({ personId, personName, leadId, leadTitle, existing, can
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
