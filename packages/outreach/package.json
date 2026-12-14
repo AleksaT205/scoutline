@@ -1,0 +1,25 @@
+{
+  "name": "@radar/outreach",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@radar/db": "workspace:*",
+    "@radar/scoring": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "imapflow": "^2.12.1",
+    "mailparser": "^3.14.5",
+    "nodemailer": "^10.6.0"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.9.0",
+    "vitest": "^5.1.0"
+  }
+}

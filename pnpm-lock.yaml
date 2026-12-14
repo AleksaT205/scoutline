@@ -32,6 +32,9 @@ importers:
       '@radar/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@radar/outreach':
+        specifier: workspace:*
+        version: link:../../packages/outreach
       '@radar/scoring':
         specifier: workspace:*
         version: link:../../packages/scoring
@@ -121,6 +124,9 @@ importers:
       '@radar/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@radar/outreach':
+        specifier: workspace:*
+        version: link:../../packages/outreach
       '@radar/scoring':
         specifier: workspace:*
         version: link:../../packages/scoring
@@ -184,6 +190,34 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+
+  packages/outreach:
+    dependencies:
+      '@radar/db':
+        specifier: workspace:*
+        version: link:../db
+      '@radar/scoring':
+        specifier: workspace:*
+        version: link:../scoring
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(postgres@4.1.1)
+      imapflow:
+        specifier: ^2.12.1
+        version: 2.12.1
+      mailparser:
+        specifier: ^3.14.5
+        version: 3.14.5
+      nodemailer:
+        specifier: ^10.6.0
+        version: 10.6.0
+    devDependencies:
+      '@types/mailparser':
+        specifier: ^3.9.0
+        version: 3.9.0
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(jsdom@31.0.1)(vite@8.3.8(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
   packages/scoring:
     dependencies:

@@ -14,6 +14,7 @@
     "@opentelemetry/api": "1.10.0",
     "@radar/contacts": "workspace:*",
     "@radar/db": "workspace:*",
+    "@radar/outreach": "workspace:*",
     "@radar/scoring": "workspace:*",
     "@radar/shared": "workspace:*",
     "csv-parse": "^7.0.3",

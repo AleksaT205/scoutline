@@ -11,6 +11,7 @@ import { githubConfigured, syncGithub } from "./pipeline/github.js";
 import { refreshRuntime } from "./runtime.js";
 import { maybeLearnRouterRules } from "./pipeline/router-learn.js";
 import { startContactSearches } from "./pipeline/contacts.js";
+import { outreachTick } from "./pipeline/outreach.js";
 
 const GITHUB_EVERY_MS = 5 * 60_000;
 let githubAt = 0;
@@ -61,6 +62,8 @@ async function tick() {
       githubAt = Date.now();
       await syncGithub(db);
     }
+    // Faza 18: slanje odobrenih poruka, čitanje odgovora, nacrti podsetnika
+    await outreachTick(db).catch((e) => console.warn("[outreach]", (e as Error).message));
     // AI Router: predlozi izmene pravila iz statistike (jednom dnevno, bez poziva modela)
     await maybeLearnRouterRules(db);
     // Otkucaj srca — API proverava da worker radi (monitoring)

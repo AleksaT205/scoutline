@@ -13,16 +13,12 @@ Pretraga javno objavljenih adresa firme iz besplatnih izvora, prenesena iz *outs
 dugme na leadu, više firmi odjednom, Replied/Bounced za tim, GDPR brisanje, CSV. Detalji: [CONTACTS.md](CONTACTS.md).
 Ostaje: PDF dokumenti kao izvor.
 
-## Faza 18 — Javljanje leadovima (uz odobrenje)
+## Faza 18 ✅ — Javljanje leadovima (uz odobrenje)
 
-- Poruka se piše iz dokaza na leadu (signal, kontakt, ponuda organizacije), ne iz šablona.
-- **Red za odobravanje**: ništa ne ide napolje dok čovek ne odobri (izmena, odobri, odbij).
-- Slanje sa **posebnog domena i sandučeta** (zagrevanje, mali dnevni limit), da se ne ugrozi glavni mejl firme.
-  Odluka i trošak domena su na vlasniku.
-- Najviše dva podsetnika, lista onih koji ne žele poruke (opt-out), GDPR legitimni interes zapisan po leadu.
-- Odgovori se čitaju (postojeći Email-in), razvrstavaju (zainteresovan / kasnije / ne / pogrešna osoba / automatski
-  odgovor) i lead se sam pomera u *Replied*; *Bounced* ide u oznake kontakata.
-- LinkedIn ostaje ručni (uslovi korišćenja).
+Nacrt sa leada → red za odobravanje → slanje iz posebnog sanduča (radno vreme, dnevni limit) ili „poslao sam ručno“;
+podsetnici kao nacrti (najviše dva), odgovori se čitaju i razvrstavaju (EN/DE/SR), lead → Replied, odjava i bounce
+se poštuju svuda. Upozorenje o pristanku za Nemačku i Austriju. Detalji: [OUTREACH.md](OUTREACH.md).
+Ostaje: probati sa pravim sandučetom; AI za preciznije razvrstavanje odgovora tipa „Reply“.
 
 ## Faza 19 — Sastanci
 
@@ -30,13 +26,29 @@ Ostaje: PDF dokumenti kao izvor.
 - Lead se ažurira i dobija podsetnik; kad je posao dobijen, nacrt projekta, klijenta i taskova u Delivery-ju.
 - Predlog ponude iz sastanka i ranijih projekata (marža iz izveštaja).
 
-## Faza 20 — Tim agenata
+## Faza 20 — Tim agenata i jutarnji sastanak
 
-- Uski agenti: **Tragač** (traži leadove po profilu), **Proverivač** (boduje po pravilima, sa dokazima), **Pisac**
-  (poruke), **Obrađivač odgovora**, **Agent za sastanke**.
-- Svaki ima pravila (sa verzijama), raspored, budžet tokena i dnevnik rada; pokreće se ručno ili po rasporedu.
-- Sve što ide napolje prolazi kroz red za odobravanje iz Faze 18.
-- Pravila mogu da se drže u Skim-u (projekat `scoutline`): ista pravila dobijaju i agenti i Claude Code.
+Ideja vlasnika (14. 12. 2026.): agenti kao zaposleni. Svaki ima svoj posao, a ujutru se održi sastanak glasom:
+„šta ima novo“, pa se javlja jedan po jedan.
+
+- **Uloge** (svaka je jedan agent preko Claude Agent SDK, sa sopstvenim alatima i pravilima):
+  - **Tragač** — traži nove leadove po profilu kampanje (izvori iz Faze 1–9, web pretraga sa dokazima);
+  - **Proverivač** — boduje i proverava leadove i kontakte, odbacuje slabe sa razlogom;
+  - **Pisac** — piše nacrte poruka i ponuda (idu u red za odobravanje, Faza 18);
+  - **Prijemni** — čita i razvrstava odgovore, predlaže sledeći korak;
+  - **Sastanci** — iz transkripta (Faza 19) pravi zaključke i taskove;
+  - **Vođa projekata** — stanje projekata u Delivery-ju, rokovi, sati, marža.
+- **Jutarnji sastanak (stand-up)**: dugme ili zakazano vreme. Svaki agent pripremi kratak izveštaj iz baze (šta je
+  urađeno juče, šta je novo, šta čeka tebe). Sastanak teče redom, kao razgovor; izveštaji se čitaju glasom
+  (text-to-speech u pregledaču), a ti odgovaraš glasom (speech-to-text, već postoji za beleške). Tvoja odluka („pošalji“,
+  „odbaci“, „traži još u Švajcarskoj“) postaje zadatak tom agentu ili odobrenje u redu.
+- **Kontakt sa agentom u svakom trenutku**: chat ili glas sa jednim agentom („Tragaču, šta si našao za fintech?“).
+- **Pravila i granice**: svaki agent ima pravila sa verzijama (Skim projekat `scoutline` ili tabela pravila), dozvoljene
+  alate, dnevni budžet tokena i dnevnik rada. Ništa ne ide napolje bez odobrenja (Faza 18). Pokretanje ručno ili po
+  rasporedu (worker).
+- **Tehnika**: Claude Agent SDK u workeru, jedan agent = jedna konfiguracija (sistemski prompt, alati nad API-jem
+  Scoutline-a, model); troškovi kroz AI Router (po agentu i po kampanji). Dizajn stranice „Team“: kartica po agentu
+  (stanje, poslednji posao, šta čeka), sastanak preko celog ekrana.
 
 ## Faza 21 — Učenje i više projekata
 

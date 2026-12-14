@@ -2,7 +2,7 @@ import { Suspense, startTransition, useDeferredValue, useEffect, useMemo, useRef
 import { useDismiss } from "./lib/useDismiss";
 import { ConfirmHost } from "./lib/confirm";
 import { CommandPalette } from "./components/CommandPalette";
-import { AssistantPage, ClientsPage, ContactsPage, CyclesPage, InboxPage, MyIssuesPage, OverviewPage, PipelinePage, ProjectPage, ProjectsPage, ReportsPage, RouterPage, SettingsPage, SourcesPage, warmUp } from "./pages";
+import { AssistantPage, ClientsPage, ContactsPage, OutreachPage, CyclesPage, InboxPage, MyIssuesPage, OverviewPage, PipelinePage, ProjectPage, ProjectsPage, ReportsPage, RouterPage, SettingsPage, SourcesPage, warmUp } from "./pages";
 import { BellRing, Menu, Moon, Plus, RefreshCw, Search, Sun } from "lucide-react";
 import { useApiStatus, useLeads } from "./lib/api";
 import { Sidebar } from "./components/Sidebar";
@@ -44,8 +44,8 @@ function useTheme(): [Theme, () => void] {
   return [theme, () => setTheme((t) => (t === "dark" ? "light" : "dark"))];
 }
 
-export type Page = "leads" | "contacts" | "router" | "sources" | "pipeline" | "overview" | "settings" | "team" | "issues" | "projects" | "project" | "clients" | "inbox" | "cycles" | "reports" | "assistant";
-const PAGES: Page[] = ["router", "sources", "pipeline", "contacts", "overview", "settings", "team"];
+export type Page = "leads" | "contacts" | "outreach" | "router" | "sources" | "pipeline" | "overview" | "settings" | "team" | "issues" | "projects" | "project" | "clients" | "inbox" | "cycles" | "reports" | "assistant";
+const PAGES: Page[] = ["router", "sources", "pipeline", "contacts", "outreach", "overview", "settings", "team"];
 const readHash = () => window.location.hash;
 function useHash(): string {
   const [hash, setHash] = useState(readHash);
@@ -254,7 +254,7 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
               {page === "router" ? "AI Ops / " : page === "settings" || page === "team" ? "Workspace / " : ["issues", "projects", "project", "clients", "inbox", "cycles", "reports", "assistant"].includes(page) ? "Delivery / " : "Prospecting / "}
             </span>
             <b className="font-medium text-fg">
-              {{ router: "AI Router", sources: "Sources", pipeline: "Pipeline", contacts: "Contacts", overview: "Overview", settings: "Settings", team: "Team", leads: "Leads", issues: "My tasks", projects: "Projects", project: "Project", clients: "Clients", inbox: "Inbox", cycles: "Cycles", reports: "Reports", assistant: "Assistant" }[page]}
+              {{ router: "AI Router", sources: "Sources", pipeline: "Pipeline", contacts: "Contacts", outreach: "Outreach", overview: "Overview", settings: "Settings", team: "Team", leads: "Leads", issues: "My tasks", projects: "Projects", project: "Project", clients: "Clients", inbox: "Inbox", cycles: "Cycles", reports: "Reports", assistant: "Assistant" }[page]}
             </b>
           </div>
           <button
@@ -353,6 +353,8 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
             <SourcesPage />
           ) : page === "contacts" ? (
             <ContactsPage />
+          ) : page === "outreach" ? (
+            <OutreachPage />
           ) : page === "pipeline" ? (
             <PipelinePage
               leads={allLeads}

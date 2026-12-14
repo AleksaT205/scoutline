@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlarmClock, AtSign, Check, Copy, ExternalLink, Loader2, Mail, Search, Sparkles, X } from "lucide-react";
+import { AlarmClock, AtSign, Check, Copy, ExternalLink, Loader2, Mail, Search, Send, Sparkles, X } from "lucide-react";
 import { teamFetch } from "../lib/team";
 import { Segmented } from "../lib/ui";
 import type { UiLead } from "../data/demo";
@@ -84,6 +84,96 @@ function FindContacts({ lead }: { lead: UiLead }) {
       <a href={`#/contacts?${params}`} className="inline-flex h-[28px] items-center gap-1 rounded-md bg-accent-soft px-2.5 font-medium text-accent hover:opacity-90" title="Find the company's published business addresses (free sources only)">
         <Search size={12} /> Find contacts
       </a>
+    </div>
+  );
+}
+
+/**
+ * Faza 18: javljanje sa leada — kontakt iz pretrage kontakata (ili ručno), poruka iz predloga iznad, nacrt ide u red
+ * za odobravanje (Outreach). Ovde se ništa ne šalje.
+ */
+function LeadOutreach({ lead }: { lead: UiLead }) {
+  type Data = {
+    messages: Array<{ id: string; step: number; toEmail: string; status: string; sentAt: string | null }>;
+    replies: Array<{ id: string; class: string; fromEmail: string }>;
+    contacts: Array<{ email: string; confidence: string }>;
+    consentWarning: string | null;
+  };
+  const [data, setData] = useState<Data | null>(null);
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = () =>
+    void teamFetch<Data>(`/leads/${lead.id}/outreach`)
+      .then((d) => {
+        setData(d);
+        setTo((t) => t || d.contacts[0]?.email || "");
+      })
+      .catch(() => undefined);
+  useEffect(() => {
+    setData(null);
+    setTo("");
+    setMsg(null);
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lead.id]);
+  const prepare = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const lang = lead.country === "RS" || lead.country === "BA" || lead.country === "ME" ? "sr" : lead.country === "DE" || lead.country === "AT" ? "de" : "en";
+      await teamFetch("/outreach/messages", { method: "POST", body: JSON.stringify({ leadId: lead.id, toEmail: to, lang, subject: lead.email.subject, body: lead.email.body }) });
+      setMsg("Draft added — approve it in Outreach.");
+      load();
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!data) return null;
+  const STATUS: Record<string, string> = { draft: "waiting for approval", approved: "scheduled", sent: "sent", failed: "failed", rejected: "rejected", cancelled: "stopped" };
+  return (
+    <div className="mt-[18px]">
+      <Label>Outreach</Label>
+      {data.consentWarning && <p className="mb-2 rounded-lg bg-warning/10 px-2.5 py-1.5 text-[12px] text-warning">{data.consentWarning}</p>}
+      {data.messages.length > 0 && (
+        <ul className="mb-2 space-y-0.5 text-[12px] text-muted">
+          {data.messages.map((m) => (
+            <li key={m.id}>
+              {m.step === 0 ? "Email" : `Follow-up ${m.step}`} to {m.toEmail} · {STATUS[m.status] ?? m.status}
+              {m.sentAt ? ` ${new Date(m.sentAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}
+            </li>
+          ))}
+          {data.replies.map((r) => (
+            <li key={r.id} className="font-medium text-success">
+              Reply from {r.fromEmail} · {r.class.replace("_", " ")}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <input
+          list={`contacts-${lead.id}`}
+          className="h-[28px] min-w-0 flex-1 rounded-md border border-line bg-bg px-2 text-[12px] outline-none focus:border-accent/60"
+          placeholder={data.contacts.length ? "Recipient" : "Recipient — or use Find contacts above"}
+          value={to}
+          onChange={(e) => setTo(e.target.value.trim())}
+          aria-label="Recipient"
+        />
+        <datalist id={`contacts-${lead.id}`}>
+          {data.contacts.map((c) => (
+            <option key={c.email} value={c.email} />
+          ))}
+        </datalist>
+        <button onClick={() => void prepare()} disabled={busy || !to} className="inline-flex h-[28px] items-center gap-1 rounded-md bg-accent-soft px-2.5 text-[12px] font-medium text-accent hover:opacity-90 disabled:opacity-50" title="Adds the suggested email above as a draft to the approval queue">
+          {busy ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />} Prepare email
+        </button>
+        <a href="#/outreach" className="text-[12px] text-faint hover:text-fg">
+          Outreach →
+        </a>
+      </div>
+      {msg && <p className="mt-1 text-[12px] text-muted">{msg}</p>}
     </div>
   );
 }
@@ -268,6 +358,7 @@ export function LeadDetail({ lead, live, onUpdated }: { lead: UiLead; live: bool
           <Mail size={14} /> Open in mail
         </a>
       </div>
+      {live && <LeadOutreach lead={lead} />}
       <NotesPanel lead={lead} live={live} />
     </aside>
   );

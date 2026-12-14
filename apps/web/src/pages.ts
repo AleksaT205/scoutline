@@ -17,6 +17,7 @@ const loaders = {
   settings: () => import("./components/SettingsPage"),
   router: () => import("./components/RouterPage"),
   contacts: () => import("./components/ContactsPage"),
+  outreach: () => import("./components/OutreachPage"),
 };
 type Loader = keyof typeof loaders;
 
@@ -33,6 +34,7 @@ export const SourcesPage = lazy(() => loaders.sources().then((m) => ({ default: 
 export const PipelinePage = lazy(() => loaders.pipeline().then((m) => ({ default: m.PipelinePage })));
 export const SettingsPage = lazy(() => loaders.settings().then((m) => ({ default: m.SettingsPage })));
 export const ContactsPage = lazy(() => loaders.contacts().then((m) => ({ default: m.ContactsPage })));
+export const OutreachPage = lazy(() => loaders.outreach().then((m) => ({ default: m.OutreachPage })));
 export const RouterPage = lazy(() => loaders.router().then((m) => ({ default: m.RouterPage })));
 
 /** Šta treba svakoj stranici: deo koda + podaci (ključevi iz keša). */
@@ -48,6 +50,7 @@ const ROUTES: Array<[prefix: string, chunk: Loader | null, data: string[]]> = [
   ["#/sources", "sources", ["/sources"]],
   ["#/pipeline", "pipeline", []],
   ["#/contacts", "contacts", ["/contacts/searches"]],
+  ["#/outreach", "outreach", ["/outreach/queue?status=draft"]],
   ["#/settings", "settings", []],
   ["#/team", "settings", []],
   ["#/router", "router", []],

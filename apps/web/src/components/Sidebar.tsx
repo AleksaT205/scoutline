@@ -1,4 +1,4 @@
-import { AtSign, BarChart3, Building2, CircleDot, FolderKanban, Inbox, MessagesSquare, Kanban, LayoutGrid, RefreshCcw, Route, Rss, Search, Settings, Users, X } from "lucide-react";
+import { AtSign, BarChart3, Send, Building2, CircleDot, FolderKanban, Inbox, MessagesSquare, Kanban, LayoutGrid, RefreshCcw, Route, Rss, Search, Settings, Users, X } from "lucide-react";
 import { useInboxCount } from "../lib/delivery";
 import { onlySpace, useSessionUser } from "../lib/session";
 import { useOrganization } from "../lib/org";
@@ -10,6 +10,7 @@ const prospecting = (leadCount: number | undefined) => [
   { group: "Find work", label: "Leads", icon: Search, count: leadCount, href: "#/", page: "leads" },
   { group: "Find work", label: "Pipeline", icon: Kanban, href: "#/pipeline", page: "pipeline" },
   { group: "Find work", label: "Contacts", icon: AtSign, href: "#/contacts", page: "contacts" },
+  { group: "Find work", label: "Outreach", icon: Send, href: "#/outreach", page: "outreach" },
   { group: "Insights", label: "Overview", icon: LayoutGrid, href: "#/overview", page: "overview" },
   { group: "Insights", label: "Sources", icon: Rss, href: "#/sources", page: "sources" },
   { group: "AI Ops", label: "AI Router", icon: Route, href: "#/router", page: "router" },

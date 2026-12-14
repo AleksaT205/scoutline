@@ -664,3 +664,71 @@ export const contactMarks = pgTable("contact_marks", {
   actor: text("actor"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * Faza 18 — javljanje leadovima uz odobrenje. Jedna poruka = jedan red; prva poruka i do dva podsetnika dele thread_id.
+ * Tok: draft → approved (čeka termin) → sent | failed; draft → rejected; neposlato → cancelled (odgovor, odjava, bounce).
+ * Ništa ne ide napolje bez odobrenja; podsetnik je ponovo nacrt koji treba odobriti.
+ */
+export const outreachMessages = pgTable(
+  "outreach_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    threadId: uuid("thread_id").notNull(),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "cascade" }).notNull(),
+    step: integer("step").default(0).notNull(), // 0 = prva poruka, 1–2 = podsetnici
+    toEmail: text("to_email").notNull(),
+    toName: text("to_name"),
+    lang: text("lang").default("en").notNull(), // en | de | sr
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    status: text("status").default("draft").notNull(),
+    sendAfter: timestamp("send_after", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    sentVia: text("sent_via"), // smtp | manual
+    messageId: text("message_id"),
+    inReplyTo: text("in_reply_to"),
+    followUps: boolean("follow_ups").default(true).notNull(),
+    error: text("error"),
+    attempts: integer("attempts").default(0).notNull(),
+    createdBy: text("created_by"),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("outreach_messages_status_idx").on(t.status, t.sendAfter),
+    index("outreach_messages_thread_idx").on(t.threadId),
+    index("outreach_messages_lead_idx").on(t.leadId),
+    uniqueIndex("outreach_messages_message_id_idx").on(t.messageId),
+  ],
+);
+
+/** Odgovori na poruke (iz sanduča za javljanje ili ručno uneti) i kako su razvrstani. */
+export const outreachReplies = pgTable(
+  "outreach_replies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    threadId: uuid("thread_id"),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "cascade" }),
+    fromEmail: text("from_email").notNull(),
+    subject: text("subject"),
+    text: text("text"),
+    class: text("class").notNull(), // interested | later | not_interested | wrong_person | unsubscribe | auto_reply | bounce | other
+    classifiedBy: text("classified_by"), // rules | ai:<model> | manual
+    messageId: text("message_id"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
+    handled: boolean("handled").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("outreach_replies_thread_idx").on(t.threadId), uniqueIndex("outreach_replies_message_id_idx").on(t.messageId)],
+);
+
+/** Ko ne želi poruke: adresa („ana@firma.ch“) ili ceo domen („@firma.ch“). */
+export const outreachOptOuts = pgTable("outreach_opt_outs", {
+  value: text("value").primaryKey(),
+  reason: text("reason"),
+  source: text("source").notNull(), // reply | manual
+  actor: text("actor"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
