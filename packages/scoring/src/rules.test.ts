@@ -45,3 +45,14 @@ describe("category from title first", () => {
     expect(scoreByRules("AI Engineer", "Python").category).toBe("ai_integration");
   });
 });
+
+describe("small freelance projects", () => {
+  it("score a concrete small job in French or German as a real project", () => {
+    const fr = scoreByRules("Création d'un site web moderne", "FREELANCE PROJECT on Codeur.com (France) · budget 500 € à 1 000 €\nCategories: WordPress, Développement", "project");
+    const de = scoreByRules("Webseite für Arztpraxis", "Freelance Projekt: Entwicklung einer neuen Webseite mit Terminbuchung", "project");
+    const vague = scoreByRules("Setter indépendant B2B", "FREELANCE PROJECT · Prospection commerciale", "project");
+    expect(fr.aiScore).toBeGreaterThanOrEqual(60);
+    expect(de.aiScore).toBeGreaterThanOrEqual(60);
+    expect(vague.aiScore).toBeLessThan(fr.aiScore);
+  });
+});

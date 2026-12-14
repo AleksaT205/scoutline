@@ -77,6 +77,19 @@ export function useVoice(value: string, onChange: (v: string) => void) {
   const base = useRef("");
   const latest = useRef(value);
   latest.current = value;
+  // Prepoznavanje pamti sve izgovoreno od uključivanja. Kad se polje promeni spolja (poslata poruka → prazno,
+  // ili ručna izmena), počinje nova poruka: ranije izgovoreno se ne vraća, a mikrofon ostaje uključen.
+  const finals = useRef("");
+  const skip = useRef(0); // rezultati pre ovog broja pripadaju već poslatoj poruci
+  const seen = useRef(0); // koliko rezultata je pregledač do sada dao
+  const emitted = useRef(value);
+  useEffect(() => {
+    if (!rec.current || value === emitted.current) return;
+    base.current = value;
+    finals.current = "";
+    skip.current = seen.current;
+    emitted.current = value;
+  }, [value]);
   const fallback = useRef(false); // pregledač ne zna jezik / nema servis → snimak na server
 
   const setLang = (l: VoiceLang) => {
@@ -150,15 +163,24 @@ export function useVoice(value: string, onChange: (v: string) => void) {
     r.continuous = true;
     r.interimResults = true;
     base.current = latest.current;
-    let finals = "";
+    emitted.current = latest.current;
+    finals.current = "";
+    skip.current = 0;
+    seen.current = 0;
     r.onresult = (e) => {
+      seen.current = e.results.length;
       let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
+      for (let i = Math.max(e.resultIndex, skip.current); i < e.results.length; i++) {
         const t = e.results[i]![0].transcript;
-        if (e.results[i]!.isFinal) finals = join(finals, t.trim());
-        else interim = join(interim, t.trim());
+        if (e.results[i]!.isFinal) {
+          finals.current = join(finals.current, t.trim());
+          skip.current = i + 1; // gotova rečenica se ne broji dvaput
+        } else interim = join(interim, t.trim());
       }
-      onChange(join(base.current, join(finals, interim)));
+      const next = join(base.current, join(finals.current, interim));
+      if (next === emitted.current) return;
+      emitted.current = next;
+      onChange(next);
     };
     r.onerror = (e) => {
       // Pregledač ne zna srpski / nema servis za prepoznavanje → odmah pređi na snimak

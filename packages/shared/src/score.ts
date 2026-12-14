@@ -17,7 +17,7 @@ export function finalScore({ aiScore, tier, remoteOk, budgetEur, leadType }: Fin
   if (budgetEur !== null) {
     if (budgetEur >= 20000) s += 10;
     else if (budgetEur >= 5000) s += 5;
-    else if (budgetEur < 500) s -= 10;
+    else if (budgetEur < 150) s -= 10; // samo sitni poslovi; manji projekti (od nekoliko stotina evra) su dobrodošli
   }
   return Math.max(0, Math.min(100, Math.round(s)));
 }

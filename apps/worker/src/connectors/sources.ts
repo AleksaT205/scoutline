@@ -105,7 +105,7 @@ const arbeitnow: Connector = {
       externalId: j.slug,
       url: j.url,
       title: j.title,
-      body: [j.remote ? "Remote: yes" : "", j.job_types?.length ? `Job type: ${j.job_types.join(", ")}` : "", htmlToText(j.description)].filter(Boolean).join("\n"),
+      body: [j.remote ? "Remote: yes" : "", j.job_types?.length ? `Job type: ${j.job_types.join(", ")}` : "", htmlToText(htmlToText(j.description))].filter(Boolean).join("\n"),
       companyName: j.company_name,
       location: j.location || null,
       salaryText: null,
@@ -207,6 +207,7 @@ import { TENDER_CONNECTORS } from "./tenders.js";
 import { emailIn } from "./email.js";
 import { MORE_CONNECTORS } from "./more.js";
 import { REGION_CONNECTORS } from "./region.js";
+import { EXTRA_JOB_CONNECTORS, EXTRA_PROJECT_CONNECTORS } from "./extra.js";
 
 /** Prvo projekti (tenderi, signali namere), pa oglasi za posao (hiring signal). */
-export const CONNECTORS: Connector[] = [emailIn, ...TENDER_CONNECTORS, ...MORE_CONNECTORS, ...REGION_CONNECTORS, remoteok, wwr, remotive, arbeitnow, hn, himalayas, jobicy];
+export const CONNECTORS: Connector[] = [emailIn, ...TENDER_CONNECTORS, ...MORE_CONNECTORS, ...EXTRA_PROJECT_CONNECTORS, ...REGION_CONNECTORS, remoteok, wwr, remotive, arbeitnow, hn, himalayas, jobicy, ...EXTRA_JOB_CONNECTORS];

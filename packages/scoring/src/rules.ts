@@ -54,6 +54,8 @@ export function scoreByRules(title: string, body: string, leadType: string | nul
   }
   const contract = CONTRACT.test(text);
   if (contract) s += 15;
+  // Freelance projekat sa konkretnim poslom (i na francuskom/nemačkom: Codeur.com, švajcarski i nemački oglasi)
+  if (leadType === "project" && /\b(website|web ?site|landing page|wordpress|woocommerce|shopify|web app|app|application|api|integration|plugin|extension|site (web|internet|vitrine)|cr[ée]ation|d[ée]veloppement|refonte|int[ée]gration|logiciel|plateforme|webseite|entwicklung|programmierung|izrad\w*|razvoj\w*)\b/i.test(text)) s += 10;
   if (/\b(mvp|build (an?|our) (app|platform|product)|from scratch|izrad\w* (web )?(aplikacij|sajt|platform)\w*|nova aplikacija)\b/i.test(text)) s += 10;
   if (/\b(full[- ]?stack)\b/i.test(text)) s += 10;
   if (/\b(ai|llm|openai|gpt|chatbot|automation|n8n)\b/i.test(text)) s += 10;

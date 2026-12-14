@@ -6,7 +6,8 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 // ── Freelancer.com (zvanični API, bez tokena za pretragu) ─────────────────────
 // Uslovi (freelancer.com/about/apiterms): samo za naše licitiranje, bez objavljivanja dalje, keš do 24 h
 // (worker briše opis posle 24 h — vidi purgeExpired u pipeline/run.ts), poštovati limit (200/min, 1000/h).
-const FREELANCER_QUERIES = ["react", "next.js", "node.js", "web application", "full stack", "ai chatbot", "openai", "automation", "mobile app", "saas"];
+// Veći i manji poslovi: pored aplikacija i SaaS-a i brzi zadaci (popravke, WordPress, Shopify, integracije, skripte)
+const FREELANCER_QUERIES = ["react", "next.js", "node.js", "web application", "full stack", "ai chatbot", "openai", "automation", "mobile app", "saas", "wordpress", "shopify", "landing page", "bug fix", "api integration", "flutter", "python script", "n8n", "chrome extension", "website redesign"];
 type FlProject = {
   id: number;
   title: string;

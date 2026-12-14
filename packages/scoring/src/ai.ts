@@ -14,6 +14,8 @@ or job post, estimate how likely this organization is to hire us (an external ag
   when the tender is mostly hardware, licences, telecom, on-site staffing, or clearly needs a large local firm.
 - Contract/freelance/project work, small and mid-size companies without a big in-house team, clear budgets,
   remote-friendly setups and urgent needs score higher.
+- Small freelance projects (a few hundred to a few thousand euros: fixes, small features, landing pages, WordPress/Shopify work,
+  integrations, scripts) are welcome quick wins: score them on how well they fit our skills and how clear they are, not on size.
 - Funding/growth news: score by how likely the company needs extra development capacity soon.
 - A full-time employee job post is only a weak signal (max ~45) unless it is contract/freelance or invites agencies.
 - Non-development work, on-site requirements and vague posts score lower.

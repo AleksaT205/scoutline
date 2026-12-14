@@ -1,5 +1,7 @@
 # Izvori
 
+> **Mali freelance projekti (dec. 2026):** ocena više ne kažnjava budžete od nekoliko stotina evra (samo ispod 150 €), AI ih ocenjuje po tome koliko nam odgovaraju, a pravila prepoznaju konkretan posao i na francuskom/nemačkom. Freelancer.com pretražuje i manje poslove (WordPress, Shopify, landing page, bug fix, API integracije, skripte, n8n, Chrome ekstenzije).
+
 Pravilo: **zvanični API ili RSS > dozvoljeni scraping (robots.txt + uslovi) > ručno/email upozorenja**.
 Pre uključivanja svakog izvora: proveriti uslove korišćenja i zabeležiti ovde datum provere.
 
@@ -23,6 +25,10 @@ Legenda statusa: ✅ može odmah · 🟡 proveriti uslove pre upotrebe · 🔴 n
 | SAM.gov (US tenderi) | Zvanični API (besplatan ključ, 10 poziva/dan bez uloge) | ✅ uz ključ | Jednom dnevno; preskaču se set-aside tenderi; za ponudu obično treba SAM registracija (strani dobavljači do $40k za rad van SAD) |
 | Freelancer.com | Zvanični API, pretraga bez tokena (200/min, 1000/h) | ✅ radi | Uslovi: samo za naše licitiranje, bez objavljivanja dalje, podaci najviše 24 h (opis se briše) |
 | e-Nabavke BiH | Otvoreni podaci (OData, open.ejn.gov.ba), bez ključa | ✅ radi | Licenca nije objavljena — „slobodan pristup“; pitanja: kontakt@javnenabavke.gov.ba |
+| Codeur.com (FR, freelance) | Javni RSS `codeur.com/projects.rss` (robots dozvoljava; zabranjeni su samo URL-ovi sa `?`) | ✅ radi | Manji web/app projekti sa budžetom (< 500 € do 10 000 €+). Uzimamo samo programerske kategorije; naslov, odlomak i link (dec. 2026) |
+| simap.ch (CH tenderi) | Zvanični API `simap.ch/api/publications` (isti kao na sajtu), bez ključa | ✅ radi | Pretraga: Software, Informatik, Applikation, Webseite, Plattform; samo usluge. Podaci od danas tek posle 08:00 po švajcarskom vremenu (uslov izdavača) |
+| Arbeitnow Switzerland | Isti javni API kao Arbeitnow (`arbeitnow.ch/api/job-board-api`) | ✅ radi | Hiring signal; ugovorni/freelance oglasi postaju projekti |
+| Working Nomads | Javni API `workingnomads.com/api/exposed_jobs/` | ✅ radi | Samo kategorija Development; robots dozvoljava |
 
 ## Svetski — kasnije / ograničeno
 
@@ -30,6 +36,8 @@ Legenda statusa: ✅ može odmah · 🟡 proveriti uslove pre upotrebe · 🔴 n
 |---|---|---|---|
 | Upwork | RSS ugašen avgusta 2024; zvanični API uslovi zabranjuju kontinuirano praćenje | 📧 Email-in | Sačuvane pretrage + email obaveštenja → Email-in (docs/EMAIL-IN.md); tim ručno šalje predloge |
 | PeoplePerHour, Malt, Guru, Contra | Bez javnog API-ja | 📧 Email-in | Obaveštenja sačuvanih pretraga → Email-in |
+| freelancermap, GULP, freelance.de, Workana, Truelancer | Nema javnog feed-a (404, HTML umesto RSS-a, 403 ili Cloudflare provera) — provereno 14. 12. 2026 | 🔴 | Ne automatizovati; po potrebi email obaveštenja → Email-in |
+| HN „Freelancer? Seeking freelancer?“ | Zvanični HN API | ⏸ | Tema se ne objavljuje od oktobra 2025 (whoishiring sada objavljuje samo Who is hiring / Who wants to be hired) |
 | LinkedIn | Uslovi zabranjuju scraping | 🔴 | Samo ručno (Sales Navigator ako se odlučite da platite) |
 | Reddit | Komercijalna upotreba traži odobrenje Reddit-a (od nov. 2025 svi novi klijenti) | 🟡 | Podneti zahtev; do tada ručno |
 | Indeed / Glassdoor | Ograničen pristup | 🔴 | Ne automatizovati |

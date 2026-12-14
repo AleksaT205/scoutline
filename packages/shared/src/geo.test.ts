@@ -33,6 +33,8 @@ describe("finalScore", () => {
   it("rewards T1, remote and budget; clamps to 0–100", () => {
     expect(finalScore({ aiScore: 90, tier: "T1", remoteOk: true, budgetEur: 25000 })).toBe(100);
     expect(finalScore({ aiScore: 80, tier: "T3", remoteOk: null, budgetEur: null })).toBe(48);
-    expect(finalScore({ aiScore: 80, tier: "T1", remoteOk: false, budgetEur: 300 })).toBe(45);
+    expect(finalScore({ aiScore: 80, tier: "T1", remoteOk: false, budgetEur: 100 })).toBe(45);
+    // mali freelance projekat (nekoliko stotina evra) nije kažnjen
+    expect(finalScore({ aiScore: 70, tier: "T1", remoteOk: true, budgetEur: 300 })).toBe(75);
   });
 });
