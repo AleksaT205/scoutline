@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { cleanDomain, leadDomain, looksLikeDomain } from "@radar/contacts";
-import { PICK_REPEAT_DAYS, belgradeDay, choosePicks, rankTalent, type TalentAvailability } from "@radar/shared";
+import { PICKS_PER_DAY, PICK_REPEAT_DAYS, belgradeDay, choosePicks, rankTalent, type TalentAvailability } from "@radar/shared";
 import { contactSearches, leads, rawItems, scoutPicks, sources, talentProfiles } from "./schema.js";
 import { leadsInActiveCampaigns } from "./campaign-match.js";
 import type { Db } from "./index.js";
@@ -60,7 +60,9 @@ export async function pickToday(db: Db, opts: { now?: Date; actor?: string } = {
   const now = opts.now ?? new Date();
   const { day } = belgradeDay(now);
   const existing = await picksForDay(db, day);
-  if (existing.length) return { day, created: false, picks: existing };
+  // Izbor za danas postoji i pun je → gotovo. Ako je kraći (napravljen dok je izbor bio manji), dopunjava se do punog.
+  const missing = PICKS_PER_DAY - existing.length;
+  if (existing.length && missing <= 0) return { day, created: false, toppedUp: false, picks: existing };
 
   const where = [
     eq(leads.status, "new"),
@@ -94,15 +96,15 @@ export async function pickToday(db: Db, opts: { now?: Date; actor?: string } = {
   const has = new Set(contacts.map((x) => x.id));
   const chosen = choosePicks(
     pool.map((r) => ({ ...r, score: r.score ?? 0, status: r.status, hasContacts: has.has(r.id), inCampaign: inCampaign.has(r.id), talent: bestPerson(r) })),
-    { exclude: new Set(recent.map((r) => r.id!)), now: now.getTime() },
+    { exclude: new Set([...recent.map((r) => r.id!), ...existing.map((e) => e.leadId)]), now: now.getTime(), size: existing.length ? missing : PICKS_PER_DAY },
   );
   if (chosen.length) {
     await db
       .insert(scoutPicks)
-      .values(chosen.map(({ lead, rank }, k) => ({ day, leadId: lead.id, place: k + 1, reasons: rank.reasons, fit: (lead.why ?? []).filter((w) => !/^([+−-]\d+ |Stop phrase:|Excluded country|Not what we look for)/.test(w)).slice(0, 2) })))
+      .values(chosen.map(({ lead, rank }, k) => ({ day, leadId: lead.id, place: existing.length + k + 1, reasons: rank.reasons, fit: (lead.why ?? []).filter((w) => !/^([+−-]\d+ |Stop phrase:|Excluded country|Not what we look for)/.test(w)).slice(0, 2) })))
       .onConflictDoNothing();
     // Kontakti za izabrane (pretraga ide u red; worker je radi u pozadini)
-    for (const { lead } of chosen.slice(0, 10)) await queueContactSearch(db, lead.id, opts.actor ?? "Scout (agent)").catch(() => undefined);
+    for (const { lead } of chosen.slice(0, Math.max(0, 10 - existing.length))) await queueContactSearch(db, lead.id, opts.actor ?? "Scout (agent)").catch(() => undefined);
   }
-  return { day, created: chosen.length > 0, picks: await picksForDay(db, day) };
+  return { day, created: chosen.length > 0, toppedUp: existing.length > 0, picks: await picksForDay(db, day) };
 }
