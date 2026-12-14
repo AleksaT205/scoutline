@@ -2,14 +2,16 @@
  * Glas pregledača za agente (bez ključa i servera). Microsoft Edge ima ugrađene prirodne („Natural“) glasove, i za
  * srpski (Nicholas, Sophie) — njih biramo prve. U ostalim pregledačima ostaje osnovni glas sistema.
  */
+import { latToCyr } from "@radar/shared";
+
 export type SpeechLang = "en" | "sr";
 
-const MALE = /nicholas|ryan|thomas|guy|andrew|brian|christopher|eric|roger|steffan|william|liam|connor|srecko|goran/i;
-const FEMALE = /sophie|sonia|libby|jenny|aria|emma|ava|michelle|maisie|ana|clara|natasha|gabrijela|vesna/i;
+const MALE = /nicholas|никола|ryan|thomas|guy|andrew|brian|christopher|eric|roger|steffan|william|liam|connor|sre[cć]ko|goran/i;
+const FEMALE = /sophie|софија|sonia|libby|jenny|aria|emma|ava|michelle|maisie|ana|clara|natasha|gabrijela|vesna/i;
 /** Koji agent ima koji pol glasa i koji po redu glas uzima (da se glasovi razlikuju). */
 const SLOT: Record<string, ["m" | "f", number]> = { scout: ["m", 0], qualifier: ["f", 0], writer: ["m", 1], inbox: ["f", 1], meetings: ["f", 2], pm: ["m", 2] };
 /** Kad postoje samo dva glasa (srpski), agenti se razlikuju i visinom i brzinom. */
-const TUNE: Record<string, [pitch: number, rate: number]> = { scout: [1, 1.04], qualifier: [1, 1.03], writer: [0.9, 1], inbox: [1.1, 1.06], meetings: [0.92, 1], pm: [1.08, 0.98] };
+const TUNE: Record<string, [pitch: number, rate: number]> = { scout: [1, 1.02], qualifier: [1, 1.02], writer: [0.94, 0.97], inbox: [1.06, 1.06], meetings: [0.95, 0.96], pm: [1.05, 1.08] };
 
 let cache: SpeechSynthesisVoice[] = [];
 /** Glasovi se u nekim pregledačima učitavaju sa zakašnjenjem. */
@@ -58,8 +60,10 @@ export async function speakAs(agentId: string, text: string, lang: SpeechLang): 
   if (!synth) return;
   if (!cache.length) await loadVoices();
   return new Promise((resolve) => {
-    const u = new SpeechSynthesisUtterance(text);
     const v = pick(agentId, lang);
+    // Edge-ovi srpski glasovi („Никола“, „Софија“) čitaju samo ćirilicu — latinicu izgovaraju pogrešno
+    const cyrillic = !!v && /^sr/i.test(v.lang) && !/latn/i.test(v.lang);
+    const u = new SpeechSynthesisUtterance(cyrillic ? latToCyr(text) : text);
     u.voice = v;
     u.lang = v?.lang ?? (lang === "sr" ? "sr-RS" : "en-GB");
     const [pitch, rate] = TUNE[agentId] ?? [1, 1];

@@ -75,3 +75,13 @@ describe("sastanak uživo", () => {
     expect(ssml).not.toContain("https://");
   });
 });
+
+import { latToCyr } from "./agents.js";
+
+describe("ćirilica za izgovor", () => {
+  it("preslovljava digrafe, kvačice i velika slova", () => {
+    expect(latToCyr("Od juče imamo 5 lidova. Proverivaču, ti nastavljaš.")).toBe("Од јуче имамо 5 лидова. Проверивачу, ти настављаш.");
+    expect(latToCyr("Njegoš, Ljubljana, džem, Đorđe, šuma, žaba, ćup")).toBe("Његош, Љубљана, џем, Ђорђе, шума, жаба, ћуп");
+    expect(latToCyr("Zühlke i Riksarkivet")).toBe("Зихлке и Риксаркивет");
+  });
+});

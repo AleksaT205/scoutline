@@ -221,3 +221,28 @@ export function agentSsml(agentId: AgentId, text: string, lang: "en" | "sr"): st
   const clean = speechText(text, lang);
   return `<speak version='1.0' xml:lang='${locale}'><voice name='${voice}'><prosody pitch='${pitch}' rate='${rate}'>${xml(clean)}</prosody></voice></speak>`;
 }
+
+const CYR: Record<string, string> = {
+  a: "а", b: "б", c: "ц", č: "ч", ć: "ћ", d: "д", đ: "ђ", e: "е", f: "ф", g: "г", h: "х", i: "и", j: "ј", k: "к", l: "л", m: "м", n: "н", o: "о", p: "п", r: "р", s: "с", š: "ш",
+  t: "т", u: "у", v: "в", z: "з", ž: "ж", q: "к", w: "в", x: "кс", y: "и", ü: "и", ö: "е", ä: "е", ß: "с",
+};
+const DIGRAPH: Record<string, string> = { lj: "љ", nj: "њ", dž: "џ" };
+
+/** Srpska latinica → ćirilica, za glasove koji čitaju samo ćirilicu (npr. Edge „Никола“ i „Софија“). Čuva velika slova. */
+export function latToCyr(text: string): string {
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    const two = text.slice(i, i + 2);
+    const di = DIGRAPH[two.toLowerCase()];
+    if (di) {
+      out += two[0] !== two[0]!.toLowerCase() ? di.toUpperCase() : di;
+      i++;
+      continue;
+    }
+    const ch = text[i]!;
+    const low = ch.toLowerCase();
+    const c = CYR[low];
+    out += c === undefined ? ch : ch !== low ? c.charAt(0).toUpperCase() + c.slice(1) : c;
+  }
+  return out;
+}
