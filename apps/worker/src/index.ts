@@ -10,6 +10,7 @@ import { clearRunRequest, ingest, lastSuccess, notifyNew, purgeExpired, register
 import { githubConfigured, syncGithub } from "./pipeline/github.js";
 import { refreshRuntime } from "./runtime.js";
 import { maybeLearnRouterRules } from "./pipeline/router-learn.js";
+import { startContactSearches } from "./pipeline/contacts.js";
 
 const GITHUB_EVERY_MS = 5 * 60_000;
 let githubAt = 0;
@@ -77,5 +78,7 @@ for (const [id, at] of await lastSuccess(db)) lastRun.set(id, at);
 console.log(
   `[worker] start · izvori: ${connectors.map((c) => c.id).join(", ")}${skipped.length ? ` (nije podešeno: ${skipped.join(", ")})` : ""} · AI: ${aiConfigured() ? "da" : "ne (pravila)"} · Telegram: ${telegramConfigured() ? "da" : "ne"} · GitHub: ${githubConfigured() ? "da" : "ne"}`,
 );
+// Faza 17: pretrage kontakata imaju svoj red (traju do 4 min, ne smeju da koče izvore)
+startContactSearches(db);
 await tick();
 setInterval(() => void tick(), TICK_MS);

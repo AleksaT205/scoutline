@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@opentelemetry/api": "1.10.0",
+    "@radar/contacts": "workspace:*",
     "@radar/db": "workspace:*",
     "@radar/scoring": "workspace:*",
     "@radar/shared": "workspace:*",

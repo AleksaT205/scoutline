@@ -32,6 +32,8 @@ Server: `cp .env.example .env`, popuni, pa iz korena repoa `docker compose --env
 | Dokument | Sadržaj |
 |---|---|
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Roadmap 2.0: leadovi za projekte (tenderi, marketplace-i, email-in) + Delivery modul (Linear stil) |
+| [docs/ROADMAP-4.md](docs/ROADMAP-4.md) | Roadmap 4.0: kontakti, javljanje uz odobrenje, sastanci, tim agenata, kampanje |
+| [docs/CONTACTS.md](docs/CONTACTS.md) | Faza 17: pronalaženje kontakata firme (izvori, pouzdanost, GDPR) |
 | [docs/PLAN.md](docs/PLAN.md) | Cilj, arhitektura, moduli, filter zemalja, faze razvoja |
 | [docs/SOURCES.md](docs/SOURCES.md) | Izvori oglasa, kako se pristupa, pravni status |
 | [docs/COSTS.md](docs/COSTS.md) | Sve što se koristi, šta je besplatno, šta se plaća |

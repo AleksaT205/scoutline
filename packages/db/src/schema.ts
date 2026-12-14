@@ -625,3 +625,42 @@ export const siteChecks = pgTable(
   },
   (t) => [index("site_checks_project_idx").on(t.projectId, t.at)],
 );
+
+/**
+ * Faza 17 — pretraga kontakata firme (samo besplatni izvori). Status: pending → running → done | blocked | failed;
+ * „needs_choice“ čeka da korisnik izabere sajt. Više firmi odjednom deli batch_id. Worker upisuje log i međurezultate.
+ */
+export const contactSearches = pgTable(
+  "contact_searches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    batchId: uuid("batch_id"),
+    position: integer("position").default(0).notNull(),
+    query: text("query").notNull(),
+    domain: text("domain"),
+    status: text("status").notNull().default("pending"), // pending | running | done | blocked | failed
+    diagnostic: text("diagnostic"), // needs_choice | domain_busy | time_limit | open_data_only | unreachable | no_domain | interrupted | error
+    error: text("error"),
+    candidates: jsonb("candidates").$type<Array<Record<string, unknown>>>(),
+    result: jsonb("result").$type<Record<string, unknown>>(),
+    log: jsonb("log").$type<string[]>().default([]).notNull(),
+    maxPages: integer("max_pages").default(40).notNull(),
+    total: integer("total").default(0).notNull(), // adrese na domenu firme
+    requestedBy: text("requested_by"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    deadlineAt: timestamp("deadline_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("contact_searches_status_idx").on(t.status, t.createdAt), index("contact_searches_lead_idx").on(t.leadId), index("contact_searches_batch_idx").on(t.batchId)],
+);
+
+/** Ishod javljanja za adresu, za ceo tim: replied (postaje „Confirmed“) ili bounced (nikad se više ne nudi). */
+export const contactMarks = pgTable("contact_marks", {
+  email: text("email").primaryKey(),
+  domain: text("domain").notNull(),
+  mark: text("mark").notNull(), // replied | bounced
+  actor: text("actor"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});

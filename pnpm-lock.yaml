@@ -26,6 +26,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.8
         version: 2.1.8(hono@4.13.19)
+      '@radar/contacts':
+        specifier: workspace:*
+        version: link:../../packages/contacts
       '@radar/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -112,6 +115,9 @@ importers:
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
+      '@radar/contacts':
+        specifier: workspace:*
+        version: link:../../packages/contacts
       '@radar/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -146,6 +152,16 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(jsdom@31.0.1)(vite@8.3.8(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/contacts:
+    dependencies:
+      entities:
+        specifier: ^7.0.1
+        version: 7.0.1
+    devDependencies:
       vitest:
         specifier: ^5.1.0
         version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(jsdom@31.0.1)(vite@8.3.8(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))

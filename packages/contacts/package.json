@@ -1,0 +1,19 @@
+{
+  "name": "@radar/contacts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "entities": "^7.0.1"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.0"
+  }
+}

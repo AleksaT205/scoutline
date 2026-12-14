@@ -21,6 +21,7 @@ import { notificationRoutes } from "./notifications.js";
 import { assistantRoutes } from "./assistant.js";
 import { errorRoutes, recordError } from "./errors.js";
 import { salesRoutes } from "./sales.js";
+import { contactRoutes } from "./contacts.js";
 import { searchRoutes } from "./search.js";
 import { setupRoutes } from "./setup.js";
 import { projectExtrasRoutes } from "./project-extras.js";
@@ -104,7 +105,7 @@ export function createApp(getDb: () => Db) {
   // Pristup po delu aplikacije (Settings → Team): Sales korisnik ne vidi Delivery i obrnuto
   app.use("/delivery/*", a.space("delivery"));
   app.use("/assistant/*", a.space("delivery"));
-  for (const p of ["/leads", "/leads/*", "/pipeline", "/sources", "/sources/*", "/analytics", "/stats"]) app.use(p, a.space("sales"));
+  for (const p of ["/leads", "/leads/*", "/pipeline", "/sources", "/sources/*", "/analytics", "/stats", "/contacts/*"]) app.use(p, a.space("sales"));
 
   const selectLeads = () =>
     getDb()
@@ -122,6 +123,7 @@ export function createApp(getDb: () => Db) {
   });
   app.route("/", errorRoutes(getDb, a));
   app.route("/", salesRoutes(getDb, a));
+  app.route("/", contactRoutes(getDb, a));
   app.route("/", searchRoutes(getDb, a.readGuard));
   app.route("/", setupRoutes(getDb, a));
 

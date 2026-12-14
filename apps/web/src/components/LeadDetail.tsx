@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlarmClock, Check, Copy, ExternalLink, Loader2, Mail, Sparkles, X } from "lucide-react";
+import { AlarmClock, AtSign, Check, Copy, ExternalLink, Loader2, Mail, Search, Sparkles, X } from "lucide-react";
 import { teamFetch } from "../lib/team";
 import { Segmented } from "../lib/ui";
 import type { UiLead } from "../data/demo";
@@ -55,6 +55,35 @@ function AlsoOn({ id }: { id: string }) {
           <span key={r.id}>{r.source}</span>
         ),
       )}
+    </div>
+  );
+}
+
+/** Faza 17: kontakt firme — poslednja pretraga za ovaj lead i dugme koje otvara Contacts sa imenom i domenom. */
+function FindContacts({ lead }: { lead: UiLead }) {
+  const [hint, setHint] = useState<{ company: string; domain: string | null; latest: { id: string; label: string; total: number; terminal: boolean } | null } | null>(null);
+  useEffect(() => {
+    setHint(null);
+    teamFetch<NonNullable<typeof hint>>(`/leads/${lead.id}/contact-hint`)
+      .then(setHint)
+      .catch(() => undefined);
+  }, [lead.id]);
+  const company = hint?.company || lead.company;
+  const params = new URLSearchParams({ q: company, lead: lead.id, ...(hint?.domain ? { domain: hint.domain } : {}) });
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px]">
+      <span className="mr-1 inline-flex items-center gap-1 text-faint">
+        <AtSign size={13} /> Contacts
+      </span>
+      {hint?.latest && (
+        <a href={`#/contacts?search=${hint.latest.id}`} className="inline-flex h-[28px] items-center rounded-md border border-line bg-surface px-2.5 text-muted hover:bg-surface-2 hover:text-fg">
+          {hint.latest.label}
+          {hint.latest.total ? ` · ${hint.latest.total} addresses` : ""}
+        </a>
+      )}
+      <a href={`#/contacts?${params}`} className="inline-flex h-[28px] items-center gap-1 rounded-md bg-accent-soft px-2.5 font-medium text-accent hover:opacity-90" title="Find the company's published business addresses (free sources only)">
+        <Search size={12} /> Find contacts
+      </a>
     </div>
   );
 }
@@ -172,6 +201,7 @@ export function LeadDetail({ lead, live, onUpdated }: { lead: UiLead; live: bool
       {live && <AlsoOn id={lead.id} />}
       <StatusBar lead={lead} live={live} onUpdated={onUpdated} />
       {live && <FollowUp lead={lead} onUpdated={onUpdated} />}
+      {live && lead.company && <FindContacts lead={lead} />}
 
       <div className="mt-[18px]">
         <Label>Signals</Label>
