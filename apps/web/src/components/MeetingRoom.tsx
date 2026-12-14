@@ -39,35 +39,42 @@ function Bars({ on }: { on: boolean }) {
   );
 }
 
-function Tile({ id, name, role, speaking, thinking, hand, joined, target, onClick }: { id: string; name: string; role: string; speaking: boolean; thinking: boolean; hand: boolean; joined: boolean; target: boolean; onClick?: () => void }) {
+function Tile({ id, name, role, speaking, thinking, hand, joined, target, onClick, wide }: { id: string; name: string; role: string; speaking: boolean; thinking: boolean; hand: boolean; joined: boolean; target: boolean; onClick?: () => void; wide?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      className={`relative flex h-[150px] w-full min-w-0 flex-col items-center justify-center rounded-xl lg:h-[190px] bg-neutral-800 text-white transition-all duration-500 ${joined ? "scale-100 opacity-100" : "scale-90 opacity-0"} ${speaking ? `ring-4 ${RING[id]}` : target ? "ring-2 ring-white/70" : "ring-1 ring-white/10"} ${onClick ? "cursor-pointer hover:bg-neutral-700" : ""}`}
+      className={`relative flex w-full min-w-0 items-center rounded-xl bg-neutral-800 text-white transition-all duration-500 ${wide ? "col-span-3 h-[56px] flex-row justify-start gap-3 px-3 sm:col-span-1 sm:h-[150px] sm:flex-col sm:justify-center sm:gap-0 sm:px-0 lg:h-[190px]" : "h-[108px] flex-col justify-center sm:h-[150px] lg:h-[190px]"} ${joined ? "scale-100 opacity-100" : "scale-90 opacity-0"} ${speaking ? `ring-4 ${RING[id]}` : target ? "ring-2 ring-white/70" : "ring-1 ring-white/10"} ${onClick ? "cursor-pointer hover:bg-neutral-700" : ""}`}
       title={onClick ? `Talk to ${name}` : undefined}
     >
-      <span className="relative grid place-items-center">
-        {speaking && <span className={`meeting-pulse absolute size-[84px] rounded-full ${COLOR[id]} opacity-40`} />}
-        {speaking && <span className={`meeting-pulse absolute size-[84px] rounded-full ${COLOR[id]} opacity-30`} style={{ animationDelay: "0.6s" }} />}
-        <span className={`relative grid size-[72px] place-items-center rounded-full text-[28px] font-semibold ${COLOR[id]}`}>{name.slice(0, 1)}</span>
+      <span className={`relative grid place-items-center ${wide ? "" : "-mt-5 sm:mt-0"}`}>
+        {speaking && <span className={`meeting-pulse absolute rounded-full ${wide ? "size-[40px] sm:size-[84px]" : "size-[56px] sm:size-[84px]"} ${COLOR[id]} opacity-40`} />}
+        {speaking && <span className={`meeting-pulse absolute rounded-full ${wide ? "size-[40px] sm:size-[84px]" : "size-[56px] sm:size-[84px]"} ${COLOR[id]} opacity-30`} style={{ animationDelay: "0.6s" }} />}
+        <span className={`relative grid place-items-center rounded-full font-semibold ${wide ? "size-[36px] text-[16px] sm:size-[72px] sm:text-[28px]" : "size-[48px] text-[20px] sm:size-[72px] sm:text-[28px]"} ${COLOR[id]}`}>{name.slice(0, 1)}</span>
       </span>
+      {wide && (
+        <span className="flex min-w-0 items-center gap-2 sm:hidden">
+          <Bars on={speaking} />
+          <span className="truncate text-[15px] font-medium">{name}</span>
+          <span className="text-[13px] text-white/50">· you</span>
+        </span>
+      )}
       {thinking && (
-        <span className="mt-2 flex gap-1" aria-label="Thinking">
+        <span className="absolute top-2 left-1/2 flex -translate-x-1/2 gap-1 sm:static sm:mt-2 sm:translate-x-0" aria-label="Thinking">
           {[0, 1, 2].map((i) => (
             <span key={i} className="meeting-dot size-1.5 rounded-full bg-white/80" style={{ animationDelay: `${i * 0.15}s` }} />
           ))}
         </span>
       )}
       {hand && !speaking && (
-        <span className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-amber-400 text-neutral-900" title="Has a question for you">
-          <Hand size={15} />
+        <span className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-amber-400 text-neutral-900 sm:right-2 sm:top-2 sm:size-7" title="Has a question for you">
+          <Hand size={14} />
         </span>
       )}
-      <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-black/55 px-2 py-1 text-[13px]">
+      <span className={`absolute bottom-1.5 left-1.5 max-w-[calc(100%-12px)] items-center gap-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-[13px] sm:bottom-2 sm:left-2 sm:max-w-[calc(100%-16px)] sm:px-2 sm:py-1 ${wide ? "hidden sm:flex" : "flex"}`}>
         <Bars on={speaking} />
-        <span className="whitespace-nowrap font-medium">{name}</span>
+        <span className="truncate font-medium">{name}</span>
         <span className="hidden truncate text-white/60 2xl:inline">· {role}</span>
       </span>
     </button>
@@ -120,6 +127,14 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   useEffect(() => {
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
+  }, []);
+  // Stranica iza sastanka se ne skroluje (na telefonu se inače sve pomera)
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
   }, []);
 
   function stopAudio() {
@@ -279,10 +294,10 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
 
   const listening = voice.active;
   const you = listening ? "you" : null;
-  const ctrl = "grid size-11 place-items-center rounded-full text-white transition-colors";
+  const ctrl = "grid size-11 shrink-0 place-items-center rounded-full text-white transition-colors";
   const mm = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-neutral-900 text-white" role="dialog" aria-label="Morning meeting">
+    <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-neutral-900 text-white" role="dialog" aria-modal="true" aria-label="Morning meeting">
       <style>{`
         @keyframes meeting-pulse { 0% { transform: scale(1); opacity: .45 } 100% { transform: scale(1.75); opacity: 0 } }
         .meeting-pulse { animation: meeting-pulse 1.4s ease-out infinite }
@@ -292,20 +307,20 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
         .meeting-dot { animation: meeting-dot 1s ease-in-out infinite }
         @media (prefers-reduced-motion: reduce) { .meeting-pulse, .meeting-bar, .meeting-dot { animation: none } }
       `}</style>
-      <header className="flex items-center gap-3 border-b border-white/10 px-4 py-2.5 text-[15px]">
+      <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 pb-2.5 pt-[max(10px,env(safe-area-inset-top))] text-[15px]">
         <span className="font-semibold">{"Morning meeting"}</span>
         <span className="tabular-nums text-white/60">{mm}</span>
-        <span className="text-white/60">· {Math.min(joined, agents.length + 1)} {"people"}</span>
+        <span className="hidden text-white/60 sm:inline">· {Math.min(joined, agents.length + 1)} {"people"}</span>
         {reports && i >= 0 && !ended && <span className="ml-auto text-white/60">{Math.min(i + 1, reports.length)} / {reports.length}</span>}
-        {!serverOk.current && <span className={`${reports && i >= 0 && !ended ? "" : "ml-auto"} rounded bg-white/10 px-2 py-0.5 text-[12px] text-white/70`}>{quality === "natural" ? "natural browser voice" : "basic voice — open in Microsoft Edge for natural voices"}</span>}
+        {!serverOk.current && <span className={`${reports && i >= 0 && !ended ? "" : "ml-auto"} hidden rounded bg-white/10 px-2 py-0.5 text-[12px] text-white/70 md:inline`}>{quality === "natural" ? "natural browser voice" : "basic voice — open in Microsoft Edge for natural voices"}</span>}
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <main className="relative flex min-w-0 flex-1 flex-col p-3 sm:p-4">
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 sm:p-4">
           {err && <p className="m-auto text-[16px] text-red-300">{err}</p>}
           {!err && !reports && <Loader2 size={22} className="m-auto animate-spin text-white/60" />}
           {reports && (
-            <div className="m-auto grid w-full max-w-[1100px] grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+            <div className="m-auto grid w-full max-w-[1100px] grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-4">
               {agents.map((a, k) => (
                 <Tile
                   key={a.id}
@@ -320,22 +335,22 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
                   onClick={() => talk(a.id)}
                 />
               ))}
-              <Tile id="you" name={userName} role={"you"} joined={joined > agents.length} speaking={you === "you"} thinking={false} hand={false} target={false} />
+              <Tile id="you" name={userName} role={"you"} joined={joined > agents.length} speaking={you === "you"} thinking={false} hand={false} target={false} wide />
             </div>
           )}
           {captionsOn && (listening || caption) && (
-            <div className="pointer-events-none mx-auto mt-3 max-w-[860px] rounded-lg bg-black/70 px-4 py-2 text-center text-[15px] leading-snug" aria-live="polite">
+            <div className="pointer-events-none mx-auto mt-3 max-h-[7.5em] w-full max-w-[860px] shrink-0 overflow-hidden rounded-lg bg-black/70 px-4 py-2 text-center text-[15px] leading-snug" aria-live="polite">
               <span className="font-semibold text-white/70">{listening ? userName : caption!.name}: </span>
               {listening ? cyrToLat(heard) || "listening…" : caption!.text}
             </div>
           )}
           {waiting && !listening && !thinking && (
             <p className="mt-2 text-center text-[15px] text-white/70">
-              {"They're waiting for you: press the mic and answer, click an agent to address them, or move on."}
+              {"Your turn: talk, type, tap an agent, or press Next."}
             </p>
           )}
-          {ended && <p className="mt-2 text-center text-[16px] text-white/80">{"That's all for this morning. Ask anyone a question or leave the meeting."}</p>}
-          {voice.blocked && <p className="mt-2 text-center text-[15px] text-amber-300">{"The microphone is blocked in the browser — you can type in the panel on the right."}</p>}
+          {ended && <p className="mt-2 text-center text-[16px] text-white/80">{"That's all for this morning. Ask anyone a question, or leave."}</p>}
+          {voice.blocked && <p className="mt-2 text-center text-[15px] text-amber-300">{"The microphone is blocked in the browser — you can type your answer instead."}</p>}
         </main>
 
         {panel && (
@@ -377,7 +392,25 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
         )}
       </div>
 
-      <footer className="flex items-center justify-center gap-2.5 border-t border-white/10 px-4 py-3">
+      <form
+        className="flex shrink-0 gap-1.5 border-t border-white/10 px-3 pt-2.5 md:hidden"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(typed);
+        }}
+      >
+        <input
+          className="h-10 min-w-0 flex-1 rounded-lg bg-neutral-800 px-3 text-[16px] text-white outline-none ring-1 ring-white/10 placeholder:text-white/40 focus:ring-white/40"
+          placeholder={target ? `To ${nameOf(target)}…` : "Type to everyone or “Writer, …”"}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          enterKeyHint="send"
+        />
+        <button className="grid size-10 place-items-center rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40" disabled={!typed.trim() || !!thinking} aria-label="Send">
+          <Send size={16} />
+        </button>
+      </form>
+      <footer className="flex shrink-0 items-center justify-center gap-2 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2.5 md:gap-2.5 md:border-t md:border-white/10 md:px-4 md:py-3">
         <button className={`${ctrl} ${listening ? "bg-red-500 hover:bg-red-400" : "bg-white/10 hover:bg-white/20"} ${listening ? "ring-4 ring-red-500/30" : ""}`} onClick={() => talk(null)} disabled={!reports || !!thinking} aria-label={listening ? "Stop talking" : "Talk"} title={listening ? ("Stop") : "Talk (interrupts the speaker)"}>
           {listening ? <Mic size={18} /> : <MicOff size={18} />}
         </button>
@@ -394,12 +427,12 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
           <MessageSquare size={18} />
         </button>
         {!ended && (
-          <button className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white/10 px-4 text-[15px] font-medium hover:bg-white/20 disabled:opacity-40" onClick={next} disabled={!reports || !!thinking || listening}>
-            {"Next"} <SkipForward size={15} />
+          <button className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-[15px] font-medium hover:bg-white/20 disabled:opacity-40 sm:px-4" onClick={next} disabled={!reports || !!thinking || listening} aria-label="Next">
+            <span className="hidden sm:inline">{"Next"}</span> <SkipForward size={16} />
           </button>
         )}
-        <button className="inline-flex h-11 items-center gap-1.5 rounded-full bg-red-600 px-4 text-[15px] font-medium hover:bg-red-500" onClick={leave}>
-          <PhoneOff size={16} /> {"Leave"}
+        <button className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-red-600 px-3.5 text-[15px] font-medium hover:bg-red-500 sm:px-4" onClick={leave} aria-label="Leave">
+          <PhoneOff size={16} /> <span className="hidden sm:inline">{"Leave"}</span>
         </button>
       </footer>
     </div>
