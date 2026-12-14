@@ -1,0 +1,1 @@
+ALTER TABLE "raw_items" ADD COLUMN "link_checked_at" timestamp with time zone;

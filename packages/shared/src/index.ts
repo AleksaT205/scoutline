@@ -15,3 +15,4 @@ export * from "./engagement.js";
 export * from "./scoring-rules.js";
 export * from "./scout-picks.js";
 export * from "./outcome-boost.js";
+export * from "./lead-expiry.js";

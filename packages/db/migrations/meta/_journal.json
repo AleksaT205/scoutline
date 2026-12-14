@@ -246,6 +246,13 @@
       "when": 1797289207923,
       "tag": "0034_famous_thundra",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797292265663,
+      "tag": "0035_redundant_dragon_man",
+      "breakpoints": true
     }
   ]
 }

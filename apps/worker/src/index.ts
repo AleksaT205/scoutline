@@ -7,6 +7,7 @@ import { CONNECTORS } from "./connectors/sources.js";
 import { aiConfigured } from "@radar/scoring";
 import { telegramConfigured } from "@radar/scoring";
 import { maybeLearn, maybePickToday } from "./pipeline/picks.js";
+import { checkLeadLinks, maybeExpireLeads } from "./pipeline/expire.js";
 import { clearRunRequest, ingest, lastSuccess, notifyNew, purgeExpired, registerSources, scorePending, sourceControls, backfillEngagement } from "./pipeline/run.js";
 import { githubConfigured, syncGithub } from "./pipeline/github.js";
 import { refreshRuntime } from "./runtime.js";
@@ -73,6 +74,9 @@ async function tick() {
     // Faza 24: Scout-ov dnevni izbor (posle popunjavanja vrste angažmana, da stalni poslovi sigurno ne uđu)
     await maybeLearn(db).catch((e) => console.warn("[learn]", (e as Error).message));
     if (engagementDone) await maybePickToday(db).catch((e) => console.warn("[scout]", (e as Error).message));
+    // Oglasi koji više ne važe: rok prošao / star bez roka (dnevno), link više ne postoji (po malo u svakom krugu)
+    await maybeExpireLeads(db).catch((e) => console.warn("[expire]", (e as Error).message));
+    await checkLeadLinks(db).catch((e) => console.warn("[expire]", (e as Error).message));
     await notifyNew(db);
     await purgeExpired(db);
     // Delivery: PR-ovi → status taskova (na 5 min)

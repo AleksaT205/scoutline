@@ -49,6 +49,7 @@ export const rawItems = pgTable(
     countryHint: text("country_hint"),
     payload: jsonb("payload"),
     titleKey: text("title_key"), // normalizovan naslov — isti oglas iz drugog izvora (duplikat)
+    linkCheckedAt: timestamp("link_checked_at", { withTimezone: true }), // kad je poslednji put provereno da oglas još postoji
     ...timestamps,
   },
   (t) => [uniqueIndex("raw_items_url_hash_idx").on(t.urlHash), index("raw_items_source_idx").on(t.sourceId), index("raw_items_title_key_idx").on(t.titleKey)],
