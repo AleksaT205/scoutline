@@ -6,7 +6,7 @@ import { teamFetch } from "../lib/team";
 import { Badge, Card, Segmented, btnPrimary, btnSm, btnSmPrimary, field } from "../lib/ui";
 import { VoiceButton } from "../lib/voice";
 import { MeetingRoom } from "./MeetingRoom";
-import { speakAs } from "../lib/speech";
+import { VOICE_SPEEDS, getVoiceSpeed, setVoiceSpeed, speakAs, stopSpeaking } from "../lib/speech";
 import { speechText } from "@radar/shared";
 
 /**
@@ -45,7 +45,6 @@ const loadLang = (): Lang => {
   }
 };
 
-const stopSpeaking = () => window.speechSynthesis?.cancel();
 
 /** Boje su ovde (a ne u @radar/shared) da bi ih Tailwind video pri pravljenju CSS-a. */
 const COLOR: Record<string, string> = { scout: "bg-sky-500", qualifier: "bg-amber-500", writer: "bg-violet-500", inbox: "bg-emerald-500", meetings: "bg-rose-500", pm: "bg-slate-500" };
@@ -248,6 +247,7 @@ export function AgentsPage() {
   const [lang, setLangState] = useState<Lang>(loadLang);
   const [voice, setVoice] = useState(false);
   // Link sa Today stranice (#/agents?meeting=1) odmah otvara jutarnji sastanak
+  const [speed, setSpeed] = useState(getVoiceSpeed);
   const [standup, setStandup] = useState(() => getHashParam("meeting") === "1");
   useEffect(() => {
     if (getHashParam("meeting")) setHashParam("meeting", null);
@@ -279,8 +279,20 @@ export function AgentsPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[13px] text-muted">Agents speak</span>
             <Segmented value={lang} onChange={setLang} options={[["sr", "Serbian"], ["en", "English"]]} />
-            <button className={btnSm} onClick={() => (stopSpeaking(), setVoice((v) => !v))} title={voice ? "Answers are read aloud" : "Read answers aloud"}>
-              {voice ? <Volume2 size={12} /> : <VolumeX size={12} />}
+            <button className={btnSm} onClick={() => (stopSpeaking(), setVoice((v) => !v))} title={voice ? "Answers are read aloud" : "Read answers aloud"} aria-label={voice ? "Stop reading answers aloud" : "Read answers aloud"}>
+              {voice ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            </button>
+            <button
+              className={`${btnSm} num`}
+              onClick={() => {
+                const next = VOICE_SPEEDS[(VOICE_SPEEDS.indexOf(speed as (typeof VOICE_SPEEDS)[number]) + 1) % VOICE_SPEEDS.length]!;
+                setVoiceSpeed(next);
+                setSpeed(next);
+              }}
+              title="Speaking speed"
+              aria-label={`Speaking speed ${speed}×`}
+            >
+              {speed}×
             </button>
             {canEdit(user) && (
               <button className={btnPrimary} onClick={() => setStandup(true)}>

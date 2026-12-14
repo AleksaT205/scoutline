@@ -3,7 +3,7 @@ import { Captions, Hand, Loader2, MessageSquare, Mic, MicOff, PhoneOff, Send, Sk
 import { cyrToLat, routeMeetingMessage, speechText, type AgentId, type StandupReport } from "@radar/shared";
 import { API_URL } from "../lib/api";
 import { authHeaders, teamFetch } from "../lib/team";
-import { loadVoices, speakAs, voiceQuality } from "../lib/speech";
+import { loadVoices, speakAs, stopSpeaking, voiceQuality } from "../lib/speech";
 import { useVoice } from "../lib/voice";
 
 /**
@@ -125,7 +125,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   function stopAudio() {
     audio.current?.pause();
     audio.current = null;
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
   }
   const interrupt = () => {
     run.current++;
