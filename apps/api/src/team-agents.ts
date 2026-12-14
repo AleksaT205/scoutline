@@ -7,7 +7,7 @@ import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne
 import {
   contactMarks, contactSearches, issues, leadEvents, leads, meetings, outreachMessages, outreachReplies, projects, rawItems, standups, teamAgentMessages, teamAgents, type Db,
 } from "@radar/db";
-import { TEAM_AGENTS, TEAM_AGENT_IDS, agentSsml, handoffLine, routeMeetingMessage, teamAgentDef, standupReports, type AgentId, type StandupFacts } from "@radar/shared";
+import { TEAM_AGENTS, TEAM_AGENT_IDS, agentSsml, handoffLine, routeMeetingMessage, speechText, teamAgentDef, standupReports, type AgentId, type StandupFacts } from "@radar/shared";
 import { cleanDomain, leadDomain, looksLikeDomain } from "@radar/contacts";
 import { consentWarning, isOptedOut, optOutSet } from "@radar/outreach";
 import { callFree } from "./assistant.js";
@@ -490,27 +490,69 @@ async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lan
   return { message: saved };
 }
 
-// ── Glas agenata (Azure Speech; bez ključa web koristi glas pregledača) ───────
-type VoiceCfg = { region?: string; key?: Secret };
-async function voiceConfig(db: Db): Promise<{ key: string; region: string } | null> {
+// ── Glas agenata: ElevenLabs ili Azure Speech na serveru (isti glas za sve korisnike); bez ključa glas pregledača ──
+type VoiceCfg = { provider?: "elevenlabs" | "azure"; region?: string; key?: Secret; model?: string; voices?: Partial<Record<AgentId, string>> };
+type Voice = { provider: "elevenlabs"; key: string; model: string; voices: Partial<Record<AgentId, string>> } | { provider: "azure"; key: string; region: string };
+const EL_MODEL = "eleven_v4_turbo"; // podržava srpski; pola kredita po znaku
+const EL_API = "https://api.elevenlabs.io";
+/** Kojim redom agenti dobijaju glasove: naizmenično muški i ženski kad servis navodi pol glasa. */
+const VOICE_GENDER: Record<AgentId, "male" | "female"> = { scout: "male", qualifier: "female", writer: "male", inbox: "female", meetings: "female", pm: "male" };
+
+async function voiceConfig(db: Db): Promise<Voice | null> {
   const [row] = await db.select().from(settings).where(eq(settings.key, "agent_voice")).limit(1);
   const v = (row?.value ?? {}) as VoiceCfg;
-  const key = decryptSecret(v.key) ?? process.env.AZURE_SPEECH_KEY ?? "";
+  const saved = decryptSecret(v.key);
+  if (v.provider !== "azure") {
+    const key = (v.provider === "elevenlabs" ? saved : null) ?? process.env.ELEVENLABS_API_KEY ?? "";
+    if (key) return { provider: "elevenlabs", key, model: v.model || process.env.ELEVENLABS_MODEL || EL_MODEL, voices: v.voices ?? {} };
+  }
+  const key = (v.provider === "azure" ? saved : null) ?? process.env.AZURE_SPEECH_KEY ?? "";
   const region = v.region || process.env.AZURE_SPEECH_REGION || "";
-  return key && /^[a-z0-9]+$/.test(region) ? { key, region } : null;
+  return key && /^[a-z0-9]+$/.test(region) ? { provider: "azure", key, region } : null;
 }
+
+/** Glasovi sa ElevenLabs naloga → po jedan svakom agentu (po polu kad je naveden, inače redom). */
+async function pickElevenVoices(key: string): Promise<Partial<Record<AgentId, string>>> {
+  const res = await fetch(`${EL_API}/v2/voices?page_size=100`, { headers: { "xi-api-key": key }, signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`ElevenLabs returned HTTP ${res.status} for the voice list`);
+  const list = (((await res.json()) as { voices?: Array<{ voice_id?: string; labels?: { gender?: string } }> }).voices ?? []).filter((v) => v.voice_id);
+  if (!list.length) throw new Error("The ElevenLabs account has no voices");
+  const pool = { male: list.filter((v) => v.labels?.gender === "male"), female: list.filter((v) => v.labels?.gender === "female") };
+  const used = new Set<string>();
+  const out: Partial<Record<AgentId, string>> = {};
+  for (const id of TEAM_AGENT_IDS) {
+    const pick = pool[VOICE_GENDER[id]].find((v) => !used.has(v.voice_id!)) ?? list.find((v) => !used.has(v.voice_id!)) ?? list[0]!;
+    used.add(pick.voice_id!);
+    out[id] = pick.voice_id!;
+  }
+  return out;
+}
+
 const ttsCache = new Map<string, Buffer>();
-async function synthesize(cfg: { key: string; region: string }, ssml: string): Promise<Buffer> {
-  const id = createHash("sha256").update(ssml).digest("hex");
+async function synthesize(cfg: Voice, agentId: AgentId, text: string, lang: "en" | "sr"): Promise<Buffer> {
+  const clean = cfg.provider === "azure" ? agentSsml(agentId, text, lang) : speechText(text, "en"); // ElevenLabs sam izgovara engleske reči u srpskoj rečenici
+  const id = createHash("sha256").update(`${cfg.provider}:${agentId}:${lang}:${clean}`).digest("hex");
   const hit = ttsCache.get(id);
   if (hit) return hit;
-  const res = await fetch(`https://${cfg.region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-    method: "POST",
-    headers: { "Ocp-Apim-Subscription-Key": cfg.key, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3", "User-Agent": "scoutline" },
-    body: ssml,
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!res.ok) throw new Error(`Speech service returned HTTP ${res.status}`);
+  let res: Response;
+  if (cfg.provider === "azure") {
+    res = await fetch(`https://${cfg.region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+      method: "POST",
+      headers: { "Ocp-Apim-Subscription-Key": cfg.key, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3", "User-Agent": "scoutline" },
+      body: clean,
+      signal: AbortSignal.timeout(20_000),
+    });
+  } else {
+    const voice = cfg.voices[agentId] ?? Object.values(cfg.voices)[0];
+    if (!voice) throw new Error("No ElevenLabs voice is assigned — save the key again in Agents → Voice");
+    res = await fetch(`${EL_API}/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_64`, {
+      method: "POST",
+      headers: { "xi-api-key": cfg.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ text: clean, model_id: cfg.model, language_code: lang }),
+      signal: AbortSignal.timeout(30_000),
+    });
+  }
+  if (!res.ok) throw new Error(`Speech service returned HTTP ${res.status}${res.status === 401 ? " (key rejected)" : res.status === 429 ? " (monthly limit reached)" : ""}`);
   const audio = Buffer.from(await res.arrayBuffer());
   if (ttsCache.size > 200) ttsCache.delete(ttsCache.keys().next().value!);
   ttsCache.set(id, audio);
@@ -535,7 +577,7 @@ export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "me
     const auth = await claudeCodeTokenFor(db, actorOf(c).id);
     return c.json({
       claude: auth ? auth.owner : null,
-      voice: (await voiceConfig(db)) ? "azure" : "browser",
+      voice: (await voiceConfig(db))?.provider ?? "browser",
       agents: TEAM_AGENTS.map((d) => {
         const s = cfg.find((x) => x.id === d.id);
         const u = usage.find((x) => x.agentId === d.id);
@@ -629,21 +671,29 @@ export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "me
 
   // Glas: podešavanje (vlasnik) i sinteza govora za jednog agenta
   app.put("/agents/voice", a.require("owner"), async (c) => {
-    const b = (await c.req.json().catch(() => ({}))) as { key?: string | null; region?: string };
+    const b = (await c.req.json().catch(() => ({}))) as { provider?: string; key?: string | null; region?: string; model?: string };
     const db = getDb();
     const [row] = await db.select().from(settings).where(eq(settings.key, "agent_voice")).limit(1);
     const value: VoiceCfg = { ...((row?.value ?? {}) as VoiceCfg) };
+    if (b.provider === "elevenlabs" || b.provider === "azure") value.provider = b.provider;
     if (typeof b.region === "string") value.region = b.region.trim().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40);
+    if (typeof b.model === "string") value.model = b.model.trim().replace(/[^a-z0-9_.-]/gi, "").slice(0, 60) || undefined;
     if (b.key === null) delete value.key;
     else if (b.key) value.key = encryptSecret(b.key.trim());
-    await db.insert(settings).values({ key: "agent_voice", value }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
-    const cfg = await voiceConfig(db);
-    if (!cfg) return c.json({ ok: true, voice: "browser" });
+    const save = () => db.insert(settings).values({ key: "agent_voice", value }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
+    await save();
     try {
-      await synthesize(cfg, agentSsml("scout", "Test.", "sr"));
-      return c.json({ ok: true, voice: "azure" });
+      let cfg = await voiceConfig(db);
+      if (!cfg) return c.json({ ok: true, voice: "browser" });
+      if (cfg.provider === "elevenlabs") {
+        value.voices = await pickElevenVoices(cfg.key);
+        await save();
+        cfg = { ...cfg, voices: value.voices };
+      }
+      await synthesize(cfg, "scout", "Test.", "sr");
+      return c.json({ ok: true, voice: cfg.provider });
     } catch (e) {
-      return c.json({ error: `Saved, but the speech service did not accept it: ${(e as Error).message}. Check the key and region.` }, 502);
+      return c.json({ error: `Saved, but the speech service did not accept it: ${(e as Error).message}.` }, 502);
     }
   });
 
@@ -654,7 +704,7 @@ export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "me
     const cfg = await voiceConfig(getDb());
     if (!cfg) return c.json({ error: "No speech service is set up.", code: "no_voice" }, 404);
     try {
-      const audio = await synthesize(cfg, agentSsml(b.agentId as AgentId, text, b.lang === "sr" ? "sr" : "en"));
+      const audio = await synthesize(cfg, b.agentId as AgentId, text, b.lang === "sr" ? "sr" : "en");
       return c.body(new Uint8Array(audio), 200, { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=3600" });
     } catch (e) {
       return c.json({ error: (e as Error).message }, 502);

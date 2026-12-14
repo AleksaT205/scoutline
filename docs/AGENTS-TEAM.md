@@ -61,11 +61,18 @@ Prekidač **Agents speak: Serbian / English** određuje samo jezik kojim agenti 
 
 ### Glas
 
-- **Azure Speech** (Agents → Voice, samo vlasnik): srpski neuronski glasovi za latinicu `sr-Latn-RS-NicholasNeural` i
-  `sr-Latn-RS-SophieNeural`. Postoje samo ta dva, pa se agenti razlikuju i visinom i brzinom glasa. Na engleskom svaki
-  agent ima svoj glas. Ključ se čuva šifrovano (ili `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` na serveru). Zvuk se pravi
-  na serveru (`POST /agents/tts`) i kešira.
-- **Bez ključa** radi glas pregledača (na srpskom je slab ili ga nema), a u zaglavlju sastanka piše „browser voice“.
+Zvuk se pravi **na serveru** (`POST /agents/tts`) i kešira, pa svako ko koristi aplikaciju čuje iste glasove, bez
+instalacije kod sebe. Podešava vlasnik na Agents → **Voice**:
+
+- **ElevenLabs** (preporučeno, najprirodniji glas, srpski i engleski): model `eleven_v4_turbo` (podržava srpski, pola
+  kredita po znaku; menja se preko `ELEVENLABS_MODEL`). Pri čuvanju ključa Scoutline čita glasove sa naloga i dodeljuje
+  po jedan svakom agentu (naizmenično muški i ženski). Besplatan nivo ima 10k kredita mesečno; za poslovnu upotrebu
+  ElevenLabs traži plaćeni plan (Starter, sa komercijalnom licencom). Ključ može i kao `ELEVENLABS_API_KEY`.
+- **Azure Speech**: `sr-Latn-RS-NicholasNeural` i `SophieNeural` (razlika među agentima visinom i brzinom); na engleskom
+  svaki agent ima svoj glas. Ključ i region, ili `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION`.
+- **Bez ključa** radi glas pregledača (na srpskom slab), a u zaglavlju sastanka piše „browser voice“.
+
+Probano i odbačeno: Piper (lokalni besplatan glas) — jedini „srpski“ model je učen na lužičkosrpskom i zvuči loše.
 
 ## Kod
 
@@ -78,5 +85,5 @@ Prekidač **Agents speak: Serbian / English** određuje samo jezik kojim agenti 
 
 Provereno lokalno: testovi (usmeravanje poruka, predaja reči, SSML), izveštaj na pravim lokalnim podacima, ceo sastanak
 u pregledaču (ulazak, redosled, prsten govornika, titlovi, transkript, podignuta ruka, pitanje upućeno agentu po imenu).
-**Nije provereno:** razgovor preko Agent SDK-a sa alatima (lokalno nema Claude Code tokena), Azure glas (nema ključa),
+**Nije provereno:** razgovor preko Agent SDK-a sa alatima (lokalno nema Claude Code tokena), ElevenLabs i Azure glas (nema ključa),
 zvuk i mikrofon (pregledač u Claude aplikaciji ih nema) i Docker slika sa Agent SDK-om.

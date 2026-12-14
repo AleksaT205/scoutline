@@ -199,9 +199,10 @@ function AgentSettings({ agent, onSaved }: { agent: Agent; onSaved: () => void }
   );
 }
 
-/** Glas agenata: Azure Speech (srpski neuronski glasovi); bez ključa ostaje glas pregledača. */
+/** Glas agenata: ElevenLabs ili Azure Speech na serveru; bez ključa ostaje glas pregledača. */
 function VoiceSettings({ voice, onSaved }: { voice: string; onSaved: () => void }) {
   const [open, setOpen] = useState(false);
+  const [provider, setProvider] = useState<"elevenlabs" | "azure">(voice === "azure" ? "azure" : "elevenlabs");
   const [key, setKey] = useState("");
   const [region, setRegion] = useState("westeurope");
   const [msg, setMsg] = useState<string | null>(null);
@@ -210,8 +211,8 @@ function VoiceSettings({ voice, onSaved }: { voice: string; onSaved: () => void 
     setBusy(true);
     setMsg(null);
     try {
-      const r = await teamFetch<{ voice: string }>("/agents/voice", { method: "PUT", body: JSON.stringify({ key: key || undefined, region }) });
-      setMsg(r.voice === "azure" ? "Connected — agents now speak with neural voices." : "Saved, but no key yet: the browser voice is used.");
+      const r = await teamFetch<{ voice: string }>("/agents/voice", { method: "PUT", body: JSON.stringify({ provider, key: key || undefined, region: provider === "azure" ? region : undefined }) });
+      setMsg(r.voice === "browser" ? "Saved, but no key yet: the browser voice is used." : "Connected — every agent now has its own natural voice.");
       setKey("");
       onSaved();
     } catch (e) {
@@ -220,23 +221,26 @@ function VoiceSettings({ voice, onSaved }: { voice: string; onSaved: () => void 
       setBusy(false);
     }
   };
+  const label = voice === "elevenlabs" ? "natural (ElevenLabs)" : voice === "azure" ? "neural (Azure)" : "browser";
   if (!open)
     return (
       <button className={btnSm} onClick={() => setOpen(true)}>
-        <Volume2 size={12} /> Voice: {voice === "azure" ? "neural (Azure)" : "browser"}
+        <Volume2 size={12} /> Voice: {label}
       </button>
     );
   return (
     <div className="mt-2 w-full space-y-2 rounded-lg border border-line bg-bg p-3 text-[12px]">
+      <Segmented value={provider} onChange={setProvider} options={[["elevenlabs", "ElevenLabs"], ["azure", "Azure Speech"]]} />
       <p className="text-muted">
-        For natural Serbian speech, connect Azure Speech (voices sr-Latn-RS Nicholas and Sophie; it has a free monthly tier). Create a Speech resource in the Azure portal and paste its key and
-        region. Without it, the browser&apos;s own voice is used.
+        {provider === "elevenlabs"
+          ? "The most natural voices, in Serbian and English. Create a free account at elevenlabs.io (10k credits a month), open Developers → API keys and paste a key here. Voices are picked from your account, one per agent. The audio is made on the server, so everyone using Scoutline hears the same voices."
+          : "Serbian neural voices (sr-Latn-RS Nicholas and Sophie). Needs an Azure Speech resource: paste its key and region."}
       </p>
       <div className="flex flex-wrap gap-2">
-        <input className={`${field} h-[30px] max-w-[280px]`} type="password" placeholder="Speech resource key" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="new-password" />
-        <input className={`${field} h-[30px] w-[140px]`} placeholder="Region, e.g. westeurope" value={region} onChange={(e) => setRegion(e.target.value)} />
+        <input className={`${field} h-[30px] max-w-[280px]`} type="password" placeholder="API key" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="new-password" />
+        {provider === "azure" && <input className={`${field} h-[30px] w-[140px]`} placeholder="Region, e.g. westeurope" value={region} onChange={(e) => setRegion(e.target.value)} />}
         <button className={btnSmPrimary} disabled={busy} onClick={() => void save()}>
-          Save & test
+          {busy ? "Testing…" : "Save & test"}
         </button>
         <button className={btnSm} onClick={() => setOpen(false)}>
           Close
@@ -342,7 +346,7 @@ export function AgentsPage() {
           </div>
         )}
       </div>
-      {standup && <MeetingRoom agents={data.agents.filter((a) => a.enabled)} lang={lang} serverVoice={data.voice === "azure"} userName={user?.name ?? "You"} onClose={() => (setStandup(false), setN((x) => x + 1))} />}
+      {standup && <MeetingRoom agents={data.agents.filter((a) => a.enabled)} lang={lang} serverVoice={data.voice !== "browser"} userName={user?.name ?? "You"} onClose={() => (setStandup(false), setN((x) => x + 1))} />}
     </div>
   );
 }
