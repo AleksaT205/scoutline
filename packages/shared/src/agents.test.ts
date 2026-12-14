@@ -58,7 +58,9 @@ describe("sastanak uživo", () => {
     expect(routeMeetingMessage("Može, uradi to", "qualifier")).toBe("qualifier");
     expect(routeMeetingMessage("Hajde da napišemo poruku za onu firmu iz Ciriha što traži React tim", "scout")).toBe("writer");
     expect(routeMeetingMessage("Koji projekti kasne ove nedelje i ko radi na njima sada?", "scout")).toBe("pm");
-    expect(routeMeetingMessage("Pišče, napiši", "scout", ["scout", "pm"])).toBe("scout"); // pauziran agent ne dobija reč
+    expect(routeMeetingMessage("Pišče, napiši", "scout", ["scout", "pm"])).toBe("scout");
+    expect(routeMeetingMessage("Dobro, a ima li nešto iz Švajcarske što nije tender za nas?", "qualifier")).toBe("qualifier"); // nastavak razgovora
+    expect(routeMeetingMessage("Nađi mi firme iz Ciriha koje traže React programere", null)).toBe("scout"); // pauziran agent ne dobija reč
   });
   it("predaja reči i SSML sa srpskim glasom", () => {
     const r = standupReports(facts, "sr");
@@ -76,12 +78,13 @@ describe("sastanak uživo", () => {
   });
 });
 
-import { latToCyr } from "./agents.js";
+import { cyrToLat, latToCyr } from "./agents.js";
 
 describe("ćirilica za izgovor", () => {
   it("preslovljava digrafe, kvačice i velika slova", () => {
     expect(latToCyr("Od juče imamo 5 lidova. Proverivaču, ti nastavljaš.")).toBe("Од јуче имамо 5 лидова. Проверивачу, ти настављаш.");
     expect(latToCyr("Njegoš, Ljubljana, džem, Đorđe, šuma, žaba, ćup")).toBe("Његош, Љубљана, џем, Ђорђе, шума, жаба, ћуп");
     expect(latToCyr("Zühlke i Riksarkivet")).toBe("Зихлке и Риксаркивет");
+    expect(cyrToLat("Ајде, нађи ми најбоље лидове. Љубав, Његош, џем, Ђорђе.")).toBe("Ajde, nađi mi najbolje lidove. Ljubav, Njegoš, džem, Đorđe.");
   });
 });

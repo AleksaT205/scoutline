@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Captions, Hand, Loader2, MessageSquare, Mic, MicOff, PhoneOff, Send, SkipForward, Volume2, VolumeX } from "lucide-react";
-import { routeMeetingMessage, speechText, type AgentId, type StandupReport } from "@radar/shared";
+import { cyrToLat, routeMeetingMessage, speechText, type AgentId, type StandupReport } from "@radar/shared";
 import { API_URL } from "../lib/api";
 import { authHeaders, teamFetch } from "../lib/team";
 import { loadVoices, speakAs, voiceQuality } from "../lib/speech";
@@ -98,6 +98,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   const soundRef = useRef(true);
   const serverOk = useRef(serverVoice);
   const iRef = useRef(-1);
+  const lastAgent = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const voice = useVoice(heard, setHeard);
   const [quality, setQuality] = useState<"natural" | "basic" | "none">("basic");
@@ -135,6 +136,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   /** Agent izgovara rečenicu: pločica svetli, titl ide, zvuk sa servera ili iz pregledača. */
   async function say(agentId: string, text: string, actions?: string[]) {
     const my = run.current;
+    lastAgent.current = agentId;
     setSpeaker(agentId);
     setCaption({ name: nameOf(agentId), text });
     setLines((x) => [...x, { who: agentId, name: nameOf(agentId), text, actions }]);
@@ -214,14 +216,14 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
 
   /** Ono što kažeš ide agentu kome je upućeno; odgovor se izgovara. */
   async function send(text: string) {
-    const t = text.trim();
+    const t = cyrToLat(text).trim(); // prepoznavanje govora za srpski vraća ćirilicu
     if (!t || !standupId) return;
     interrupt();
     const my = run.current;
     setHeard("");
     setTyped("");
     setWaiting(false);
-    const current = (reports?.[Math.max(0, iRef.current)]?.agentId ?? null) as AgentId | null;
+    const current = (lastAgent.current ?? reports?.[Math.max(0, iRef.current)]?.agentId ?? null) as AgentId | null; // onaj ko je poslednji govorio
     const enabled = agents.map((a) => a.id as AgentId);
     const guess = target ?? routeMeetingMessage(t, current, enabled);
     setLines((x) => [...x, { who: "you", name: userName, text: t }]);
@@ -324,7 +326,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
           {captionsOn && (listening || caption) && (
             <div className="pointer-events-none mx-auto mt-3 max-w-[860px] rounded-lg bg-black/70 px-4 py-2 text-center text-[15px] leading-snug" aria-live="polite">
               <span className="font-semibold text-white/70">{listening ? userName : caption!.name}: </span>
-              {listening ? heard || ("listening…") : caption!.text}
+              {listening ? cyrToLat(heard) || "listening…" : caption!.text}
             </div>
           )}
           {waiting && !listening && !thinking && (
@@ -345,9 +347,10 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
                   <span className={`mr-1.5 inline-block size-2 rounded-full ${COLOR[l.who] ?? "bg-white"}`} />
                   <span className="font-semibold">{l.name}</span>
                   <p className="text-white/80">{l.text}</p>
-                  {l.actions?.map((a, j) => (
+                  {l.actions?.slice(0, 3).map((a, j) => (
                     <p key={j} className="mt-0.5 text-[11px] text-emerald-300">✓ {a}</p>
                   ))}
+                  {(l.actions?.length ?? 0) > 3 && <p className="mt-0.5 text-[11px] text-emerald-300/70">+ {l.actions!.length - 3} more steps</p>}
                 </div>
               ))}
               {thinking && <p className="text-white/50">{nameOf(thinking)} {"is thinking…"}</p>}

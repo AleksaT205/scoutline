@@ -168,8 +168,11 @@ export function routeMeetingMessage(text: string, current: AgentId | null, enabl
   const ok = (id: AgentId) => enabled.includes(id);
   for (const id of TEAM_AGENT_IDS) if (ok(id) && MENTIONS[id].test(text)) return id;
   if (current && ok(current) && text.trim().split(/\s+/).length <= 6) return current; // kratak odgovor („da“, „može, uradi“) ide onome ko je pitao
+  // Jasno tuđa tema (poruke, odgovori, projekti…) ide tom agentu; opšta pitanja o leadovima ostaju kod onoga sa kim pričaš
+  for (const [id, rx] of TOPICS) if (id !== "scout" && id !== current && ok(id) && rx.test(text)) return id;
+  if (current && ok(current)) return current;
   for (const [id, rx] of TOPICS) if (ok(id) && rx.test(text)) return id;
-  return current && ok(current) ? current : (enabled[0] ?? "scout");
+  return enabled[0] ?? "scout";
 }
 
 /** Rečenica kojom agent predaje reč sledećem (da sastanak teče kao razgovor). */
@@ -243,6 +246,19 @@ export function latToCyr(text: string): string {
     const low = ch.toLowerCase();
     const c = CYR[low];
     out += c === undefined ? ch : ch !== low ? c.charAt(0).toUpperCase() + c.slice(1) : c;
+  }
+  return out;
+}
+
+const LAT: Record<string, string> = { љ: "lj", њ: "nj", џ: "dž", ...Object.fromEntries(Object.entries(CYR).filter(([k]) => !"qwxyüöäß".includes(k)).map(([lat, cyr]) => [cyr, lat])) };
+
+/** Srpska ćirilica → latinica (prepoznavanje govora u pregledaču vraća ćirilicu). Čuva velika slova. */
+export function cyrToLat(text: string): string {
+  let out = "";
+  for (const ch of text) {
+    const low = ch.toLowerCase();
+    const l = LAT[low];
+    out += l === undefined ? ch : ch !== low ? l.charAt(0).toUpperCase() + l.slice(1) : l;
   }
   return out;
 }

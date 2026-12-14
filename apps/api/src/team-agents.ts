@@ -106,7 +106,7 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
   search_leads: {
     def: {
       name: "search_leads",
-      description: "Search Scoutline leads. Filter by text (company or title), minimum score, status and age. Returns up to 15 leads with id, title, company, score, status and country.",
+      description: "Search Scoutline leads. Filter by text (company or title), minimum score, status and age. Filter by country codes and lead type too. Returns up to 15 leads with id, title, company, score, status, country, type and budget, best score first.",
       input_schema: {
         type: "object",
         properties: {
@@ -114,6 +114,8 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
           minScore: { type: "integer", description: "0-100" },
           status: { type: "string", enum: ["new", "contacted", "replied", "meeting", "won", "lost"] },
           days: { type: "integer", description: "Only leads added in the last N days" },
+          countries: { type: "array", items: { type: "string" }, description: "ISO country codes, e.g. [\"CH\",\"DE\"]" },
+          type: { type: "string", enum: ["tender", "project", "intent", "hiring_signal"] },
         },
         additionalProperties: false,
       },
@@ -125,8 +127,11 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
       if (typeof i.minScore === "number") where.push(gte(leads.score, i.minScore));
       if (typeof i.status === "string") where.push(eq(leads.status, i.status as "new"));
       if (typeof i.days === "number") where.push(gte(leads.createdAt, new Date(Date.now() - Math.min(365, i.days) * DAY)));
+      const countries = Array.isArray(i.countries) ? i.countries.filter((x): x is string => typeof x === "string" && /^[a-z]{2}$/i.test(x)).map((x) => x.toUpperCase()) : [];
+      if (countries.length) where.push(inArray(leads.country, countries));
+      if (typeof i.type === "string") where.push(eq(leads.leadType, i.type as "tender"));
       const rows = await leadRow(db).where(and(...where)).orderBy(desc(leads.score)).limit(15);
-      return { result: rows, summary: `Searched leads${q ? ` for “${q}”` : ""} — ${rows.length} found` };
+      return { result: rows, summary: `Searched leads${q ? ` for “${q}”` : ""}${countries.length ? ` in ${countries.join(", ")}` : ""} — ${rows.length} found` };
     },
   },
   get_lead: {
@@ -349,6 +354,8 @@ const ZOD: Record<string, Record<string, z.ZodType>> = {
     minScore: z.number().int().min(0).max(100).optional(),
     status: z.enum(["new", "contacted", "replied", "meeting", "won", "lost"]).optional(),
     days: z.number().int().min(1).max(365).optional().describe("Only leads added in the last N days"),
+    countries: z.array(z.string()).optional().describe("ISO country codes, e.g. CH, DE, AT, RS"),
+    type: z.enum(["tender", "project", "intent", "hiring_signal"]).optional(),
   },
   get_lead: { leadId },
   find_contacts: { leadId },
@@ -404,7 +411,8 @@ async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lan
   const system = await systemPrompt(db, agentId, cfg?.instructions ?? null, lang);
   const def = teamAgentDef(agentId)!;
   // Isti Claude Code token kao Delivery: lični → firme → CLAUDE_CODE_OAUTH_TOKEN na serveru (pretplata, bez API ključa).
-  const auth = await claudeCodeTokenFor(db, actor.id);
+  // Lokalni razvoj: AGENTS_LOCAL_CLAUDE=1 koristi prijavu Claude Code-a na ovom računaru (bez tokena u bazi).
+  const auth = (await claudeCodeTokenFor(db, actor.id)) ?? (process.env.AGENTS_LOCAL_CLAUDE === "1" ? { token: "", owner: "local" as const } : null);
   let text = "";
   let model = "";
   let tokensIn = 0;
@@ -439,7 +447,7 @@ async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lan
       : transcript
         ? `Earlier conversation:\n${transcript}\n\nNew message from ${actor.name}:\n${message}`
         : message;
-    const env: Record<string, string | undefined> = { ...process.env, CLAUDE_CODE_OAUTH_TOKEN: auth.token };
+    const env: Record<string, string | undefined> = { ...process.env, ...(auth.token ? { CLAUDE_CODE_OAUTH_TOKEN: auth.token } : {}) };
     delete env.ANTHROPIC_API_KEY; // pretplata ima prednost samo kad API ključ nije postavljen
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 180_000);
@@ -576,7 +584,7 @@ export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "me
     const lastBy = new Map((last as unknown as Array<{ agent_id: string; content: string; created_at: string }>).map((r) => [r.agent_id, r]));
     const auth = await claudeCodeTokenFor(db, actorOf(c).id);
     return c.json({
-      claude: auth ? auth.owner : null,
+      claude: auth ? auth.owner : process.env.AGENTS_LOCAL_CLAUDE === "1" ? "local" : null,
       voice: (await voiceConfig(db))?.provider ?? "browser",
       agents: TEAM_AGENTS.map((d) => {
         const s = cfg.find((x) => x.id === d.id);
