@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Loader2, Plus, Search, Sparkles, Upload, UserRound, Wand2, X } from "lucide-react";
-import { SENIORITIES, SERVICE_CATEGORIES, fitLabel, parseSkills, type TalentMatch, type TalentProfile } from "@radar/shared";
+import { CANDIDATE_LABEL, SENIORITIES, SERVICE_CATEGORIES, fitLabel, parseSkills, type CandidateStatus, type TalentMatch, type TalentProfile } from "@radar/shared";
 import { useCached } from "../lib/cache";
 import { askConfirm } from "../lib/confirm";
 import { canEdit, useSessionUser } from "../lib/session";
@@ -8,7 +8,7 @@ import { API_URL } from "../lib/api";
 import { authHeaders, teamFetch } from "../lib/team";
 import { Segmented, btnGhost, btnPrimary, btnSecondary, btnSm, field, input } from "../lib/ui";
 import { CATEGORY_LABEL, ScoreRing, TypeBadge, flag } from "./ui";
-import { CvModal, type TailoredCv } from "./CvModal";
+import { CvModal, type CandidateRef, type TailoredCv } from "./CvModal";
 
 /**
  * Talent: ljudi za koje tražimo posao (tim i saradnici). Profil (veštine, nivo, dostupnost, cena), CV,
@@ -38,7 +38,7 @@ type Filter = "all" | "available" | "busy";
 export function TalentPage() {
   const user = useSessionUser();
   const editable = canEdit(user);
-  const q = useCached<{ people: TalentProfile[] }>(TALENT_KEY, { staleMs: 15_000 });
+  const q = useCached<{ people: Array<TalentProfile & { applications?: { total: number; interview: number; won: number } }> }>(TALENT_KEY, { staleMs: 15_000 });
   const people = q.data?.people ?? null;
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
@@ -125,6 +125,13 @@ export function TalentPage() {
                   {p.hoursPerWeek ? <span>{p.hoursPerWeek} h/week</span> : null}
                   {p.location ? <span className="truncate">{p.location}</span> : null}
                   {!p.active && <span>Not looking now</span>}
+                  {p.applications?.total ? (
+                    <span className="ml-auto whitespace-nowrap text-muted">
+                      {p.applications.total} {p.applications.total === 1 ? "application" : "applications"}
+                      {p.applications.interview ? ` · ${p.applications.interview} interview` : ""}
+                      {p.applications.won ? ` · ${p.applications.won} won` : ""}
+                    </span>
+                  ) : null}
                 </div>
               </button>
             </li>
@@ -142,7 +149,7 @@ export function TalentPage() {
           onSaved={(id) => {
             reload();
             if (id) {
-              setFirstTab("cv"); // novi čovek: odmah CV
+              setFirstTab("profile"); // novi čovek: CV je na vrhu profila
               setOpen(id);
             }
           }}
@@ -152,7 +159,7 @@ export function TalentPage() {
   );
 }
 
-type Tab = "profile" | "cv" | "leads" | "cvs";
+type Tab = "profile" | "opportunities" | "applications";
 
 function PersonPanel({ id, initialTab, editable, onClose, onSaved }: { id: string | null; initialTab: Tab; editable: boolean; onClose: () => void; onSaved: (id?: string) => void }) {
   const detail = useCached<{ person: TalentProfile; cvText: string }>(id ? `/talent/${id}` : null, { staleMs: 5_000 });
@@ -193,9 +200,8 @@ function PersonPanel({ id, initialTab, editable, onClose, onSaved }: { id: strin
             {(
               [
                 ["profile", "Profile"],
-                ["cv", "CV"],
-                ["leads", "Matching leads"],
-                ["cvs", "Tailored CVs"],
+                ["opportunities", "Opportunities"],
+                ["applications", "Applications"],
               ] as const
             ).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={`h-[36px] shrink-0 whitespace-nowrap rounded-md px-3 text-[15px] ${tab === k ? "bg-surface-2 font-medium text-fg ring-1 ring-line" : "text-muted hover:text-fg"}`}>
@@ -205,10 +211,11 @@ function PersonPanel({ id, initialTab, editable, onClose, onSaved }: { id: strin
           </div>
         )}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {/* Profil i CV zajedno: CV (otpremanje, „Fill profile“) na vrhu, pa polja profila */}
+          {id && tab === "profile" && person && <CvTab person={person} cvText={detail.data?.cvText ?? ""} editable={editable} onChanged={refresh} />}
           {(!id || tab === "profile") && (id && !person ? <Spinner /> : <ProfileForm person={person} editable={editable} onSaved={(p, created) => (created ? onSaved(p.id) : refresh())} onDeleted={() => (onSaved(), onClose())} />)}
-          {id && tab === "cv" && person && <CvTab person={person} cvText={detail.data?.cvText ?? ""} editable={editable} onChanged={refresh} />}
-          {id && tab === "leads" && person && <LeadsTab person={person} editable={editable} />}
-          {id && tab === "cvs" && person && <CvsTab person={person} />}
+          {id && tab === "opportunities" && person && <LeadsTab person={person} editable={editable} />}
+          {id && tab === "applications" && person && <ApplicationsTab person={person} />}
         </div>
       </div>
     </>
@@ -488,7 +495,7 @@ function CvTab({ person, cvText, editable, onChanged }: { person: TalentProfile;
             </button>
           )}
         </div>
-        <textarea className={`${field} min-h-[320px] py-2.5 leading-relaxed`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Upload a CV above, or paste its text here." disabled={!editable} />
+        <textarea className={`${field} min-h-[180px] py-2.5 leading-relaxed`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Upload a CV above, or paste its text here." disabled={!editable} />
       </div>
       {msg && <p className={`text-[15px] ${msg.ok ? "text-success" : "text-danger"}`}>{msg.text}</p>}
       {editable && (
@@ -506,7 +513,21 @@ type LeadHit = { id: string; title: string; company: string | null; country: str
 
 function LeadsTab({ person, editable }: { person: TalentProfile; editable: boolean }) {
   const q = useCached<{ leads: LeadHit[] }>(`/talent/${person.id}/leads`, { staleMs: 30_000 });
-  const [tailor, setTailor] = useState<LeadHit | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [made, setMade] = useState<{ lead: LeadHit; cv: TailoredCv; candidate: CandidateRef } | null>(null);
+  const prepare = async (l: LeadHit) => {
+    setBusy(l.id);
+    setErr(null);
+    try {
+      const r = await teamFetch<{ cv: TailoredCv; candidate: CandidateRef }>(`/leads/${l.id}/apply`, { method: "POST", body: JSON.stringify({ personId: person.id, lang: ["DE", "AT"].includes(l.country ?? "") ? "de" : "en" }) });
+      setMade({ lead: l, ...r });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
   if (!q.data) return <Spinner />;
   if (!q.data.leads.length)
     return <p className="px-5 py-10 text-center text-[15px] text-muted">{person.skills.length || person.categories.length ? "No open leads fit these skills right now." : "Add skills or kind of work in the profile to see matching leads."}</p>;
@@ -526,41 +547,51 @@ function LeadsTab({ person, editable }: { person: TalentProfile; editable: boole
               </div>
             </a>
             {editable && (
-              <button className={btnSm} onClick={() => setTailor(l)} title="Write a CV for this lead">
-                <Sparkles size={14} /> CV
+              <button className={btnSm} onClick={() => prepare(l)} disabled={!!busy} title="Write the CV and a cover message for this lead">
+                {busy === l.id ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {busy === l.id ? "Writing…" : "Prepare"}
               </button>
             )}
           </li>
         ))}
       </ul>
-      {tailor && <CvModal personId={person.id} personName={person.name} leadId={tailor.id} leadTitle={tailor.title} onClose={() => setTailor(null)} />}
+      {err && <p className="px-5 pb-4 text-[15px] text-danger">{err}</p>}
+      {made && <CvModal personId={person.id} personName={person.name} leadId={made.lead.id} leadTitle={made.lead.title} existing={made.cv} candidate={made.candidate} onClose={() => setMade(null)} />}
     </>
   );
 }
 
-function CvsTab({ person }: { person: TalentProfile }) {
-  const q = useCached<{ cvs: TailoredCv[] }>(`/talent/${person.id}/cvs`, { staleMs: 5_000 });
-  const [open, setOpen] = useState<TailoredCv | null>(null);
+type Application = { id: string; leadId: string; status: CandidateStatus; message: string | null; updatedAt: string; title: string; company: string | null; country: string | null; leadType: string | null; engagement: string | null; cv: TailoredCv | null };
+
+/** Za šta je čovek ponuđen (Faza 25): status prijave i CV za taj posao. */
+function ApplicationsTab({ person }: { person: TalentProfile }) {
+  const q = useCached<{ applications: Application[] }>(`/talent/${person.id}/applications`, { staleMs: 5_000 });
+  const [open, setOpen] = useState<Application | null>(null);
   if (!q.data) return <Spinner />;
-  if (!q.data.cvs.length) return <p className="px-5 py-10 text-center text-[15px] text-muted">No tailored CVs yet. Open “Matching leads” and press CV on a lead, or ask the Writer agent.</p>;
+  if (!q.data.applications.length) return <p className="px-5 py-10 text-center text-[15px] text-muted">No applications yet. Press Prepare on a lead in Opportunities, or use Who goes in a lead.</p>;
   return (
     <>
       <ul className="divide-y divide-line">
-        {q.data.cvs.map((c) => (
-          <li key={c.id}>
-            <button onClick={() => setOpen(c)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-surface-2">
-              <FileText size={18} className="shrink-0 text-muted" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{c.title ?? "Tailored CV"}</span>
-                <span className="block text-[13px] text-muted">
-                  {new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · {c.createdBy ?? "team"} · {(c.lang ?? "en").toUpperCase()}
-                </span>
+        {q.data.applications.map((a) => (
+          <li key={a.id} className="flex items-center gap-3 px-5 py-3">
+            <span className="min-w-0 flex-1">
+              <a href={`#/?lead=${a.leadId}`} className="flex min-w-0 items-center gap-1.5">
+                <TypeBadge type={(a.leadType ?? undefined) as never} engagement={a.engagement} />
+                <span className="truncate font-medium">{a.title}</span>
+              </a>
+              <span className="block truncate text-[13px] text-muted">
+                {flag(a.country)} {a.company ?? ""} · {new Date(a.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
               </span>
-            </button>
+            </span>
+            <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-0.5 text-[12px] font-medium text-muted">{CANDIDATE_LABEL[a.status]}</span>
+            {a.cv && (
+              <button className={btnSm} onClick={() => setOpen(a)}>
+                <FileText size={14} /> Open
+              </button>
+            )}
           </li>
         ))}
       </ul>
-      {open && <CvModal personId={person.id} personName={person.name} leadId={open.leadId} existing={open} onClose={() => setOpen(null)} onChanged={() => void q.reload()} />}
+      {open?.cv && <CvModal personId={person.id} personName={person.name} leadId={open.leadId} leadTitle={open.title} existing={open.cv} candidate={{ id: open.id, status: open.status, message: open.message }} onClose={() => setOpen(null)} onChanged={() => void q.reload()} />}
     </>
   );
 }

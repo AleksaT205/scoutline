@@ -5,6 +5,7 @@ import { SENIORITIES, SERVICE_CATEGORIES, TALENT_AVAILABILITY, matchTalent, pars
 import { aiText } from "./ai-text.js";
 import { cvText } from "./cv-text.js";
 import { loadOrganization } from "./workspace.js";
+import { applicationCounts, upsertCandidate } from "./candidates.js";
 
 /**
  * Talent: ljudi za koje tražimo posao — profil, dostupnost, CV (fajl + tekst), CV prilagođen leadu (AI),
@@ -164,7 +165,11 @@ export function talentRoutes(getDb: () => Db, a: { require: (r: "owner" | "membe
   const actor = (c: Context): Actor => (c.get("actor" as never) as Actor | undefined) ?? { id: null, name: "team" };
   const idOk = (c: Context, k = "id") => UUID.test(c.req.param(k) ?? "");
 
-  app.get("/talent", a.require("viewer"), async (c) => c.json({ people: (await listTalent(getDb())).map(toTalent) }));
+  app.get("/talent", a.require("viewer"), async (c) => {
+    const people = (await listTalent(getDb())).map(toTalent);
+    const counts = await applicationCounts(getDb(), people.map((p) => p.id));
+    return c.json({ people: people.map((p) => ({ ...p, applications: counts.get(p.id) ?? { total: 0, interview: 0, won: 0 } })) });
+  });
 
   app.post("/talent", a.require("member"), async (c) => {
     const input = profileInput(await c.req.json().catch(() => ({})));
@@ -280,7 +285,10 @@ export function talentRoutes(getDb: () => Db, a: { require: (r: "owner" | "membe
     if (!UUID.test(b.leadId ?? "")) return c.json({ error: "Pick a lead." }, 400);
     try {
       const r = await tailorCv(getDb(), actor(c), c.req.param("id")!, b.leadId!, b.lang === "de" ? "de" : b.lang === "sr" ? "sr" : "en");
-      return "error" in r ? c.json({ error: r.error }, 404) : c.json(r);
+      if ("error" in r) return c.json({ error: r.error }, 404);
+      // CV za lead znači prijavu: kandidat sa statusom „CV ready“ (Faza 25)
+      const candidate = await upsertCandidate(getDb(), b.leadId!, c.req.param("id")!, { status: "cv_ready", cvId: r.cv.id }, actor(c).name);
+      return c.json({ ...r, candidate });
     } catch (e) {
       return c.json({ error: `AI didn't answer right now — try again in a minute. (${(e as Error).message.slice(0, 120)})` }, 502);
     }

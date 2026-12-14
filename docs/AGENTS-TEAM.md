@@ -6,9 +6,9 @@
 
 | Agent | Posao | Alati (samo nad bazom Scoutline-a) |
 |---|---|---|
-| **Tragač** (Scout) | traži nove leadove i njihove kontakte | todays_picks, best_leads, search_leads, get_lead, find_contacts, add_lead_note, save_lead, list_talent, match_talent |
-| **Proverivač** (Qualifier) | proverava leadove, odbacuje slabe uz razlog | todays_picks, best_leads, search_leads, get_lead, add_lead_note, hide_lead, set_follow_up, save_lead, list_talent, match_talent |
-| **Pisac** (Writer) | piše prve poruke za odobrenje | todays_picks, best_leads, search_leads, get_lead, draft_outreach, list_outreach_queue, save_lead, list_talent, get_talent, match_talent, save_tailored_cv |
+| **Tragač** (Scout) | traži nove leadove i njihove kontakte | todays_picks, best_leads, search_leads, get_lead, find_contacts, add_lead_note, save_lead, list_talent, match_talent, propose_candidate |
+| **Proverivač** (Qualifier) | proverava leadove, odbacuje slabe uz razlog | todays_picks, best_leads, search_leads, get_lead, add_lead_note, hide_lead, set_follow_up, save_lead, list_talent, match_talent, propose_candidate |
+| **Pisac** (Writer) | piše prve poruke za odobrenje | todays_picks, best_leads, search_leads, get_lead, draft_outreach, list_outreach_queue, save_lead, list_talent, get_talent, match_talent, save_tailored_cv, prepare_application |
 | **Prijemni** (Inbox) | čita odgovore, predlaže sledeći korak | list_replies, get_lead, set_follow_up, add_lead_note, save_lead |
 | **Sastanci** (Meetings) | prati zaključke sa sastanaka i podsetnike | list_meetings, get_lead, set_follow_up, add_lead_note, save_lead |
 | **Vođa projekata** (Project lead) | prati projekte, rokove i zakasnele taskove | list_projects, list_overdue_tasks |

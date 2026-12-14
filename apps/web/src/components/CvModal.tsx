@@ -36,7 +36,7 @@ export function cvHtml(md: string): string {
   return out.join("\n");
 }
 
-function printCv(title: string, md: string) {
+export function printCv(title: string, md: string) {
   const w = window.open("", "_blank", "width=900,height=1100");
   if (!w) return false;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
@@ -49,9 +49,15 @@ function printCv(title: string, md: string) {
   return true;
 }
 
-export function CvModal({ personId, personName, leadId, leadTitle, existing, onClose, onChanged }: { personId: string; personName: string; leadId?: string | null; leadTitle?: string | null; existing?: TailoredCv | null; onClose: () => void; onChanged?: () => void }) {
+/** Prijava (Faza 25): čovek ponuđen za lead, sa propratnom porukom. */
+export type CandidateRef = { id: string; status: string; message: string | null };
+
+export function CvModal({ personId, personName, leadId, leadTitle, existing, candidate, onClose, onChanged }: { personId: string; personName: string; leadId?: string | null; leadTitle?: string | null; existing?: TailoredCv | null; candidate?: CandidateRef | null; onClose: () => void; onChanged?: () => void }) {
   const [cv, setCv] = useState<TailoredCv | null>(existing ?? null);
   const [text, setText] = useState(existing?.content ?? "");
+  const [cand, setCand] = useState<CandidateRef | null>(candidate ?? null);
+  const [message, setMessage] = useState(candidate?.message ?? "");
+  const [copiedMsg, setCopiedMsg] = useState(false);
   const [lang, setLang] = useState<Lang>("en");
   const [busy, setBusy] = useState<"write" | "save" | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -72,9 +78,12 @@ export function CvModal({ personId, personName, leadId, leadTitle, existing, onC
     setBusy("write");
     setErr(null);
     try {
-      const r = await teamFetch<{ cv: TailoredCv }>(`/talent/${personId}/tailor`, { method: "POST", body: JSON.stringify({ leadId, lang }) });
+      // CV i propratna poruka jednim pozivom (prijava za ovaj lead)
+      const r = await teamFetch<{ cv: TailoredCv; candidate: CandidateRef }>(`/leads/${leadId}/apply`, { method: "POST", body: JSON.stringify({ personId, lang }) });
       setCv(r.cv);
       setText(r.cv.content);
+      setCand(r.candidate);
+      setMessage(r.candidate.message ?? "");
       onChanged?.();
     } catch (e) {
       setErr((e as Error).message);
@@ -87,8 +96,14 @@ export function CvModal({ personId, personName, leadId, leadTitle, existing, onC
     setBusy("save");
     setErr(null);
     try {
-      const r = await teamFetch<{ cv: TailoredCv }>(`/talent/cvs/${cv.id}`, { method: "PATCH", body: JSON.stringify({ content: text }) });
-      setCv(r.cv);
+      if (text !== cv.content) {
+        const r = await teamFetch<{ cv: TailoredCv }>(`/talent/cvs/${cv.id}`, { method: "PATCH", body: JSON.stringify({ content: text }) });
+        setCv(r.cv);
+      }
+      if (cand && message !== (cand.message ?? "")) {
+        const r = await teamFetch<{ candidate: CandidateRef }>(`/candidates/${cand.id}`, { method: "PATCH", body: JSON.stringify({ message }) });
+        setCand(r.candidate);
+      }
       onChanged?.();
     } catch (e) {
       setErr((e as Error).message);
@@ -107,7 +122,12 @@ export function CvModal({ personId, personName, leadId, leadTitle, existing, onC
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
-  const dirty = !!cv && text !== cv.content;
+  const dirty = (!!cv && text !== cv.content) || (!!cand && message !== (cand.message ?? ""));
+  const copyMsg = async () => {
+    await navigator.clipboard.writeText(message);
+    setCopiedMsg(true);
+    setTimeout(() => setCopiedMsg(false), 1500);
+  };
   const title = cv?.title ?? `${personName}${leadTitle ? ` — ${leadTitle}` : ""}`;
 
   return (
@@ -129,7 +149,7 @@ export function CvModal({ personId, personName, leadId, leadTitle, existing, onC
               <span className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-accent-soft text-accent">
                 <Sparkles size={22} />
               </span>
-              <p className="mx-auto max-w-[440px] text-[15px] text-muted">AI rewrites {personName}'s CV for this lead: the most relevant skills and projects first, nothing invented.</p>
+              <p className="mx-auto max-w-[440px] text-[15px] text-muted">AI rewrites {personName}'s CV for this lead, with the most relevant skills and projects first and nothing invented, and writes a short cover message.</p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <Segmented value={lang} onChange={setLang} options={[["en", "English"], ["de", "German"], ["sr", "Serbian"]]} />
                 <button className={btnPrimary} onClick={write} disabled={!!busy || !leadId}>
@@ -139,7 +159,21 @@ export function CvModal({ personId, personName, leadId, leadTitle, existing, onC
               {busy === "write" && <p className="mt-3 text-[13px] text-faint">This takes up to a minute.</p>}
             </div>
           ) : (
-            <textarea value={text} onChange={(e) => setText(e.target.value)} className={`${field} min-h-[48dvh] py-2.5 font-[inherit] leading-relaxed`} aria-label="CV text" />
+            <>
+              {cand && (
+                <div className="mb-4">
+                  <div className="mb-1.5 flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-muted">Cover message</span>
+                    <button className="ml-auto inline-flex items-center gap-1 text-[13px] text-accent" onClick={copyMsg} disabled={!message.trim()}>
+                      {copiedMsg ? <Check size={13} /> : <Copy size={13} />} {copiedMsg ? "Copied" : "Copy message"}
+                    </button>
+                  </div>
+                  <textarea value={message} onChange={(e) => setMessage(e.target.value)} className={`${field} min-h-[120px] py-2.5 font-[inherit] leading-relaxed`} aria-label="Cover message" placeholder="A short message to send with the CV." />
+                </div>
+              )}
+              {cand && <div className="mb-1.5 text-[13px] font-medium text-muted">CV</div>}
+              <textarea value={text} onChange={(e) => setText(e.target.value)} className={`${field} min-h-[48dvh] py-2.5 font-[inherit] leading-relaxed`} aria-label="CV text" />
+            </>
           )}
           {err && <p className="mt-3 text-[15px] text-danger">{err}</p>}
         </div>

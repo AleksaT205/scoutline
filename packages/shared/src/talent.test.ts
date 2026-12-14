@@ -31,3 +31,12 @@ describe("talent matching", () => {
     expect(parseSkills("React, node.js; React\n TypeScript , x")).toEqual(["React", "node.js", "TypeScript"]);
   });
 });
+
+describe("prijave (Faza 25)", () => {
+  it("status prijave ide samo napred", async () => {
+    const { candidateRank, CANDIDATE_STATUSES } = await import("./talent");
+    expect(CANDIDATE_STATUSES.map(candidateRank)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(candidateRank("cv_ready")).toBeLessThan(candidateRank("sent"));
+    expect(candidateRank("nepoznato")).toBe(0);
+  });
+});

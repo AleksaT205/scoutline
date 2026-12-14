@@ -26,3 +26,34 @@ Stranica **Talent** (`#/talent`, meni Sales) čuva profile ljudi koje agencija n
 
 ## API
 `GET/POST /talent`, `GET/PATCH/DELETE /talent/:id`, `PUT/GET /talent/:id/cv`, `POST /talent/:id/autofill`, `GET /talent/:id/leads`, `GET /leads/:id/talent`, `POST /talent/:id/tailor`, `GET /talent/:id/cvs`, `PATCH/DELETE /talent/cvs/:cvId`.
+
+## Prijava jednim klikom (Faza 25)
+
+Lead i čovek se povezuju u **detalju leada**, u delu **Who goes**:
+- Gore stoji **najbolji slobodan čovek** iz Talenta, sa ocenom poklapanja i razlozima.
+- **Prepare application** jednim klikom pravi njegov CV za taj posao i kratku propratnu poruku (3–5 rečenica, samo činjenice iz CV-ja). Upisuje ga kao kandidata sa statusom **CV ready**. Jezik se bira pored naslova (EN, DE, SR).
+- **Change person** prikazuje ostale ljude sa poklapanjem, a za svakog je isto dugme.
+- **Freelance posao** podrazumevano ide jednom čoveku. Kad je neko već predložen, ostali su pod „Add another person“. **Posao za firmu** može da ima više ljudi (tim).
+- Za svakog predloženog postoje:
+  - status (Proposed, CV ready, Sent, Interview, Won, Rejected),
+  - **Open** (CV i poruka, mogu da se izmene),
+  - **Message** (kopija poruke),
+  - **CV PDF**,
+  - **Mark as sent**,
+  - **Add to Outreach**: ako lead ima nađene kontakte, nacrt ide u red za odobrenje.
+- **Won**: lead se označava kao dobijen, a aplikacija pita da li da čovek postane „Busy“.
+- Status ide samo napred: kad se CV ponovo napravi, poslata prijava se ne vraća na „CV ready“. Isti čovek se ne nudi dvaput za isti lead. Brisanje CV-ja ne briše prijavu.
+
+**Talent** ima tri kartice:
+- **Profile**: CV (otpremanje, Fill profile) na vrhu, pa polja profila.
+- **Opportunities**: leadovi koji odgovaraju, a na svakom je **Prepare**.
+- **Applications**: za šta je čovek ponuđen, sa statusom i CV-jem. Ova kartica zamenjuje „Tailored CVs“.
+
+Na kartici čoveka piše npr. „2 applications · 1 interview · 1 won“.
+
+**Agenti:**
+- `propose_candidate` (Scout, Qualifier) predlaže čoveka; bez `personId` uzima najboljeg.
+- `prepare_application` (Writer) pravi CV i poruku.
+- `save_tailored_cv` sada upisuje i prijavu.
+
+**API:** `GET/POST /leads/:id/candidates`, `POST /leads/:id/apply` (`personId` nije obavezan), `PATCH/DELETE /candidates/:id`, `GET /talent/:id/applications`. Tabela `lead_candidates` (migracija 0033), jedinstveno po (`lead_id`, `person_id`).

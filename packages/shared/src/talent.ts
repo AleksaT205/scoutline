@@ -96,3 +96,10 @@ export function parseSkills(input: string | string[]): string[] {
   }
   return out.slice(0, 40);
 }
+
+/** Prijava čoveka za posao (Faza 25). */
+export const CANDIDATE_STATUSES = ["proposed", "cv_ready", "sent", "interview", "won", "rejected"] as const;
+export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
+export const CANDIDATE_LABEL: Record<CandidateStatus, string> = { proposed: "Proposed", cv_ready: "CV ready", sent: "Sent", interview: "Interview", won: "Won", rejected: "Rejected" };
+/** Redosled napretka: priprema CV-ja ne vraća prijavu koja je već poslata ili dalje. */
+export const candidateRank = (s: string) => Math.max(0, CANDIDATE_STATUSES.indexOf(s as CandidateStatus));

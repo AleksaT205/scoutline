@@ -14,6 +14,7 @@ import { setLeadSaved } from "./saved.js";
 import { talentRoutes } from "./talent.js";
 import { scoringRoutes } from "./scoring-settings.js";
 import { scoutPickRoutes } from "./scout-picks.js";
+import { candidateRoutes } from "./candidates.js";
 import { auth, type Actor } from "./auth.js";
 import { checkHealth } from "./monitor.js";
 import { llmProxy, routerAdmin } from "./router.js";
@@ -143,6 +144,7 @@ export function createApp(getDb: () => Db) {
   app.route("/", talentRoutes(getDb, a));
   app.route("/", scoringRoutes(getDb, a));
   app.route("/", scoutPickRoutes(getDb, a));
+  app.route("/", candidateRoutes(getDb, a));
   app.route("/", searchRoutes(getDb, a.readGuard));
   app.route("/", setupRoutes(getDb, a));
 

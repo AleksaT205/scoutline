@@ -888,3 +888,20 @@ export const scoutPicks = pgTable(
   },
   (t) => [uniqueIndex("scout_picks_day_lead_idx").on(t.day, t.leadId), index("scout_picks_lead_idx").on(t.leadId)],
 );
+
+/** Čoveka nudimo za posao (Faza 25): lead + čovek iz Talenta, sa CV-jem i propratnom porukom za taj posao. */
+export const leadCandidates = pgTable(
+  "lead_candidates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "cascade" }).notNull(),
+    personId: uuid("person_id").references(() => talentProfiles.id, { onDelete: "cascade" }).notNull(),
+    status: text("status").default("proposed").notNull(), // proposed | cv_ready | sent | interview | won | rejected
+    cvId: uuid("cv_id").references(() => talentCvs.id, { onDelete: "set null" }), // brisanje CV-ja ne briše kandidata
+    message: text("message"), // kratka propratna poruka (3–5 rečenica)
+    note: text("note"),
+    createdBy: text("created_by"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("lead_candidates_lead_person_idx").on(t.leadId, t.personId), index("lead_candidates_person_idx").on(t.personId)],
+);

@@ -6,6 +6,7 @@ import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { setLeadSaved } from "./saved.js";
 import { getTalent, listTalent, talentForLead, toTalent } from "./talent.js";
+import { prepareApplication, upsertCandidate } from "./candidates.js";
 import { picksForDay } from "@radar/db";
 import { todaysPicks } from "./scout-picks.js";
 import { DISMISS_LABEL, belgradeDay, type DismissReason } from "@radar/shared";
@@ -421,7 +422,44 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
       const p = await getTalent(db, personId);
       if (!p) return { result: { error: "Person not found" }, summary: "Person not found" };
       const [cv] = await db.insert(talentCvs).values({ profileId: personId, leadId, title: `${p.name} — tailored CV`, content, lang: typeof i.lang === "string" ? i.lang : "en", model: "agent", createdBy: actor }).returning({ id: talentCvs.id });
+      await upsertCandidate(db, leadId, personId, { status: "cv_ready", cvId: cv!.id }, actor); // CV za lead = prijava (Faza 25)
       return { result: { ok: true, cvId: cv!.id }, summary: `Saved a tailored CV for ${p.name}` };
+    },
+  },
+  propose_candidate: {
+    def: {
+      name: "propose_candidate",
+      description: "Propose a person from Talent for a lead (who goes). Without personId the best available match is proposed. Use it when someone fits a lead well; the team prepares the CV later (or the Writer does with prepare_application).",
+      input_schema: { type: "object", properties: { leadId: { type: "string" }, personId: { type: "string" }, note: { type: "string" } }, required: ["leadId"], additionalProperties: false },
+    },
+    run: async ({ db, actor }, i) => {
+      const leadId = str(i.leadId, 40);
+      if (!UUID.test(leadId)) return { result: { error: "leadId is required" }, summary: "Lead not found" };
+      let personId = str(i.personId, 40);
+      if (!UUID.test(personId)) {
+        const best = (await talentForLead(db, leadId, 1))?.[0];
+        if (!best) return { result: { error: "No one in Talent fits this lead." }, summary: "No one in Talent fits" };
+        personId = best.person.id;
+      }
+      const p = await getTalent(db, personId);
+      if (!p) return { result: { error: "Person not found" }, summary: "Person not found" };
+      const c = await upsertCandidate(db, leadId, personId, { note: str(i.note, 500) || undefined }, actor);
+      return { result: { ok: true, candidateId: c.id, person: p.name, status: c.status }, summary: `Proposed ${p.name} for the lead` };
+    },
+  },
+  prepare_application: {
+    def: {
+      name: "prepare_application",
+      description: "Prepare the application for a lead in one step: the person's CV tailored to this job (real CV facts only) and a short cover message, saved for the team to review and send. Without personId the best available match is used. Takes up to a minute.",
+      input_schema: { type: "object", properties: { leadId: { type: "string" }, personId: { type: "string" }, lang: { type: "string", enum: ["en", "de", "sr"] } }, required: ["leadId"], additionalProperties: false },
+    },
+    run: async ({ db, actor }, i) => {
+      const leadId = str(i.leadId, 40);
+      if (!UUID.test(leadId)) return { result: { error: "leadId is required" }, summary: "Lead not found" };
+      const lang = i.lang === "de" ? "de" : i.lang === "sr" ? "sr" : "en";
+      const r = await prepareApplication(db, { id: null, name: actor }, leadId, UUID.test(str(i.personId, 40)) ? str(i.personId, 40) : null, lang);
+      if ("error" in r) return { result: { error: r.error }, summary: "Application not prepared" };
+      return { result: { ok: true, candidateId: r.candidate.id, status: r.candidate.status, message: r.candidate.message, cvExcerpt: r.cv.content.slice(0, 600) }, summary: "Prepared the CV and cover message" };
     },
   },
   save_lead: {
@@ -606,6 +644,8 @@ const ZOD: Record<string, Record<string, z.ZodType>> = {
   list_talent: { availableOnly: z.boolean().optional(), skill: z.string().optional().describe("e.g. React") },
   get_talent: { personId: z.string() },
   match_talent: { leadId },
+  propose_candidate: { leadId, personId: z.string().optional().describe("Talent person id; omit for the best match"), note: z.string().optional() },
+  prepare_application: { leadId, personId: z.string().optional().describe("Talent person id; omit for the best match"), lang: z.enum(["en", "de", "sr"]).optional() },
   save_tailored_cv: { personId: z.string(), leadId, content: z.string().describe("The tailored CV, plain text with simple markdown headings"), lang: z.enum(["en", "de", "sr"]).optional() },
   draft_outreach: {
     leadId,
@@ -632,7 +672,7 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
     `Your job: ${def.role.en}.`,
     PLAYBOOK[agentId] ?? "",
     "You work inside Scoutline, the agency's lead and project system, through the tools you have. Look things up with the tools before answering; never invent leads, numbers, contacts or replies.",
-    "Talent is the list of people the agency finds work for: recommend who fits a lead (match_talent), and narrow lead searches to one person with search_leads forPerson. When you tailor a CV, keep every fact from the real CV — never invent experience.",
+    "Talent is the list of people the agency finds work for: recommend who fits a lead (match_talent), propose them for it (propose_candidate) when the fit is strong, the Writer prepares the CV and cover message in one step (prepare_application), and narrow lead searches to one person with search_leads forPerson. When you tailor a CV, keep every fact from the real CV — never invent experience.",
     "You may only take internal actions (notes, reminders, contact searches, saving a lead to the Saved list, saving a tailored CV, hiding a clearly unfit new lead with a reason, email drafts). Nothing goes to a client without a person approving it in Outreach — say so when you draft something.",
     "Germany and Austria require prior consent for marketing emails, also B2B; when a lead is there, say it and prefer a reply to their own posting.",
     `Answer briefly, like a colleague in a stand-up: 2-6 short sentences or a short list, plain text without markdown headings. Reply in ${lang === "sr" ? "Serbian (Latin script)" : "English"} unless the person writes in another language.`,

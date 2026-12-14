@@ -309,7 +309,7 @@ export function LeadDetail({ lead, live, onUpdated }: { lead: UiLead; live: bool
       <StatusBar lead={lead} live={live} onUpdated={onUpdated} />
       {live && <FollowUp lead={lead} onUpdated={onUpdated} />}
       {live && lead.company && <FindContacts lead={lead} />}
-      {live && <LeadTalent leadId={lead.id} leadTitle={lead.title} />}
+      {live && <LeadTalent leadId={lead.id} leadTitle={lead.title} country={lead.country} onLeadWon={() => onUpdated({ ...lead, status: "won" })} />}
 
       <div className="mt-[18px]">
         <Label>Signals</Label>
