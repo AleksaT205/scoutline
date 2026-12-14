@@ -70,9 +70,12 @@ instalacije kod sebe. Podešava vlasnik na Agents → **Voice**:
   ElevenLabs traži plaćeni plan (Starter, sa komercijalnom licencom). Ključ može i kao `ELEVENLABS_API_KEY`.
 - **Azure Speech**: `sr-Latn-RS-NicholasNeural` i `SophieNeural` (razlika među agentima visinom i brzinom); na engleskom
   svaki agent ima svoj glas. Ključ i region, ili `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION`.
-- **Bez ključa** radi glas pregledača (na srpskom slab), a u zaglavlju sastanka piše „browser voice“.
+- **Bez ključa: glas pregledača** (`apps/web/src/lib/speech.ts`). U **Microsoft Edge-u** su to ugrađeni prirodni glasovi,
+  i za srpski (Nicholas i Sophie) — sastanak ih sam bira, svakom agentu drugi (uz malu razliku u visini i brzini). U
+  Chrome-u i Safari-ju ostaje osnovni glas sistema; zaglavlje sastanka tada kaže da se otvori u Edge-u.
 
-Probano i odbačeno: Piper (lokalni besplatan glas) — jedini „srpski“ model je učen na lužičkosrpskom i zvuči loše.
+Probano i odbačeno: Piper (jedini „srpski“ model je učen na lužičkosrpskom i zvuči loše); Meta MMS nema srpski;
+ostali srpski modeli su od nepoznatih autora, pa nisu skidani.
 
 ## Kod
 

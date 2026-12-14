@@ -3,6 +3,7 @@ import { Captions, Hand, Loader2, MessageSquare, Mic, MicOff, PhoneOff, Send, Sk
 import { routeMeetingMessage, speechText, type AgentId, type StandupReport } from "@radar/shared";
 import { API_URL } from "../lib/api";
 import { authHeaders, teamFetch } from "../lib/team";
+import { loadVoices, speakAs, voiceQuality } from "../lib/speech";
 import { useVoice } from "../lib/voice";
 
 /**
@@ -27,22 +28,6 @@ interface Line {
 const COLOR: Record<string, string> = { scout: "bg-sky-500", qualifier: "bg-amber-500", writer: "bg-violet-500", inbox: "bg-emerald-500", meetings: "bg-rose-500", pm: "bg-slate-500", you: "bg-indigo-500" };
 const RING: Record<string, string> = { scout: "ring-sky-400", qualifier: "ring-amber-400", writer: "ring-violet-400", inbox: "ring-emerald-400", meetings: "ring-rose-400", pm: "ring-slate-300", you: "ring-indigo-400" };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Glas pregledača (rezerva): srpski, pa hrvatski/bosanski. */
-function browserSpeak(text: string, lang: Lang): Promise<void> {
-  return new Promise((resolve) => {
-    const synth = window.speechSynthesis;
-    if (!synth) return resolve();
-    const u = new SpeechSynthesisUtterance(text);
-    const voices = synth.getVoices();
-    const want = lang === "sr" ? ["sr", "hr", "bs"] : ["en-gb", "en"];
-    u.voice = want.map((w) => voices.find((v) => v.lang.toLowerCase().startsWith(w))).find(Boolean) ?? null;
-    u.lang = u.voice?.lang ?? (lang === "sr" ? "sr-RS" : "en-GB");
-    u.onend = () => resolve();
-    u.onerror = () => resolve();
-    synth.speak(u);
-  });
-}
 
 function Bars({ on }: { on: boolean }) {
   return (
@@ -115,6 +100,10 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   const iRef = useRef(-1);
   const endRef = useRef<HTMLDivElement>(null);
   const voice = useVoice(heard, setHeard);
+  const [quality, setQuality] = useState<"natural" | "basic" | "none">("basic");
+  useEffect(() => {
+    void loadVoices().then(() => setQuality(voiceQuality(lang)));
+  }, [lang]);
   const nameOf = (id: string) => (id === "you" ? userName : (agents.find((a) => a.id === id)?.name.en ?? id));
 
   useEffect(() => {
@@ -172,7 +161,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
           /* mreža — pređi na glas pregledača */
         }
       }
-      if (!played && my === run.current) await browserSpeak(speechText(text, lang), lang);
+      if (!played && my === run.current) await speakAs(agentId, speechText(text, lang), lang);
     }
     if (my === run.current) setSpeaker(null);
     return my === run.current;
@@ -306,7 +295,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
         <span className="tabular-nums text-white/60">{mm}</span>
         <span className="text-white/60">· {Math.min(joined, agents.length + 1)} {"people"}</span>
         {reports && i >= 0 && !ended && <span className="ml-auto text-white/60">{Math.min(i + 1, reports.length)} / {reports.length}</span>}
-        {!serverOk.current && <span className={`${reports && i >= 0 && !ended ? "" : "ml-auto"} rounded bg-white/10 px-2 py-0.5 text-[11px] text-white/70`}>{"browser voice"}</span>}
+        {!serverOk.current && <span className={`${reports && i >= 0 && !ended ? "" : "ml-auto"} rounded bg-white/10 px-2 py-0.5 text-[11px] text-white/70`}>{quality === "natural" ? "natural browser voice" : "basic voice — open in Microsoft Edge for natural voices"}</span>}
       </header>
 
       <div className="flex min-h-0 flex-1">

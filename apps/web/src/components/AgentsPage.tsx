@@ -5,6 +5,8 @@ import { teamFetch } from "../lib/team";
 import { Badge, Card, Segmented, btnPrimary, btnSm, btnSmPrimary, field } from "../lib/ui";
 import { VoiceButton } from "../lib/voice";
 import { MeetingRoom } from "./MeetingRoom";
+import { speakAs } from "../lib/speech";
+import { speechText } from "@radar/shared";
 
 /**
  * Faza 20 — tim agenata. Svaki agent ima svoj posao; sa njim se priča kucanjem ili glasom, a odgovor može da se čita
@@ -42,21 +44,6 @@ const loadLang = (): Lang => {
   }
 };
 
-/** Čitanje naglas preko pregledača (besplatno, bez servera). Srpski glas, inače hrvatski/bosanski, inače podrazumevani. */
-function speak(text: string, lang: Lang, onEnd?: () => void) {
-  const synth = window.speechSynthesis;
-  if (!synth) return onEnd?.();
-  synth.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  const voices = synth.getVoices();
-  const want = lang === "sr" ? ["sr-RS", "sr", "hr-HR", "bs-BA", "hr"] : ["en-GB", "en-US", "en"];
-  u.voice = want.map((w) => voices.find((v) => v.lang.toLowerCase().startsWith(w.toLowerCase()))).find(Boolean) ?? null;
-  u.lang = u.voice?.lang ?? ("en-GB");
-  u.rate = 1.03;
-  u.onend = () => onEnd?.();
-  u.onerror = () => onEnd?.();
-  synth.speak(u);
-}
 const stopSpeaking = () => window.speechSynthesis?.cancel();
 
 /** Boje su ovde (a ne u @radar/shared) da bi ih Tailwind video pri pravljenju CSS-a. */
@@ -93,7 +80,7 @@ function Chat({ agent, lang, voice, standupId, onClose }: { agent: Agent; lang: 
     try {
       const r = await teamFetch<{ message: Msg }>(`/agents/${agent.id}/chat`, { method: "POST", body: JSON.stringify({ message: t, lang, standupId }) });
       setMsgs((m) => [...(m ?? []), r.message]);
-      if (voice) speak(r.message.content, lang);
+      if (voice) void speakAs(agent.id, speechText(r.message.content, lang), lang);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -131,7 +118,7 @@ function Chat({ agent, lang, voice, standupId, onClose }: { agent: Agent; lang: 
                 </div>
               )}
               {m.role === "agent" && (
-                <button className="mt-1 text-[11px] text-faint hover:text-fg" onClick={() => speak(m.content, lang)}>
+                <button className="mt-1 text-[11px] text-faint hover:text-fg" onClick={() => void speakAs(agent.id, speechText(m.content, lang), lang)}>
                   <Volume2 size={11} className="inline" /> {"Read aloud"}
                 </button>
               )}
