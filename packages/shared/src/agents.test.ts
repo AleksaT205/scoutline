@@ -29,7 +29,7 @@ describe("jutarnji sastanak", () => {
   it("srpski padeži (1 / 2–4 / 5+ i 11–14)", () => {
     const r = standupReports(facts, "sr");
     expect(r[0]!.text).toMatch(/^Od juče imamo 5 leadova\./);
-    expect(r[0]!.name).toBe("Tragač");
+    expect(r[0]!.name).toBe("Scout");
     expect(r[1]!.text).toMatch(/^3 leada sa ocenom 70\+/);
     expect(r[2]!.text).toMatch(/^2 poruke čekaju tvoje odobrenje\./);
     expect(r[4]!.text).toMatch(/Danas je na redu 2 podsetnika\./);
@@ -46,5 +46,28 @@ describe("jutarnji sastanak", () => {
     );
     expect(empty.every((r) => r.needsYou === null)).toBe(true);
     expect(empty[3]!.text).toBe("No new replies.");
+  });
+});
+
+import { agentSsml, handoffLine, routeMeetingMessage } from "./agents.js";
+
+describe("sastanak uživo", () => {
+  it("poruka ide agentu po imenu, pa po temi, a kratak odgovor onome ko je pitao", () => {
+    expect(routeMeetingMessage("Proverivaču, koliko ih ima iz Švajcarske?", "scout")).toBe("qualifier");
+    expect(routeMeetingMessage("Vođo, šta kasni?", "scout")).toBe("pm");
+    expect(routeMeetingMessage("Može, uradi to", "qualifier")).toBe("qualifier");
+    expect(routeMeetingMessage("Hajde da napišemo poruku za onu firmu iz Ciriha što traži React tim", "scout")).toBe("writer");
+    expect(routeMeetingMessage("Koji projekti kasne ove nedelje i ko radi na njima sada?", "scout")).toBe("pm");
+    expect(routeMeetingMessage("Pišče, napiši", "scout", ["scout", "pm"])).toBe("scout"); // pauziran agent ne dobija reč
+  });
+  it("predaja reči i SSML sa srpskim glasom", () => {
+    const r = standupReports(facts, "sr");
+    expect(handoffLine(r[1], "sr")).toBe("Qualifier, ti nastavljaš.");
+    expect(handoffLine(undefined, "en")).toBe("That's all from me.");
+    const ssml = agentSsml("scout", "Imamo 5 leadova & <b>jedan</b> jak: https://x.rs/a", "sr");
+    expect(ssml).toContain("name='sr-Latn-RS-NicholasNeural'");
+    expect(ssml).toContain("xml:lang='sr-Latn-RS'");
+    expect(ssml).toContain("Imamo 5 leadova &amp; &lt;b&gt;jedan&lt;/b&gt; jak:");
+    expect(ssml).not.toContain("https://");
   });
 });

@@ -63,7 +63,7 @@ export function standupReports(f: StandupFacts, lang: "en" | "sr"): StandupRepor
   const L = lang === "sr";
   const lead = (x: number) => n(x, ["lead", "leads"], ["lead", "leada", "leadova"], lang);
   const out: StandupReport[] = [];
-  const name = (id: AgentId) => teamAgentDef(id)!.name[lang];
+  const name = (id: AgentId) => teamAgentDef(id)!.name.en; // imena agenata su uvek na engleskom, kao i ostatak sajta
 
   const top = f.scout.top[0];
   out.push({
@@ -141,4 +141,61 @@ export function standupReports(f: StandupFacts, lang: "en" | "sr"): StandupRepor
   });
 
   return out.map((r) => ({ ...r, text: r.text.replace(/\s+/g, " ").trim() }));
+}
+
+// ── Sastanak uživo (Faza 20b) ────────────────────────────────────────────────
+
+/** Kako se agentu obraćamo po imenu (i u vokativu) ili po temi. */
+const MENTIONS: Record<AgentId, RegExp> = {
+  scout: /\b(tragač\w*|tragac\w*|scout)\b/i,
+  qualifier: /\b(proveriva[čc]\w*|qualifier)\b/i,
+  writer: /\b(pis[ac]c?\w*|pišče|pisce|writer)\b/i,
+  inbox: /\b(prijemn\w*|inbox)\b/i,
+  meetings: /\b(sastanc\w*|sastanak\w*|meetings?)\b/i,
+  pm: /\b(vođ\w*|vodj\w*|vodo|project lead|pm)\b/i,
+};
+const TOPICS: Array<[AgentId, RegExp]> = [
+  ["writer", /\b(napiši|napisi|poruk\w*|mejl\w*|mail\w*|email\w*|ponud\w*|nacrt\w*|draft\w*|write|proposal)\b/i],
+  ["inbox", /\b(odgovor\w*|odgovoril\w*|repl(y|ies)|javil\w*|bounce)\b/i],
+  ["pm", /\b(projek\w*|task\w*|rok\w*|kasn\w*|sprint\w*|deadline|overdue|project\w*)\b/i],
+  ["qualifier", /\b(proveri\w*|ocen\w*|odbaci\w*|sakrij\w*|kvalitet\w*|score|qualif\w*|hide)\b/i],
+  ["meetings", /\b(podsetni\w*|follow[- ]?up\w*|zaključ\w*|zakljuc\w*|transkript\w*)\b/i],
+  ["scout", /\b(lead\w*|kontakt\w*|firm\w*|tender\w*|nađi|nadji|traži|trazi|find|contacts?|compan\w*)\b/i],
+];
+
+/** Kome je upućeno ono što je rečeno na sastanku: po imenu, pa po temi, inače onome ko je poslednji govorio. */
+export function routeMeetingMessage(text: string, current: AgentId | null, enabled: readonly AgentId[] = TEAM_AGENT_IDS): AgentId {
+  const ok = (id: AgentId) => enabled.includes(id);
+  for (const id of TEAM_AGENT_IDS) if (ok(id) && MENTIONS[id].test(text)) return id;
+  if (current && ok(current) && text.trim().split(/\s+/).length <= 6) return current; // kratak odgovor („da“, „može, uradi“) ide onome ko je pitao
+  for (const [id, rx] of TOPICS) if (ok(id) && rx.test(text)) return id;
+  return current && ok(current) ? current : (enabled[0] ?? "scout");
+}
+
+/** Rečenica kojom agent predaje reč sledećem (da sastanak teče kao razgovor). */
+export function handoffLine(next: StandupReport | undefined, lang: "en" | "sr"): string {
+  if (!next) return lang === "sr" ? "To je sve od mene." : "That's all from me.";
+  const sr: Record<AgentId, string> = { scout: "Scout, izvoli.", qualifier: "Qualifier, ti nastavljaš.", writer: "Writer, kako stojimo sa porukama?", inbox: "Inbox, ima li odgovora?", meetings: "Meetings, šta je sa podsetnicima?", pm: "Project lead, kako stoje projekti?" };
+  const en: Record<AgentId, string> = { scout: "Scout, go ahead.", qualifier: "Qualifier, over to you.", writer: "Writer, how are the messages?", inbox: "Inbox, any replies?", meetings: "Meetings, what about follow-ups?", pm: "Project lead, how are the projects?" };
+  return (lang === "sr" ? sr : en)[next.agentId];
+}
+
+/** Glas agenta za sintezu govora (Azure Speech): srpski latinica ima dva glasa, pa se razlikuju visinom i brzinom. */
+export const AGENT_VOICES: Record<AgentId, { sr: [voice: string, pitch: string, rate: string]; en: [voice: string, pitch: string, rate: string] }> = {
+  scout: { sr: ["sr-Latn-RS-NicholasNeural", "+0%", "+4%"], en: ["en-GB-RyanNeural", "+0%", "+2%"] },
+  qualifier: { sr: ["sr-Latn-RS-SophieNeural", "+0%", "+2%"], en: ["en-GB-SoniaNeural", "+0%", "+2%"] },
+  writer: { sr: ["sr-Latn-RS-NicholasNeural", "-8%", "+0%"], en: ["en-GB-ThomasNeural", "+0%", "+0%"] },
+  inbox: { sr: ["sr-Latn-RS-SophieNeural", "+7%", "+5%"], en: ["en-GB-LibbyNeural", "+0%", "+3%"] },
+  meetings: { sr: ["sr-Latn-RS-SophieNeural", "-7%", "+0%"], en: ["en-US-JennyNeural", "+0%", "+0%"] },
+  pm: { sr: ["sr-Latn-RS-NicholasNeural", "+6%", "-2%"], en: ["en-US-GuyNeural", "+0%", "+0%"] },
+};
+
+const xml = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]!);
+
+/** SSML za jednog agenta. Tekst se čisti od oznaka i linkova koji se ne izgovaraju. */
+export function agentSsml(agentId: AgentId, text: string, lang: "en" | "sr"): string {
+  const [voice, pitch, rate] = AGENT_VOICES[agentId][lang];
+  const locale = voice.split("-").slice(0, -1).join("-");
+  const clean = text.replace(/https?:\/\/\S+/g, "").replace(/[*_#`]/g, "").replace(/\s+/g, " ").trim().slice(0, 1500);
+  return `<speak version='1.0' xml:lang='${locale}'><voice name='${voice}'><prosody pitch='${pitch}' rate='${rate}'>${xml(clean)}</prosody></voice></speak>`;
 }

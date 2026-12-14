@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Bot, ChevronDown, Loader2, Pause, Play, Send, Settings2, SkipForward, Sunrise, Volume2, VolumeX, Wrench, X } from "lucide-react";
-import type { StandupReport } from "@radar/shared";
+import { Bot, ChevronDown, Loader2, Pause, Play, Send, Settings2, Sunrise, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { canEdit, useSessionUser } from "../lib/session";
 import { teamFetch } from "../lib/team";
 import { Badge, Card, Segmented, btnPrimary, btnSm, btnSmPrimary, field } from "../lib/ui";
 import { VoiceButton } from "../lib/voice";
+import { MeetingRoom } from "./MeetingRoom";
 
 /**
  * Faza 20 — tim agenata. Svaki agent ima svoj posao; sa njim se priča kucanjem ili glasom, a odgovor može da se čita
@@ -51,7 +51,7 @@ function speak(text: string, lang: Lang, onEnd?: () => void) {
   const voices = synth.getVoices();
   const want = lang === "sr" ? ["sr-RS", "sr", "hr-HR", "bs-BA", "hr"] : ["en-GB", "en-US", "en"];
   u.voice = want.map((w) => voices.find((v) => v.lang.toLowerCase().startsWith(w.toLowerCase()))).find(Boolean) ?? null;
-  u.lang = u.voice?.lang ?? (lang === "sr" ? "sr-RS" : "en-GB");
+  u.lang = u.voice?.lang ?? ("en-GB");
   u.rate = 1.03;
   u.onend = () => onEnd?.();
   u.onerror = () => onEnd?.();
@@ -105,8 +105,8 @@ function Chat({ agent, lang, voice, standupId, onClose }: { agent: Agent; lang: 
       <div className="flex items-center gap-2 border-b border-line pb-2">
         <Avatar a={agent} size={28} />
         <div className="min-w-0">
-          <div className="text-[14px] font-semibold">{agent.name[lang]}</div>
-          <div className="truncate text-[12px] text-muted">{agent.role[lang]}</div>
+          <div className="text-[14px] font-semibold">{agent.name.en}</div>
+          <div className="truncate text-[12px] text-muted">{agent.role.en}</div>
         </div>
         {onClose && (
           <button className={`${btnSm} ml-auto`} onClick={onClose} aria-label="Close">
@@ -116,7 +116,7 @@ function Chat({ agent, lang, voice, standupId, onClose }: { agent: Agent; lang: 
       </div>
       <div className="min-h-[200px] flex-1 space-y-2 overflow-y-auto py-3">
         {!msgs && <Loader2 size={16} className="animate-spin text-muted" />}
-        {msgs?.length === 0 && <p className="text-[13px] text-muted">{lang === "sr" ? `${agent.name.sr}: pitaj šta ima novo ili daj zadatak.` : `Ask ${agent.name.en} what's new, or give a task.`}</p>}
+        {msgs?.length === 0 && <p className="text-[13px] text-muted">{`Ask ${agent.name.en} what's new, or give a task.`}</p>}
         {msgs?.map((m) => (
           <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : ""}`}>
             <div className={`max-w-[85%] rounded-xl px-3 py-2 text-[13px] leading-relaxed ${m.role === "user" ? "bg-accent-soft text-fg" : "border border-line bg-bg"}`}>
@@ -132,7 +132,7 @@ function Chat({ agent, lang, voice, standupId, onClose }: { agent: Agent; lang: 
               )}
               {m.role === "agent" && (
                 <button className="mt-1 text-[11px] text-faint hover:text-fg" onClick={() => speak(m.content, lang)}>
-                  <Volume2 size={11} className="inline" /> {lang === "sr" ? "Pročitaj" : "Read aloud"}
+                  <Volume2 size={11} className="inline" /> {"Read aloud"}
                 </button>
               )}
             </div>
@@ -140,7 +140,7 @@ function Chat({ agent, lang, voice, standupId, onClose }: { agent: Agent; lang: 
         ))}
         {busy && (
           <p className="flex items-center gap-1.5 text-[12px] text-muted">
-            <Loader2 size={12} className="animate-spin" /> {lang === "sr" ? `${agent.name.sr} radi…` : `${agent.name.en} is working…`}
+            <Loader2 size={12} className="animate-spin" /> {`${agent.name.en} is working…`}
           </p>
         )}
         <div ref={end} />
@@ -150,7 +150,7 @@ function Chat({ agent, lang, voice, standupId, onClose }: { agent: Agent; lang: 
         <textarea
           className={`${field} min-h-[38px] flex-1 py-2`}
           rows={1}
-          placeholder={lang === "sr" ? "Napiši ili izgovori…" : "Type or talk…"}
+          placeholder={"Type or talk…"}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), void send())}
@@ -199,102 +199,50 @@ function AgentSettings({ agent, onSaved }: { agent: Agent; onSaved: () => void }
   );
 }
 
-/** Jutarnji sastanak: izveštaji redom, čitani naglas; odgovor glasom ide tom agentu. */
-function Standup({ agents, lang, onClose }: { agents: Agent[]; lang: Lang; onClose: () => void }) {
-  const [data, setData] = useState<{ id: string; reports: StandupReport[] } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [i, setI] = useState(0);
-  const [speaking, setSpeaking] = useState(false);
-  const [voice, setVoice] = useState(true);
-  const [replying, setReplying] = useState(false);
-  useEffect(() => {
-    teamFetch<{ standup: { id: string; reports: StandupReport[] } }>("/agents/standup", { method: "POST", body: JSON.stringify({ lang }) })
-      .then((d) => setData(d.standup))
-      .catch((e) => setErr((e as Error).message));
-    return stopSpeaking;
-  }, [lang]);
-  const r = data?.reports[i];
-  useEffect(() => {
-    if (!r || !voice || replying) return;
-    setSpeaking(true);
-    speak(`${r.name}. ${r.text}${r.needsYou ? ` ${r.needsYou}` : ""}`, lang, () => setSpeaking(false));
-    return stopSpeaking;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i, data, voice]);
-  const agent = r ? agents.find((a) => a.id === r.agentId) : undefined;
-  const done = data && i >= data.reports.length;
-  const next = () => {
-    stopSpeaking();
-    setReplying(false);
-    setI((x) => x + 1);
+/** Glas agenata: Azure Speech (srpski neuronski glasovi); bez ključa ostaje glas pregledača. */
+function VoiceSettings({ voice, onSaved }: { voice: string; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [key, setKey] = useState("");
+  const [region, setRegion] = useState("westeurope");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await teamFetch<{ voice: string }>("/agents/voice", { method: "PUT", body: JSON.stringify({ key: key || undefined, region }) });
+      setMsg(r.voice === "azure" ? "Connected — agents now speak with neural voices." : "Saved, but no key yet: the browser voice is used.");
+      setKey("");
+      onSaved();
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
+  if (!open)
+    return (
+      <button className={btnSm} onClick={() => setOpen(true)}>
+        <Volume2 size={12} /> Voice: {voice === "azure" ? "neural (Azure)" : "browser"}
+      </button>
+    );
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/95 p-4 backdrop-blur-sm" role="dialog" aria-label="Morning stand-up">
-      <div className="flex max-h-full w-full max-w-[720px] flex-col rounded-2xl border border-line bg-surface p-5 shadow-float">
-        <div className="mb-4 flex items-center gap-2">
-          <Sunrise size={18} className="text-warning" />
-          <span className="text-[15px] font-semibold">{lang === "sr" ? "Jutarnji sastanak" : "Morning stand-up"}</span>
-          {data && !done && (
-            <span className="text-[12px] text-muted">
-              {i + 1} / {data.reports.length}
-            </span>
-          )}
-          <button className={`${btnSm} ml-auto`} onClick={() => (stopSpeaking(), setVoice((v) => !v))} title={voice ? "Mute" : "Read aloud"}>
-            {voice ? <Volume2 size={12} /> : <VolumeX size={12} />}
-          </button>
-          <button className={btnSm} onClick={() => (stopSpeaking(), onClose())} aria-label="End stand-up">
-            <X size={12} />
-          </button>
-        </div>
-        {err && <p className="text-[13px] text-danger">{err}</p>}
-        {!data && !err && <Loader2 size={18} className="animate-spin text-muted" />}
-        {data && r && agent && !replying && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <Avatar a={agent} size={44} />
-              <div>
-                <div className="text-[16px] font-semibold">{r.name}</div>
-                <div className="text-[12px] text-muted">{agent.role[lang]}</div>
-              </div>
-              {speaking && <span className="ml-auto flex items-center gap-1 text-[12px] text-accent"><Volume2 size={13} className="animate-pulse" /> {lang === "sr" ? "govori" : "speaking"}</span>}
-            </div>
-            <p className="text-[17px] leading-relaxed">{r.text}</p>
-            {r.needsYou && <p className="rounded-lg bg-accent-soft px-3 py-2 text-[14px] text-accent">{r.needsYou}</p>}
-            <div className="flex flex-wrap gap-2 text-[12px]">
-              {r.links.map((l) => (
-                <a key={l.href + l.label} href={l.href} onClick={() => (stopSpeaking(), onClose())} className="rounded-md border border-line px-2 py-1 text-muted hover:text-fg">
-                  {l.label} <ArrowRight size={10} className="inline" />
-                </a>
-              ))}
-            </div>
-            <div className="flex gap-2 pt-2">
-              <button className={btnSm} onClick={() => (stopSpeaking(), setReplying(true))}>
-                {lang === "sr" ? "Odgovori" : "Reply"}
-              </button>
-              <button className={`${btnPrimary} ml-auto`} onClick={next}>
-                {lang === "sr" ? "Sledeći" : "Next"} <SkipForward size={14} />
-              </button>
-            </div>
-          </div>
-        )}
-        {data && r && agent && replying && (
-          <div className="flex h-[460px] flex-col">
-            <Chat agent={agent} lang={lang} voice={voice} standupId={data.id} />
-            <button className={`${btnPrimary} mt-2 self-end`} onClick={next}>
-              {lang === "sr" ? "Sledeći" : "Next"} <SkipForward size={14} />
-            </button>
-          </div>
-        )}
-        {done && (
-          <div className="space-y-3 text-center">
-            <p className="text-[16px] font-semibold">{lang === "sr" ? "To je sve za jutros." : "That's all for this morning."}</p>
-            <p className="text-[13px] text-muted">{lang === "sr" ? "Sve što su agenti pripremili čeka tvoje odobrenje u Outreach-u." : "Anything the agents prepared waits for your approval in Outreach."}</p>
-            <button className={btnPrimary} onClick={onClose}>
-              {lang === "sr" ? "Zatvori" : "Close"}
-            </button>
-          </div>
-        )}
+    <div className="mt-2 w-full space-y-2 rounded-lg border border-line bg-bg p-3 text-[12px]">
+      <p className="text-muted">
+        For natural Serbian speech, connect Azure Speech (voices sr-Latn-RS Nicholas and Sophie; it has a free monthly tier). Create a Speech resource in the Azure portal and paste its key and
+        region. Without it, the browser&apos;s own voice is used.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <input className={`${field} h-[30px] max-w-[280px]`} type="password" placeholder="Speech resource key" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="new-password" />
+        <input className={`${field} h-[30px] w-[140px]`} placeholder="Region, e.g. westeurope" value={region} onChange={(e) => setRegion(e.target.value)} />
+        <button className={btnSmPrimary} disabled={busy} onClick={() => void save()}>
+          Save & test
+        </button>
+        <button className={btnSm} onClick={() => setOpen(false)}>
+          Close
+        </button>
       </div>
+      {msg && <p className="text-muted">{msg}</p>}
     </div>
   );
 }
@@ -302,7 +250,7 @@ function Standup({ agents, lang, onClose }: { agents: Agent[]; lang: Lang; onClo
 export function AgentsPage() {
   const user = useSessionUser();
   const owner = !user || user.role === "owner";
-  const [data, setData] = useState<{ claude: string | null; agents: Agent[] } | null>(null);
+  const [data, setData] = useState<{ claude: string | null; voice: string; agents: Agent[] } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [settings, setSettings] = useState<string | null>(null);
   const [lang, setLangState] = useState<Lang>(loadLang);
@@ -327,23 +275,22 @@ export function AgentsPage() {
       <Card
         title={
           <span className="flex items-center gap-2">
-            <Bot size={16} /> {lang === "sr" ? "Tvoj AI tim" : "Your AI team"}
+            <Bot size={16} /> {"Your AI team"}
           </span>
         }
         sub={
-          lang === "sr"
-            ? "Svaki agent ima svoj posao i radi nad podacima Scoutline-a. Ništa ne ide klijentu bez tvog odobrenja."
-            : "Each agent has its own job and works on Scoutline's data. Nothing reaches a client without your approval."
+          "Each agent has its own job and works on Scoutline's data. Nothing reaches a client without your approval."
         }
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            <Segmented value={lang} onChange={setLang} options={[["sr", "SR"], ["en", "EN"]]} />
+            <span className="text-[12px] text-muted">Agents speak</span>
+            <Segmented value={lang} onChange={setLang} options={[["sr", "Serbian"], ["en", "English"]]} />
             <button className={btnSm} onClick={() => (stopSpeaking(), setVoice((v) => !v))} title={voice ? "Answers are read aloud" : "Read answers aloud"}>
               {voice ? <Volume2 size={12} /> : <VolumeX size={12} />}
             </button>
             {canEdit(user) && (
               <button className={btnPrimary} onClick={() => setStandup(true)}>
-                <Sunrise size={14} /> {lang === "sr" ? "Jutarnji sastanak" : "Morning stand-up"}
+                <Sunrise size={14} /> {"Morning stand-up"}
               </button>
             )}
           </div>
@@ -352,10 +299,9 @@ export function AgentsPage() {
         <Badge tone={data.claude ? "success" : "warning"}>
           {data.claude
             ? `Claude Agent SDK · Claude Code token (${data.claude})`
-            : lang === "sr"
-              ? "Nema Claude Code tokena — agenti odgovaraju samo iz pregleda, bez radnji (Settings → Integrations → Claude Code)"
-              : "No Claude Code token — agents answer from summaries only, without actions (Settings → Integrations → Claude Code)"}
+            : "No Claude Code token — agents answer from summaries only, without actions (Settings → Integrations → Claude Code)"}
         </Badge>
+        {owner && <span className="ml-2 inline-flex flex-wrap align-middle"><VoiceSettings voice={data.voice} onSaved={() => setN((x) => x + 1)} /></span>}
       </Card>
 
       <div className={`grid gap-4 ${active ? "lg:grid-cols-[1fr_420px]" : ""}`}>
@@ -366,19 +312,19 @@ export function AgentsPage() {
                 <Avatar a={a} size={36} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 text-[14px] font-semibold">
-                    {a.name[lang]}
+                    {a.name.en}
                     {!a.enabled && <Badge>Paused</Badge>}
                   </div>
-                  <div className="text-[12px] text-muted">{a.role[lang]}</div>
+                  <div className="text-[12px] text-muted">{a.role.en}</div>
                 </div>
               </div>
-              <p className="mt-2 line-clamp-3 min-h-[3.6em] text-[12px] text-muted">{a.last?.text ?? (lang === "sr" ? "Još nije razgovarao ni sa kim." : "No conversations yet.")}</p>
+              <p className="mt-2 line-clamp-3 min-h-[3.6em] text-[12px] text-muted">{a.last?.text ?? ("No conversations yet.")}</p>
               <div className="mt-2 flex items-center gap-1.5 text-[11px] text-faint">
                 {Math.round(a.tokensToday / 1000)}k / {Math.round(a.dailyTokenBudget / 1000)}k tokens today · {a.actionsToday} actions
               </div>
               <div className="mt-2 flex gap-1.5">
                 <button className={btnSmPrimary} onClick={() => setOpen(open === a.id ? null : a.id)} disabled={!a.enabled}>
-                  {lang === "sr" ? "Razgovaraj" : "Talk"}
+                  {"Talk"}
                 </button>
                 {owner && (
                   <button className={btnSm} onClick={() => setSettings(settings === a.id ? null : a.id)}>
@@ -396,7 +342,7 @@ export function AgentsPage() {
           </div>
         )}
       </div>
-      {standup && <Standup agents={data.agents} lang={lang} onClose={() => (setStandup(false), setN((x) => x + 1))} />}
+      {standup && <MeetingRoom agents={data.agents.filter((a) => a.enabled)} lang={lang} serverVoice={data.voice === "azure"} userName={user?.name ?? "You"} onClose={() => (setStandup(false), setN((x) => x + 1))} />}
     </div>
   );
 }

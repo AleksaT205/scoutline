@@ -7,11 +7,12 @@ import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne
 import {
   contactMarks, contactSearches, issues, leadEvents, leads, meetings, outreachMessages, outreachReplies, projects, rawItems, standups, teamAgentMessages, teamAgents, type Db,
 } from "@radar/db";
-import { TEAM_AGENTS, teamAgentDef, standupReports, type AgentId, type StandupFacts } from "@radar/shared";
+import { TEAM_AGENTS, TEAM_AGENT_IDS, agentSsml, handoffLine, routeMeetingMessage, teamAgentDef, standupReports, type AgentId, type StandupFacts } from "@radar/shared";
 import { cleanDomain, leadDomain, looksLikeDomain } from "@radar/contacts";
 import { consentWarning, isOptedOut, optOutSet } from "@radar/outreach";
 import { callFree } from "./assistant.js";
-import { claudeCodeTokenFor } from "@radar/db";
+import { claudeCodeTokenFor, decryptSecret, encryptSecret, settings, type Secret } from "@radar/db";
+import { createHash } from "node:crypto";
 import { loadOrganization } from "./workspace.js";
 
 /**
@@ -374,7 +375,7 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
   const def = teamAgentDef(agentId)!;
   const org = await loadOrganization(db);
   return [
-    `You are ${def.name.en} (${def.name.sr}), one of the AI teammates at ${org.name || "a small software agency"}${org.website ? ` (${org.website})` : ""} that builds web and mobile apps for clients, mostly in Germany, Switzerland, Austria and Serbia.`,
+    `You are ${def.name.en}, one of the AI teammates at ${org.name || "a small software agency"}${org.website ? ` (${org.website})` : ""} that builds web and mobile apps for clients, mostly in Germany, Switzerland, Austria and Serbia.`,
     `Your job: ${def.role.en}.`,
     "You work inside Scoutline, the agency's lead and project system, through the tools you have. Look things up with the tools before answering; never invent leads, numbers, contacts or replies.",
     "You may only take internal actions (notes, reminders, contact searches, hiding a clearly unfit new lead with a reason, email drafts). Nothing goes to a client without a person approving it in Outreach — say so when you draft something.",
@@ -389,7 +390,7 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
 type Action = { tool: string; input: unknown; ok: boolean; summary: string };
 
 /** Razgovor sa agentom: istorija + nova poruka → Claude Agent SDK sa alatima Scoutline-a, ili besplatni modeli bez alata. */
-async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lang: "en" | "sr", standupId: string | null) {
+async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lang: "en" | "sr", standupId: string | null, meeting: string | null = null) {
   const [cfg] = await db.select().from(teamAgents).where(eq(teamAgents.id, agentId)).limit(1);
   if (cfg && !cfg.enabled) return { error: "This agent is paused (Agents → settings)." };
   const budget = cfg?.dailyTokenBudget ?? 300_000;
@@ -433,7 +434,11 @@ async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lan
     });
     // Prethodni razgovor ide kao tekst u poruku (kratko i stabilno), pa nova poruka.
     const transcript = history.map((h) => `${h.role === "user" ? `${h.actor ?? "Team"}` : def.name.en}: ${h.content}`).join("\n\n");
-    const prompt = transcript ? `Earlier conversation:\n${transcript}\n\nNew message from ${actor.name}:\n${message}` : message;
+    const prompt = meeting
+      ? `You are in the team's live morning meeting (spoken aloud). What was said so far:\n${meeting}\n\n${actor.name} now says to you:\n${message}\n\nAnswer out loud in 1-4 short spoken sentences, no lists, no markdown. Refer to what colleagues said when it helps. If you do something with a tool, say what you did.`
+      : transcript
+        ? `Earlier conversation:\n${transcript}\n\nNew message from ${actor.name}:\n${message}`
+        : message;
     const env: Record<string, string | undefined> = { ...process.env, CLAUDE_CODE_OAUTH_TOKEN: auth.token };
     delete env.ANTHROPIC_API_KEY; // pretplata ima prednost samo kad API ključ nije postavljen
     const abort = new AbortController();
@@ -474,14 +479,42 @@ async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lan
     // Bez Claude ključa: besplatni modeli, bez alata, uz činjenice iz baze
     const facts = await standupFacts(db);
     const report = standupReports(facts, lang).find((r) => r.agentId === agentId);
-    const out = await callFree("smart", `${system}\nYou cannot use tools right now. Facts from Scoutline:\n${report?.text ?? ""}\n${JSON.stringify(facts[agentId as keyof StandupFacts])}`, [...history.map((h) => ({ role: (h.role === "user" ? "user" : "assistant") as "user" | "assistant", content: h.content })), { role: "user" as const, content: message }], 700).catch((e) => ({ text: `${lang === "sr" ? "AI trenutno nije dostupan" : "AI is not available right now"} (${(e as Error).message.slice(0, 100)}).`, model: "none", tokensIn: 0, tokensOut: 0 }));
-    text = `${out.text}\n\n${lang === "sr" ? "(Bez Claude Code tokena radim samo sa pregledom iz baze, bez radnji. Token: Settings → Integrations → Claude Code.)" : "(Without a Claude Code token I only see the summary and can't take actions. Add it in Settings → Integrations → Claude Code.)"}`;
+    const out = await callFree("smart", `${system}\nYou cannot use tools right now. Facts from Scoutline:\n${report?.text ?? ""}\n${JSON.stringify(facts[agentId as keyof StandupFacts])}`, [...history.map((h) => ({ role: (h.role === "user" ? "user" : "assistant") as "user" | "assistant", content: h.content })), { role: "user" as const, content: message }], 700).catch(() => ({ text: [report?.text, report?.needsYou].filter(Boolean).join(" ") || (lang === "sr" ? "Nemam novosti." : "Nothing new from me."), model: "none", tokensIn: 0, tokensOut: 0 }));
+    const note = lang === "sr" ? "Za prave odgovore i radnje treba mi Claude Code token u podešavanjima." : "For real answers and actions I need the Claude Code token in Settings.";
+    text = meeting ? `${out.text} ${note}` : `${out.text}\n\n(${note} Settings → Integrations → Claude Code.)`;
     model = out.model;
     tokensIn = out.tokensIn;
     tokensOut = out.tokensOut;
   }
   const [saved] = await db.insert(teamAgentMessages).values({ agentId, role: "agent", content: text || "…", actions, model, tokensIn, tokensOut, actor: actor.name, standupId }).returning();
   return { message: saved };
+}
+
+// ── Glas agenata (Azure Speech; bez ključa web koristi glas pregledača) ───────
+type VoiceCfg = { region?: string; key?: Secret };
+async function voiceConfig(db: Db): Promise<{ key: string; region: string } | null> {
+  const [row] = await db.select().from(settings).where(eq(settings.key, "agent_voice")).limit(1);
+  const v = (row?.value ?? {}) as VoiceCfg;
+  const key = decryptSecret(v.key) ?? process.env.AZURE_SPEECH_KEY ?? "";
+  const region = v.region || process.env.AZURE_SPEECH_REGION || "";
+  return key && /^[a-z0-9]+$/.test(region) ? { key, region } : null;
+}
+const ttsCache = new Map<string, Buffer>();
+async function synthesize(cfg: { key: string; region: string }, ssml: string): Promise<Buffer> {
+  const id = createHash("sha256").update(ssml).digest("hex");
+  const hit = ttsCache.get(id);
+  if (hit) return hit;
+  const res = await fetch(`https://${cfg.region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+    method: "POST",
+    headers: { "Ocp-Apim-Subscription-Key": cfg.key, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3", "User-Agent": "scoutline" },
+    body: ssml,
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`Speech service returned HTTP ${res.status}`);
+  const audio = Buffer.from(await res.arrayBuffer());
+  if (ttsCache.size > 200) ttsCache.delete(ttsCache.keys().next().value!);
+  ttsCache.set(id, audio);
+  return audio;
 }
 
 export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "member" | "viewer") => MiddlewareHandler }) {
@@ -502,6 +535,7 @@ export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "me
     const auth = await claudeCodeTokenFor(db, actorOf(c).id);
     return c.json({
       claude: auth ? auth.owner : null,
+      voice: (await voiceConfig(db)) ? "azure" : "browser",
       agents: TEAM_AGENTS.map((d) => {
         const s = cfg.find((x) => x.id === d.id);
         const u = usage.find((x) => x.agentId === d.id);
@@ -561,7 +595,70 @@ export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "me
     const enabled = new Set((await db.select().from(teamAgents).where(eq(teamAgents.enabled, false))).map((x) => x.id));
     const reports = standupReports(await standupFacts(db), lang).filter((r) => !enabled.has(r.agentId));
     const [row] = await db.insert(standups).values({ lang, reports: reports as unknown as Array<Record<string, unknown>>, createdBy: actorOf(c).name }).returning({ id: standups.id, createdAt: standups.createdAt });
-    return c.json({ standup: { id: row!.id, createdAt: row!.createdAt, lang, reports } });
+    return c.json({ standup: { id: row!.id, createdAt: row!.createdAt, lang, reports: reports.map((r, i) => ({ ...r, handoff: handoffLine(reports[i + 1], lang) })) } });
+  });
+
+  // Sastanak uživo: ono što kažeš ide agentu kome je upućeno (po imenu ili temi); on zna šta je do tada rečeno
+  app.post("/agents/meeting/say", a.require("member"), async (c) => {
+    const b = (await c.req.json().catch(() => ({}))) as { standupId?: string; message?: string; to?: string; current?: string; lang?: string };
+    const message = String(b.message ?? "").trim();
+    if (!message) return c.json({ error: "Say something first." }, 400);
+    if (!b.standupId || !UUID.test(b.standupId)) return c.json({ error: "Meeting not found." }, 404);
+    const db = getDb();
+    const [st] = await db.select().from(standups).where(eq(standups.id, b.standupId)).limit(1);
+    if (!st) return c.json({ error: "Meeting not found." }, 404);
+    const lang = b.lang === "sr" ? "sr" : "en";
+    const off = new Set((await db.select().from(teamAgents).where(eq(teamAgents.enabled, false))).map((x) => x.id));
+    const enabled = TEAM_AGENT_IDS.filter((id) => !off.has(id));
+    const current = teamAgentDef(b.current ?? "") ? (b.current as AgentId) : null;
+    const to = b.to && teamAgentDef(b.to) && !off.has(b.to) ? (b.to as AgentId) : routeMeetingMessage(message, current, enabled);
+    const said = await db.select().from(teamAgentMessages).where(eq(teamAgentMessages.standupId, st.id)).orderBy(asc(teamAgentMessages.createdAt)).limit(40);
+    const reports = st.reports as unknown as Array<{ name: string; text: string; needsYou: string | null }>;
+    const transcript = [
+      ...reports.map((r) => `${r.name}: ${r.text}${r.needsYou ? ` ${r.needsYou}` : ""}`),
+      ...said.map((m) => `${m.role === "user" ? (m.actor ?? "Team") : (teamAgentDef(m.agentId)?.name.en ?? m.agentId)}: ${m.content}`),
+    ].join("\n");
+    try {
+      const r = await chat(db, actorOf(c), to, message, lang, st.id, transcript.slice(-12_000));
+      return "error" in r ? c.json({ error: r.error, agentId: to }, 429) : c.json({ agentId: to, message: r.message });
+    } catch (e) {
+      console.error("[agents]", e);
+      return c.json({ error: `The agent could not answer (${(e as Error).message.slice(0, 160)}).`, agentId: to }, 502);
+    }
+  });
+
+  // Glas: podešavanje (vlasnik) i sinteza govora za jednog agenta
+  app.put("/agents/voice", a.require("owner"), async (c) => {
+    const b = (await c.req.json().catch(() => ({}))) as { key?: string | null; region?: string };
+    const db = getDb();
+    const [row] = await db.select().from(settings).where(eq(settings.key, "agent_voice")).limit(1);
+    const value: VoiceCfg = { ...((row?.value ?? {}) as VoiceCfg) };
+    if (typeof b.region === "string") value.region = b.region.trim().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40);
+    if (b.key === null) delete value.key;
+    else if (b.key) value.key = encryptSecret(b.key.trim());
+    await db.insert(settings).values({ key: "agent_voice", value }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
+    const cfg = await voiceConfig(db);
+    if (!cfg) return c.json({ ok: true, voice: "browser" });
+    try {
+      await synthesize(cfg, agentSsml("scout", "Test.", "sr"));
+      return c.json({ ok: true, voice: "azure" });
+    } catch (e) {
+      return c.json({ error: `Saved, but the speech service did not accept it: ${(e as Error).message}. Check the key and region.` }, 502);
+    }
+  });
+
+  app.post("/agents/tts", a.require("viewer"), async (c) => {
+    const b = (await c.req.json().catch(() => ({}))) as { agentId?: string; text?: string; lang?: string };
+    const text = String(b.text ?? "").trim();
+    if (!teamAgentDef(b.agentId ?? "") || !text) return c.json({ error: "Nothing to say." }, 400);
+    const cfg = await voiceConfig(getDb());
+    if (!cfg) return c.json({ error: "No speech service is set up.", code: "no_voice" }, 404);
+    try {
+      const audio = await synthesize(cfg, agentSsml(b.agentId as AgentId, text, b.lang === "sr" ? "sr" : "en"));
+      return c.body(new Uint8Array(audio), 200, { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=3600" });
+    } catch (e) {
+      return c.json({ error: (e as Error).message }, 502);
+    }
   });
 
   return app;

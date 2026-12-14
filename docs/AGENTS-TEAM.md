@@ -39,28 +39,44 @@ Granice:
 - **Docker:** Agent SDK pokreće Claude Code program za platformu (Alpine/musl), pa se ne pakuje u `dist/`, nego se
   instalira u sliku API-ja (vidi `Dockerfile`).
 
-## Jutarnji sastanak
+## Jutarnji sastanak (kao video poziv)
 
-Dugme **Jutarnji sastanak** (SR / EN). Svaki agent se javlja redom sa izveštajem napravljenim **direktno iz baze, bez
-modela**: novi leadovi i najbolji među njima, jaki leadovi bez kontakta, poruke koje čekaju odobrenje, neobrađeni
-odgovori, podsetnici danas i zakasneli, aktivni projekti i zakasneli taskovi. Zato je brz, besplatan i tačan.
+Dugme **Morning stand-up** otvara sastanak preko celog ekrana, u stilu Teams-a:
 
-- Izveštaj se **čita naglas** (glas pregledača: srpski ako postoji, inače hrvatski / bosanski) i može da se utiša.
-- Uz izveštaj su pitanje za tebe („Da li da tražim kontakte za njih?“) i linkovi ka leadovima, Outreach-u i projektima.
-- **Odgovori** otvara razgovor sa tim agentom: kucaš ili pričaš (mikrofon, SR/EN), a odgovor se čita naglas. Agent
-  izvršava zadatak svojim alatima.
-- Razgovor sa bilo kojim agentom je dostupan i van sastanka (dugme **Razgovaraj**).
+- **Pločice učesnika** (šest agenata i ti). Učesnici ulaze jedan po jedan. Oko onoga ko govori svetli prsten sa
+  talasima, a pored imena se pomeraju stubići zvuka. Agent koji ima pitanje za tebe drži **podignutu ruku**.
+- Agenti se javljaju **redom i predaju reč jedan drugom** („Qualifier, ti nastavljaš.“). Izveštaj svakog nastaje
+  direktno iz baze, bez modela, pa je brz i tačan.
+- **Titlovi uživo** ispod pločica i **transkript** u panelu desno (sa radnjama koje je agent izvršio).
+- **Ti učestvuješ kad hoćeš:** mikrofon prekida onoga ko govori i sluša tebe. Kad završiš, izgovoreno ide agentu kome je
+  upućeno: po imenu („Writer, napiši…“), po temi (projekti → Project lead, poruke → Writer…), a kratak odgovor („može“)
+  onome ko je pitao. Klik na pločicu se obraća baš tom agentu. Može i kucanjem u panelu.
+- Agent odgovara **naglas**, zna šta je do tada rečeno na sastanku i može da izvrši zadatak svojim alatima.
+- Kontrole dole: mikrofon, jezik koji govoriš (SR/EN), zvuk, titlovi, transkript, **Next** i **Leave**.
+
+### Jezik
+
+Sav tekst na sajtu je na engleskom, pa i imena agenata (Scout, Qualifier, Writer, Inbox, Meetings, Project lead).
+Prekidač **Agents speak: Serbian / English** određuje samo jezik kojim agenti govore i odgovaraju.
+
+### Glas
+
+- **Azure Speech** (Agents → Voice, samo vlasnik): srpski neuronski glasovi za latinicu `sr-Latn-RS-NicholasNeural` i
+  `sr-Latn-RS-SophieNeural`. Postoje samo ta dva, pa se agenti razlikuju i visinom i brzinom glasa. Na engleskom svaki
+  agent ima svoj glas. Ključ se čuva šifrovano (ili `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` na serveru). Zvuk se pravi
+  na serveru (`POST /agents/tts`) i kešira.
+- **Bez ključa** radi glas pregledača (na srpskom je slab ili ga nema), a u zaglavlju sastanka piše „browser voice“.
 
 ## Kod
 
 - `packages/shared/src/agents.ts`: uloge, alati po agentu i tekst izveštaja (SR padeži), sa testovima.
 - `apps/api/src/team-agents.ts`: činjenice iz baze, alati, Agent SDK petlja, rute `/agents*`.
-- `apps/web/src/components/AgentsPage.tsx`: kartice, razgovor i sastanak glasom.
+- `apps/web/src/components/AgentsPage.tsx`: kartice, razgovor i podešavanje glasa; `MeetingRoom.tsx`: sastanak.
 - Tabele `team_agents`, `team_agent_messages`, `standups` (migracija 0026).
 
 ## Provereno / nije provereno
 
-Provereno lokalno: testovi, izveštaj na pravim lokalnim podacima (SR), stranica, sastanak (redom, „Sledeći“,
-„Odgovori“ sa mikrofonom) i odgovor bez tokena. **Nije provereno:** razgovor preko Agent SDK-a sa alatima, jer lokalno
-nema Claude Code tokena. Isto važi za čitanje naglas (pregledač u Claude aplikaciji nema zvuk) i za Docker sliku sa
-Agent SDK-om. Na produkciji, gde token postoji, prvo probaj jedan razgovor („Tragaču, šta ima novo?“).
+Provereno lokalno: testovi (usmeravanje poruka, predaja reči, SSML), izveštaj na pravim lokalnim podacima, ceo sastanak
+u pregledaču (ulazak, redosled, prsten govornika, titlovi, transkript, podignuta ruka, pitanje upućeno agentu po imenu).
+**Nije provereno:** razgovor preko Agent SDK-a sa alatima (lokalno nema Claude Code tokena), Azure glas (nema ključa),
+zvuk i mikrofon (pregledač u Claude aplikaciji ih nema) i Docker slika sa Agent SDK-om.
