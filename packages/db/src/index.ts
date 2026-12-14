@@ -29,3 +29,4 @@ export async function migrateLocked(db: Db, migrationsFolder: string, url = proc
   }
 }
 export * from "./github.js";
+export * from "./scoring-rules.js";

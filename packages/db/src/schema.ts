@@ -76,7 +76,8 @@ export const leads = pgTable(
     rawItemId: uuid("raw_item_id").references(() => rawItems.id).notNull(),
     companyId: uuid("company_id").references(() => companies.id),
     aiScore: integer("ai_score"),
-    score: integer("score"), // konačna ocena (tier + bonusi)
+    score: integer("score"), // konačna ocena (tier + bonusi + pravila tima)
+    baseScore: integer("base_score"), // ocena pre pravila tima (Faza 23) — za pregled i ponovno ocenjivanje bez AI-ja
     category: categoryEnum("category"),
     leadType: leadTypeEnum("lead_type"),
     engagement: engagementEnum("engagement"), // null = još nije određeno (stari leadovi do jednokratnog popunjavanja)

@@ -1,4 +1,4 @@
-import { EMPLOYMENT_MAX_SCORE, certainEngagement, detectEngagement, finalScore, isPeriodicPay, leadTypeFor, tierOf, type Engagement, type Industry, type LeadStatus, type LeadType, type ServiceCategory, type Tier } from "@radar/shared";
+import { DEFAULT_SCORING_RULES, EMPLOYMENT_MAX_SCORE, applyScoringRules, mergeReasons, rulesSummary, type ScoringRules, certainEngagement, detectEngagement, finalScore, isPeriodicPay, leadTypeFor, tierOf, type Engagement, type Industry, type LeadStatus, type LeadType, type ServiceCategory, type Tier } from "@radar/shared";
 import { scoreWithAi } from "./ai.js";
 import { CONTRACT, budgetFromSalary, scoreByRules } from "./rules.js";
 
@@ -32,11 +32,15 @@ export interface ScoreInput {
   deadline?: Date | null;
   /** Izvor (npr. freelancer, himalayas) — za vrstu angažmana. */
   source?: string | null;
+  /** Pravila ocenjivanja firme (Faza 23); bez njih podrazumevana (ne menjaju ocenu). */
+  rules?: ScoringRules;
 }
 
 export interface LeadScore {
   aiScore: number;
   score: number;
+  /** Ocena pre pravila tima (za pregled i ponovno ocenjivanje bez AI-ja). */
+  baseScore: number;
   leadType: LeadType;
   engagement: Engagement;
   category: ServiceCategory;
@@ -60,7 +64,8 @@ export interface LeadScore {
 /** Oceni jedan oglas: AI ako je dostupan, inače pravila. Isto se koristi u worker-u i API-ju. */
 export async function scoreItem(input: ScoreInput): Promise<LeadScore> {
   const hint = input.leadType ?? null;
-  const ai = input.useAi === false ? null : await scoreWithAi({ title: input.title, company: input.company, location: input.location, salary: input.salaryText, body: input.body, leadType: hint });
+  const teamRules = input.rules ?? DEFAULT_SCORING_RULES;
+  const ai = input.useAi === false ? null : await scoreWithAi({ title: input.title, company: input.company, location: input.location, salary: input.salaryText, body: input.body, leadType: hint }, rulesSummary(teamRules));
   const rules = ai ? null : scoreByRules(input.title, input.body, hint);
   // Tender i signal investicije ostaju kako ih je izvor označio; kod oglasa AI (ili tekst) odlučuje projekat ili zaposlenje.
   const typeGuess: LeadType =
@@ -90,13 +95,17 @@ export async function scoreItem(input: ScoreInput): Promise<LeadScore> {
   if (!ai && leadType === "tender" && budgetEur !== null && budgetEur > 2_000_000) aiScore -= 20;
   const expired = daysLeft !== null && daysLeft < 0;
   const raw = category === "not_relevant" || expired ? 0 : finalScore({ aiScore, tier: tier ?? "T2", remoteOk: leadType === "tender" ? null : remoteOk, budgetEur, leadType });
-  const score = employment ? Math.min(raw, EMPLOYMENT_MAX_SCORE) : raw;
+  const baseScore = employment ? Math.min(raw, EMPLOYMENT_MAX_SCORE) : raw;
+  // Pravila tima (države, budžet, tehnologije, stop-izrazi…) — sa razlogom za svaku promenu
+  const applied = applyScoringRules(baseScore, { title: input.title, body: input.body, country, category, engagement, leadType, budgetEur }, teamRules);
+  const score = applied.score;
   const offer = CATEGORY_TEXT[category] ?? "software projects";
   const title = input.title.slice(0, 80);
 
   return {
     aiScore,
     score,
+    baseScore,
     leadType,
     engagement,
     category,
@@ -106,13 +115,16 @@ export async function scoreItem(input: ScoreInput): Promise<LeadScore> {
     remoteOk,
     budgetEur,
     urgency: ai?.urgency ?? null,
-    why: employment
-      ? ["Permanent job ad, not a project: at most a sign the company is growing.", ...(ai?.why ?? []).slice(0, 1)]
-      : ai?.why.length
-      ? ai.why
-      : leadType === "tender"
-        ? [`Public tender for ${offer}.`, daysLeft !== null ? `${Math.max(0, Math.round(daysLeft))} days left to submit.` : "Deadline not stated."]
-        : [`Matches our ${offer} offer.`, remoteOk ? "Open to remote work." : "Remote setup not confirmed."],
+    why: mergeReasons(
+      applied.reasons,
+      employment
+        ? ["Permanent job ad, not a project: at most a sign the company is growing.", ...(ai?.why ?? []).slice(0, 1)]
+        : ai?.why.length
+          ? ai.why
+          : leadType === "tender"
+            ? [`Public tender for ${offer}.`, daysLeft !== null ? `${Math.max(0, Math.round(daysLeft))} days left to submit.` : "Deadline not stated."]
+            : [`Matches our ${offer} offer.`, remoteOk ? "Open to remote work." : "Remote setup not confirmed."],
+    ),
     redFlags: ai?.redFlags ?? [],
     emailSubject: ai?.emailSubject ?? (leadType === "tender" ? `Bid: ${title.slice(0, 70)}` : `${title.slice(0, 60)} — quick idea`),
     emailBody:

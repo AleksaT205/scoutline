@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_SCORING_RULES } from "@radar/shared";
 import { scoreItem } from "./score.js";
 
 const base = { company: "Acme", location: null, salaryText: null, useAi: false as const };
@@ -70,5 +71,20 @@ describe("vrsta angažmana (Faza 22)", () => {
     expect(f.budgetEur).toBeGreaterThan(300);
     const t = await scoreItem({ ...base, title: "Web portal development", body: "PUBLIC TENDER", leadType: "tender", source: "ted", deadline: inDays(20) });
     expect(t.engagement).toBe("team");
+  });
+});
+
+describe("pravila tima u oceni (Faza 23)", () => {
+  it("osnovna ocena ostaje, a pravila menjaju konačnu sa razlogom", async () => {
+    const input = { ...base, title: "SAP ABAP developer, 6-month contract", body: "Contract role, remote.", source: "himalayas", prior: { country: "DE", remoteOk: true } };
+    const plain = await scoreItem(input);
+    expect(plain.score).toBe(plain.baseScore);
+    const ruled = await scoreItem({ ...input, rules: { ...DEFAULT_SCORING_RULES, techWeAvoid: ["SAP"], targetCountries: ["DE"] } });
+    expect(ruled.baseScore).toBe(plain.baseScore);
+    expect(ruled.score).toBe(Math.max(0, plain.baseScore - 15 + 8));
+    expect(ruled.why.slice(0, 2)).toEqual(["+8 target country (DE)", "−15 tech we don't do: SAP"]);
+    const excluded = await scoreItem({ ...input, rules: { ...DEFAULT_SCORING_RULES, excludedCountries: ["DE"] } });
+    expect(excluded.score).toBe(0);
+    expect(excluded.status).toBe("hidden");
   });
 });

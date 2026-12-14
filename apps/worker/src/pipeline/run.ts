@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
-import { leadEvents, leads, rawItems, settings, sources, type Db } from "@radar/db";
+import { leadEvents, leads, loadScoringRules, rawItems, settings, sources, type Db } from "@radar/db";
 import { EMPLOYMENT_MAX_SCORE, detectCountry, detectEngagement, isPeriodicPay, leadTypeFor, normalizeAlerts, remoteFriendly, tierOf, titleKey, titleKeyIsSpecific, type AlertSettings, type Engagement, type LeadType } from "@radar/shared";
 import { aiActive, passesPrefilter, scoreItem } from "@radar/scoring";
 import type { Connector } from "../connectors/types.js";
@@ -142,6 +142,7 @@ export async function scorePending(db: Db, aiBatch: number) {
 
   let byAi = 0;
   const useAi = aiActive();
+  const rules = rows.length ? await loadScoringRules(db) : undefined; // pravila tima (Faza 23)
   for (const { lead, raw } of rows) {
     const r = await scoreItem({
       title: raw.title,
@@ -155,6 +156,7 @@ export async function scorePending(db: Db, aiBatch: number) {
       budgetHintEur: raw.budgetHintEur,
       deadline: raw.deadline,
       source: raw.sourceId,
+      rules,
     });
     if (r.scoredBy === "rules" && lead.scoredBy === "rules") continue; // preocenjivanje AI-jem nije uspelo — zadrži postojeću ocenu
     if (r.scoredBy !== "rules") byAi++;
@@ -184,7 +186,7 @@ export async function backfillEngagement(db: Db, batch = 500): Promise<number> {
     const employment = engagement === "employment";
     // Budžet iz plate ili satnice nije budžet (budžet iz izvora, npr. tendera, ostaje)
     const dropBudget = r.budgetHint == null && r.budgetEur != null && (employment || isPeriodicPay(r.salaryText));
-    const score = employment && r.score != null && r.score > EMPLOYMENT_MAX_SCORE ? EMPLOYMENT_MAX_SCORE : null;
+    const score = employment && r.score != null && r.score > EMPLOYMENT_MAX_SCORE ? EMPLOYMENT_MAX_SCORE : null; // i osnovna ocena (Faza 23)
     const key = JSON.stringify([engagement, leadType, dropBudget, score]);
     groups.set(key, [...(groups.get(key) ?? []), r.id]);
   }
@@ -192,7 +194,7 @@ export async function backfillEngagement(db: Db, batch = 500): Promise<number> {
     const [engagement, leadType, dropBudget, score] = JSON.parse(key) as [Engagement, LeadType, boolean, number | null];
     await db
       .update(leads)
-      .set({ engagement, leadType, ...(dropBudget ? { budgetEur: null } : {}), ...(score != null ? { score } : {}) })
+      .set({ engagement, leadType, ...(dropBudget ? { budgetEur: null } : {}), ...(score != null ? { score, baseScore: score } : {}) })
       .where(inArray(leads.id, ids));
   }
   return rows.length;

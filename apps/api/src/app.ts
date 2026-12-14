@@ -6,12 +6,13 @@ import { HTTPException } from "hono/http-exception";
 import { compress } from "hono/compress";
 import { etag } from "hono/etag";
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
-import { leadEvents, leads, rawItems, settings, sources, type Db } from "@radar/db";
+import { leadEvents, leads, loadScoringRules, rawItems, settings, sources, type Db } from "@radar/db";
 import { LEAD_STATUSES, NO_COUNTRY, detectCountry, normalizeAlerts, parseLeadQuery, remoteFriendly, type LeadQuery, type LeadStatus } from "@radar/shared";
 import { htmlTitle, mainText, scoreItem, sendLeadToTelegram, telegramConfigured } from "@radar/scoring";
 import { safeFetchHtml } from "./safe-fetch.js";
 import { setLeadSaved } from "./saved.js";
 import { talentRoutes } from "./talent.js";
+import { scoringRoutes } from "./scoring-settings.js";
 import { auth, type Actor } from "./auth.js";
 import { checkHealth } from "./monitor.js";
 import { llmProxy, routerAdmin } from "./router.js";
@@ -139,6 +140,7 @@ export function createApp(getDb: () => Db) {
   app.route("/", teamAgentRoutes(getDb, a));
   app.route("/", campaignRoutes(getDb, a));
   app.route("/", talentRoutes(getDb, a));
+  app.route("/", scoringRoutes(getDb, a));
   app.route("/", searchRoutes(getDb, a.readGuard));
   app.route("/", setupRoutes(getDb, a));
 
@@ -462,6 +464,7 @@ export function createApp(getDb: () => Db) {
       body,
       prior: { country, remoteOk: remoteFriendly(`${location ?? ""}\n${body.slice(0, 3000)}`) },
       leadType: "project", // ručno dodat = najčešće projekat; AI može da ga prebaci u oglas za posao
+      rules: await loadScoringRules(db),
     });
     const { aiTitle, aiCompany, ...fields } = r;
     // AI često bolje prepozna naziv pozicije i firmu nego naslov stranice

@@ -76,11 +76,11 @@ const ATTEMPTS = 4;
  * Svaki pokušaj LiteLLM može da pošalje drugom modelu; neispravan model ode na pauzu, pa sledeći pokušaj
  * obično uspe. Tek kad svi pokušaji padnu, oglas se računa kao neuspeh.
  */
-export async function scoreWithAi(input: { title: string; company: string | null; location: string | null; salary: string | null; body: string; leadType?: string | null }): Promise<AiResult | null> {
+export async function scoreWithAi(input: { title: string; company: string | null; location: string | null; salary: string | null; body: string; leadType?: string | null }, teamRules = ""): Promise<AiResult | null> {
   if (!aiConfigured() || Date.now() < pausedUntil) return null;
   const user = `${input.leadType ? `Source type: ${input.leadType}\n` : ""}Title: ${input.title}\nCompany: ${input.company ?? "unknown"}\nLocation: ${input.location ?? "unknown"}\nSalary: ${input.salary ?? "unknown"}\n\n${input.body.slice(0, 6000)}`;
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    const result = await callOnce(user);
+    const result = await callOnce(user, teamRules);
     if (result) {
       failures = 0;
       return result;
@@ -89,7 +89,7 @@ export async function scoreWithAi(input: { title: string; company: string | null
   return fail();
 }
 
-async function callOnce(user: string): Promise<AiResult | null> {
+async function callOnce(user: string, teamRules = ""): Promise<AiResult | null> {
   try {
     const res = await fetch(`${LITELLM_URL}/v1/chat/completions`, {
       method: "POST",
@@ -97,7 +97,7 @@ async function callOnce(user: string): Promise<AiResult | null> {
       body: JSON.stringify({
         model: MODEL,
         messages: [
-          { role: "system", content: SYSTEM },
+          { role: "system", content: teamRules ? `${SYSTEM}\n\n${teamRules}` : SYSTEM },
           { role: "user", content: user },
         ],
         temperature: 0.2,
