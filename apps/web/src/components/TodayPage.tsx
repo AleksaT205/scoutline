@@ -37,8 +37,10 @@ export function TodayPage({ leads }: { leads: UiLead[] | null }) {
   const today = useCached<{ facts: StandupFacts; reports: StandupReport[] }>("/agents/today", { staleMs: 30_000, refreshMs: 60_000 });
   const f = today.data?.facts;
   const dayAgo = Date.now() - 86_400_000;
-  const fresh = (leads ?? []).filter((l) => l.status !== "hidden" && (l.createdAt ? Date.parse(l.createdAt) >= dayAgo : (l.postedMinutesAgo ?? 1e9) < 1440));
-  const best = [...(fresh.length >= 3 ? fresh : (leads ?? []))].sort((a, b) => b.score - a.score).slice(0, 5);
+  // Samo prilike (firma i freelance) — oglasi za stalni posao ne ulaze (Faza 22)
+  const open = (leads ?? []).filter((l) => l.status !== "hidden" && l.leadType !== "hiring_signal" && l.engagement !== "employment");
+  const fresh = open.filter((l) => (l.createdAt ? Date.parse(l.createdAt) >= dayAgo : (l.postedMinutesAgo ?? 1e9) < 1440));
+  const best = [...(fresh.length >= 3 ? fresh : open)].sort((a, b) => b.score - a.score).slice(0, 5);
   const first = user?.name?.split(" ")[0];
   const date = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 

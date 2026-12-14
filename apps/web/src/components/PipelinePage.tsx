@@ -35,7 +35,7 @@ function Card({ lead, busy, selected, onDragStart, onOpen }: { lead: UiLead; bus
         <ScoreRing score={lead.score} size={28} stroke={2.5} />
         <div className="min-w-0 flex-1">
           <div className="mb-0.5 flex flex-wrap items-center gap-1">
-            <TypeBadge type={lead.leadType} />
+            <TypeBadge type={lead.leadType} engagement={lead.engagement} />
             {lead.deadline && <DeadlineChip deadline={lead.deadline} />}
             {lead.followUpAt && (
               <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 text-[12px] ${Date.parse(lead.followUpAt) <= Date.now() ? "bg-warning/15 text-warning" : "bg-surface-2 text-muted"}`} title="Follow-up reminder">

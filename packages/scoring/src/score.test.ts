@@ -38,3 +38,37 @@ describe("tip leada", () => {
     expect(r.leadType).toBe("project");
   });
 });
+
+describe("vrsta angažmana (Faza 22)", () => {
+  it("stalni posao sa godišnjom platom: bez budžeta, ocena najviše 30, tip hiring_signal", async () => {
+    const r = await scoreItem({
+      ...base,
+      company: "Darkroom",
+      title: "Full-Stack Engineer",
+      body: "Job type: Full Time\nCategories: Full-Stack-Engineer\nReact, TypeScript, Node.js, AI agents. Remote.",
+      salaryText: "USD 130000–170000 / annual",
+      source: "himalayas",
+      leadType: "project",
+      prior: { country: "US", remoteOk: true },
+    });
+    expect(r.engagement).toBe("employment");
+    expect(r.leadType).toBe("hiring_signal");
+    expect(r.budgetEur).toBeNull();
+    expect(r.score).toBeLessThanOrEqual(30);
+    expect(r.why[0]).toMatch(/^Permanent job ad/);
+  });
+  it("ugovor sa satnicom je freelance prilika, a satnica nije budžet", async () => {
+    const r = await scoreItem({ ...base, title: "Senior Data Science Engineer for AML Project", body: "Job type: Contractor\nWe are looking for a Senior Data Science Engineer for a 6-month contract.", salaryText: "EUR 50–52 / hourly", source: "himalayas", prior: { country: "DE", remoteOk: true } });
+    expect(r.engagement).toBe("freelance");
+    expect(r.leadType).toBe("project");
+    expect(r.budgetEur).toBeNull();
+    expect(r.score).toBeGreaterThan(30);
+  });
+  it("Freelancer.com sa fiksnom cenom zadržava budžet; tender je posao za firmu", async () => {
+    const f = await scoreItem({ ...base, title: "WordPress AI Assistant Integration", body: "FREELANCE PROJECT", salaryText: "$250–750 USD fixed", source: "freelancer", leadType: "project" });
+    expect(f.engagement).toBe("freelance");
+    expect(f.budgetEur).toBeGreaterThan(300);
+    const t = await scoreItem({ ...base, title: "Web portal development", body: "PUBLIC TENDER", leadType: "tender", source: "ted", deadline: inDays(20) });
+    expect(t.engagement).toBe("team");
+  });
+});

@@ -70,6 +70,7 @@ function toUiLead({ lead, raw, source }: LeadRow) {
     scoredBy: lead.scoredBy,
     status: lead.status,
     followUpAt: lead.followUpAt ? lead.followUpAt.toISOString() : null,
+    engagement: lead.engagement ?? (lead.leadType === "hiring_signal" ? "employment" : lead.leadType === "intent" ? "unknown" : null),
     savedAt: lead.savedAt ? lead.savedAt.toISOString() : null,
     savedBy: lead.savedBy,
     savedNote: lead.savedNote,
@@ -186,7 +187,9 @@ export function createApp(getDb: () => Db) {
   // GET /leads?… — ocenjeni leadovi za dashboard. Filteri (LeadQuery iz @radar/shared) rade nad celom bazom.
   // Stari parametri (minScore, tiers, includeHidden) i dalje rade.
   const OPEN_STATUSES: LeadStatus[] = ["new", "contacted", "replied", "meeting"];
-  type Facet = "country" | "source" | "type" | "market" | "category" | "industry";
+  type Facet = "country" | "source" | "type" | "market" | "category" | "industry" | "workFor";
+  /** Za koga je posao, kao grupa filtera „Work for“: nepoznato ide uz firme, a stari leadovi bez vrste po tipu. */
+  const workForExpr = sql<string>`case when ${leads.engagement} = 'freelance' then 'freelance' when ${leads.engagement} = 'employment' or (${leads.engagement} is null and ${leads.leadType} = 'hiring_signal') then 'employment' else 'team' end`;
   /** Uslovi za upit; `skip` izostavlja jednu dimenziju (brojevi po toj dimenziji vide sve njene vrednosti). */
   const leadWhere = (q: LeadQuery, opts: { includeHidden?: boolean; skip?: Facet } = {}): SQL[] => {
     const w: SQL[] = [];
@@ -196,6 +199,7 @@ export function createApp(getDb: () => Db) {
     else if (q.status && q.status !== "all" && (LEAD_STATUSES as readonly string[]).includes(q.status)) w.push(eq(leads.status, q.status as LeadStatus));
     else if (!opts.includeHidden || q.status === "all") w.push(ne(leads.status, "hidden"));
     if (q.types?.length && opts.skip !== "type") w.push(inArray(leads.leadType, q.types));
+    if (q.workFor?.length && opts.skip !== "workFor") w.push(or(...q.workFor.map((v) => sql`${workForExpr} = ${v}`))!);
     if (q.countries?.length && opts.skip !== "country") {
       const codes = q.countries.filter((c) => c !== NO_COUNTRY);
       const parts: SQL[] = [];
@@ -269,7 +273,7 @@ export function createApp(getDb: () => Db) {
         .groupBy(sql`1`);
       return Object.fromEntries(rows.map((r) => [r.k ?? (facet === "country" ? NO_COUNTRY : facet === "market" ? "UNKNOWN" : "other"), r.n]));
     };
-    const [[total], country, source, type, market, category, industry] = await Promise.all([
+    const [[total], country, source, type, market, category, industry, workFor] = await Promise.all([
       base().where(and(...leadWhere(q))),
       by("country", sql`${leads.country}`),
       by("source", sql`${sources.name}`),
@@ -277,8 +281,9 @@ export function createApp(getDb: () => Db) {
       by("market", sql`${leads.tier}`),
       by("category", sql`${leads.category}`),
       by("industry", sql`${leads.industry}`),
+      by("workFor", workForExpr),
     ]);
-    return c.json({ total: total?.n ?? 0, country, source, type, market, category, industry });
+    return c.json({ total: total?.n ?? 0, country, source, type, market, category, industry, workFor });
   });
 
   // GET /leads/:id — jedan lead (link iz obaveštenja otvara lead i kad nije u učitanoj listi)

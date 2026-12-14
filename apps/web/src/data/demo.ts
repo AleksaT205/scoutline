@@ -10,6 +10,7 @@ export interface UiLead {
   tier: Tier | null;
   category: ServiceCategory;
   leadType?: LeadType; // tender | project | intent | hiring_signal
+  engagement?: "team" | "freelance" | "employment" | "unknown" | null; // za koga je posao (Faza 22)
   deadline?: string | null; // rok za prijavu (tenderi), ISO
   budgetLabel: string;
   budgetEur: number;

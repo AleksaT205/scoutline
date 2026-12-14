@@ -6,7 +6,7 @@ import { createDb, settings } from "@radar/db";
 import { CONNECTORS } from "./connectors/sources.js";
 import { aiConfigured } from "@radar/scoring";
 import { telegramConfigured } from "@radar/scoring";
-import { clearRunRequest, ingest, lastSuccess, notifyNew, purgeExpired, registerSources, scorePending, sourceControls } from "./pipeline/run.js";
+import { clearRunRequest, ingest, lastSuccess, notifyNew, purgeExpired, registerSources, scorePending, sourceControls, backfillEngagement } from "./pipeline/run.js";
 import { githubConfigured, syncGithub } from "./pipeline/github.js";
 import { refreshRuntime } from "./runtime.js";
 import { maybeLearnRouterRules } from "./pipeline/router-learn.js";
@@ -30,6 +30,7 @@ const skipped = CONNECTORS.filter((c) => c.enabled && !c.enabled()).map((c) => c
 const registered = new Set(connectors.map((c) => c.id));
 const lastRun = new Map<string, number>();
 let busy = false;
+let engagementDone = false;
 
 async function tick() {
   if (busy) return;
@@ -55,6 +56,19 @@ async function tick() {
       if (manual) await clearRunRequest(db, c.id);
     }
     await scorePending(db, SCORE_BATCH);
+    // Faza 22: vrsta angažmana za stare leadove (po 500 u krugu, dok ih ima)
+    if (!engagementDone) {
+      let n = 0;
+      for (let k = 0; k < 10; k++) {
+        const done = await backfillEngagement(db); // po 500; do 5.000 u jednom krugu
+        n += done;
+        if (done < 500) {
+          engagementDone = true;
+          break;
+        }
+      }
+      if (n) console.log(`[engagement] popunjeno ${n}${engagementDone ? " — gotovo" : ""}`);
+    }
     await notifyNew(db);
     await purgeExpired(db);
     // Delivery: PR-ovi → status taskova (na 5 min)

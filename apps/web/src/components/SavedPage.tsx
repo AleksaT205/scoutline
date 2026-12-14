@@ -86,7 +86,7 @@ export function SavedPage() {
                     <ScoreRing score={l.score} size={40} stroke={3} />
                     <div className="min-w-0 flex-1">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <TypeBadge type={l.leadType} />
+                        <TypeBadge type={l.leadType} engagement={l.engagement} />
                         <span className="truncate font-medium">{l.title}</span>
                       </div>
                       <div className="mt-0.5 truncate text-[13px] text-muted">

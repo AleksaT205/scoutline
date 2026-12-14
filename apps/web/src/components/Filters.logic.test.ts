@@ -18,9 +18,23 @@ describe("lead filters", () => {
   it("by default shows open projects for the agency, 50+ — no job ads, no won or hidden leads", () => {
     expect(ids(applyFilters(leads, freshFilters()))).toEqual(["tender-high", "project-mid", "no-budget"]);
   });
-  it("includes job ads only when that type is switched on", () => {
-    const f = freshFilters({ types: new Set(["hiring_signal"] as const) });
+  it("includes job ads only when Work for → Job ads is switched on", () => {
+    const f = freshFilters({ workFor: new Set(["employment"] as const) });
     expect(ids(applyFilters(leads, f))).toEqual(["hiring"]);
+  });
+  it("Work for separates company work, freelance and job ads", () => {
+    const list = [
+      lead({ id: "team", leadType: "project", engagement: "team" }),
+      lead({ id: "free", leadType: "project", engagement: "freelance" }),
+      lead({ id: "tender", leadType: "tender", engagement: "team" }),
+      lead({ id: "news", leadType: "intent", engagement: "unknown" }),
+      lead({ id: "job", leadType: "hiring_signal", engagement: "employment" }),
+      lead({ id: "old-job", leadType: "hiring_signal", engagement: null }), // pre popunjavanja: po tipu
+    ];
+    expect(ids(applyFilters(list, freshFilters({ minScore: 0 })))).toEqual(["team", "free", "tender", "news"]);
+    expect(ids(applyFilters(list, freshFilters({ minScore: 0, workFor: new Set(["freelance"] as const) })))).toEqual(["free"]);
+    expect(ids(applyFilters(list, freshFilters({ minScore: 0, workFor: new Set(["employment"] as const) })))).toEqual(["job", "old-job"]);
+    expect(toLeadQuery(freshFilters()).workFor).toEqual(["team", "freelance"]);
   });
   it("filters by minimum score", () => {
     expect(ids(applyFilters(leads, freshFilters({ minScore: 70 })))).toEqual(["tender-high"]);
@@ -65,6 +79,9 @@ describe("lead filters", () => {
   it("gives every caller its own filter sets", () => {
     const a = freshFilters();
     a.types.clear();
-    expect(freshFilters().types.size).toBe(3);
+    expect(freshFilters().types.size).toBe(4);
+    const b = freshFilters();
+    b.workFor.clear();
+    expect(freshFilters().workFor.size).toBe(2);
   });
 });

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { leadEvents, leads, rawItems, settings, sources, type Db } from "@radar/db";
-import { detectCountry, normalizeAlerts, remoteFriendly, tierOf, titleKey, titleKeyIsSpecific, type AlertSettings } from "@radar/shared";
-import { CONTRACT, aiActive, passesPrefilter, scoreItem } from "@radar/scoring";
+import { EMPLOYMENT_MAX_SCORE, detectCountry, detectEngagement, isPeriodicPay, leadTypeFor, normalizeAlerts, remoteFriendly, tierOf, titleKey, titleKeyIsSpecific, type AlertSettings, type Engagement, type LeadType } from "@radar/shared";
+import { aiActive, passesPrefilter, scoreItem } from "@radar/scoring";
 import type { Connector } from "../connectors/types.js";
 import { sendLeadToTelegram, telegramConfigured } from "@radar/scoring";
 
@@ -79,7 +79,9 @@ export async function ingest(db: Db, c: Connector) {
       if (!c.curated && (type === "hiring_signal" || type === "project") && !passesPrefilter(it.title, it.body, { allowBody: c.id === "hn" })) continue;
       if (it.deadline && it.deadline.getTime() < Date.now()) continue; // rok prošao
       const country = it.country ?? detectCountry({ location: it.location, salaryText: it.salaryText });
-      const leadType = type === "hiring_signal" && CONTRACT.test(`${it.title}\n${it.body.slice(0, 2000)}`) ? "project" : type;
+      // Za koga je posao (Faza 22): firma, freelance ili stalni posao; tip leada se usklađuje sa tim
+      const engagement = detectEngagement({ title: it.title, body: it.body, salaryText: it.salaryText, source: it.sourceId ?? c.id, leadType: type });
+      const leadType = leadTypeFor(engagement, type) as LeadType;
       // Isti oglas već stigao iz drugog izvora (poslednjih 60 dana) → sakrij ovaj, poveži sa prvim
       const key = titleKey(it.title);
       const sameCompany = it.companyName ? sql`lower(${rawItems.companyName}) = ${it.companyName.toLowerCase()}` : sql`false`;
@@ -97,6 +99,7 @@ export async function ingest(db: Db, c: Connector) {
         .values({
           rawItemId: row.id,
           leadType,
+          engagement,
           budgetEur: it.budgetEur ?? null,
           country,
           tier: country ? tierOf(country) : null,
@@ -151,6 +154,7 @@ export async function scorePending(db: Db, aiBatch: number) {
       leadType: (raw.kindHint === "hiring_signal" ? lead.leadType : raw.kindHint) ?? lead.leadType,
       budgetHintEur: raw.budgetHintEur,
       deadline: raw.deadline,
+      source: raw.sourceId,
     });
     if (r.scoredBy === "rules" && lead.scoredBy === "rules") continue; // preocenjivanje AI-jem nije uspelo — zadrži postojeću ocenu
     if (r.scoredBy !== "rules") byAi++;
@@ -158,6 +162,40 @@ export async function scorePending(db: Db, aiBatch: number) {
     await db.update(leads).set({ ...fields, scoredAt: new Date(), updatedAt: new Date() }).where(eq(leads.id, lead.id));
   }
   if (rows.length) console.log(`[score] ocenjeno ${rows.length} (AI: ${byAi}, pravila: ${rows.length - byAi})`);
+}
+
+/**
+ * Jednokratno popunjavanje vrste angažmana za leadove od pre Faze 22 (samo pravila, bez AI-ja), po 500 u krugu.
+ * Stalni posao: tip hiring_signal, ocena najviše 30, bez budžeta iz plate. Ugovor sa oglasne table postaje projekat.
+ * Prekid je bezbedan: sledeći krug nastavlja od leadova koji još nemaju vrstu.
+ */
+export async function backfillEngagement(db: Db, batch = 500): Promise<number> {
+  const rows = await db
+    .select({ id: leads.id, leadType: leads.leadType, score: leads.score, budgetEur: leads.budgetEur, title: rawItems.title, body: sql<string>`left(${rawItems.body}, 5000)`, salaryText: rawItems.salaryText, source: rawItems.sourceId, budgetHint: rawItems.budgetHintEur })
+    .from(leads)
+    .innerJoin(rawItems, eq(leads.rawItemId, rawItems.id))
+    .where(isNull(leads.engagement))
+    .limit(batch);
+  if (!rows.length) return 0;
+  const groups = new Map<string, string[]>();
+  for (const r of rows) {
+    const engagement = detectEngagement({ title: r.title, body: r.body ?? "", salaryText: r.salaryText, source: r.source, leadType: r.leadType });
+    const leadType = leadTypeFor(engagement, r.leadType ?? "hiring_signal") as LeadType;
+    const employment = engagement === "employment";
+    // Budžet iz plate ili satnice nije budžet (budžet iz izvora, npr. tendera, ostaje)
+    const dropBudget = r.budgetHint == null && r.budgetEur != null && (employment || isPeriodicPay(r.salaryText));
+    const score = employment && r.score != null && r.score > EMPLOYMENT_MAX_SCORE ? EMPLOYMENT_MAX_SCORE : null;
+    const key = JSON.stringify([engagement, leadType, dropBudget, score]);
+    groups.set(key, [...(groups.get(key) ?? []), r.id]);
+  }
+  for (const [key, ids] of groups) {
+    const [engagement, leadType, dropBudget, score] = JSON.parse(key) as [Engagement, LeadType, boolean, number | null];
+    await db
+      .update(leads)
+      .set({ engagement, leadType, ...(dropBudget ? { budgetEur: null } : {}), ...(score != null ? { score } : {}) })
+      .where(inArray(leads.id, ids));
+  }
+  return rows.length;
 }
 
 /** Freelancer.com uslovi: podaci iz API-ja ne smeju da stoje duže od 24 h — brišemo opis, ostaju naslov, link i ocena. */

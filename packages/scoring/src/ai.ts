@@ -1,4 +1,4 @@
-import { INDUSTRIES, LEAD_TYPES, SERVICE_CATEGORIES, type Industry, type LeadType, type ServiceCategory } from "@radar/shared";
+import { INDUSTRIES, LEAD_TYPES, SERVICE_CATEGORIES, type Industry, type LeadType, type ServiceCategory, ENGAGEMENTS, type Engagement } from "@radar/shared";
 
 const LITELLM_URL = process.env.LITELLM_URL ?? "http://localhost:4000";
 const LITELLM_KEY = process.env.LITELLM_KEY ?? "";
@@ -17,12 +17,16 @@ or job post, estimate how likely this organization is to hire us (an external ag
 - Small freelance projects (a few hundred to a few thousand euros: fixes, small features, landing pages, WordPress/Shopify work,
   integrations, scripts) are welcome quick wins: score them on how well they fit our skills and how clear they are, not on size.
 - Funding/growth news: score by how likely the company needs extra development capacity soon.
-- A full-time employee job post is only a weak signal (max ~45) unless it is contract/freelance or invites agencies.
+- A full-time / permanent employee job post is NOT an opportunity for us: score it 30 or lower, set engagement "employment"
+  and budget_eur null. A salary (yearly or monthly) is never a project budget, and an hourly rate is not a budget either.
+- A contract or freelance role (fixed term, hourly, project) is an opportunity: one of our people can take it.
 - Non-development work, on-site requirements and vague posts score lower.
 
 Return ONLY a JSON object with these keys:
 score (0-100 integer), lead_type (one of: ${LEAD_TYPES.join(", ")} — tender = public procurement, project = a concrete project
 for a contractor, intent = company news suggesting a future need, hiring_signal = an employee job post),
+engagement (one of: team = the client wants an external team, agency or vendor, and every tender; freelance = a bounded job or
+contract for one person; employment = a permanent or full-time employee job; unknown),
 category (one of: ${SERVICE_CATEGORIES.join(", ")}),
 industry (one of: ${INDUSTRIES.join(", ")}), country (ISO 3166-1 alpha-2 of the hiring company or null),
 remote_ok (true/false/null — would they work with a remote contractor abroad), budget_eur (integer estimate of the deal size or null),
@@ -39,6 +43,7 @@ export interface AiResult {
   country: string | null;
   remoteOk: boolean | null;
   budgetEur: number | null;
+  engagement: Engagement | null;
   urgency: string | null;
   why: string[];
   redFlags: string[];
@@ -132,6 +137,7 @@ async function callOnce(user: string): Promise<AiResult | null> {
       country: country && /^[A-Z]{2}$/.test(country) ? country : null,
       remoteOk: typeof json.remote_ok === "boolean" ? json.remote_ok : null,
       budgetEur: Number.isFinite(Number(json.budget_eur)) && Number(json.budget_eur) > 0 ? Math.round(Number(json.budget_eur)) : null,
+      engagement: (ENGAGEMENTS as readonly string[]).includes(String(json.engagement)) ? (json.engagement as Engagement) : null,
       urgency: str(json.urgency),
       why: arr(json.why),
       redFlags: arr(json.red_flags),

@@ -13,9 +13,9 @@
 | **Sastanci** (Meetings) | prati zaključke sa sastanaka i podsetnike | list_meetings, get_lead, set_follow_up, add_lead_note, save_lead |
 | **Vođa projekata** (Project lead) | prati projekte, rokove i zakasnele taskove | list_projects, list_overdue_tasks |
 
-**Najbolji leadovi sada (`best_leads`):** rang lista za pitanja „šta je najbolje / najnovije / šta da jurimo“. Osnova je ocena leada, a na nju idu: svežina oglasa, otvoren rok (prošao rok se izbacuje, rok ispod 3 dana spušta), naveden budžet, nađen kontakt i aktivna kampanja. Ne nudi leadove koji su već u obradi ni oglase za posao (osim kad se traže), i najviše dva po firmi. Uz svaki lead vraća razloge. Logika je u `packages/shared/src/lead-rank.ts` (testirana), a isti rang bira „najbolji lead“ na jutarnjem sastanku.
+**Najbolji leadovi sada (`best_leads`):** rang lista za pitanja „šta je najbolje / najnovije / šta da jurimo“. Osnova je ocena leada, a na nju idu: svežina oglasa, otvoren rok (prošao rok se izbacuje, rok ispod 3 dana spušta), naveden budžet, nađen kontakt i aktivna kampanja. Ne nudi leadove koji su već u obradi, nikad ne nudi stalni posao, a oglase za posao samo kad se traže, i najviše dva po firmi. Uz svaki lead vraća razloge. Logika je u `packages/shared/src/lead-rank.ts` (testirana), a isti rang bira „najbolji lead“ na jutarnjem sastanku.
 
-**Pretraga (`search_leads`):** tekst, države, tipovi, vrsta posla, industrija, izvor, ocena, budžet (od / do), remote, starost oglasa, status, kampanja, Saved, čovek iz Talenta; redosled po oceni, datumu, budžetu ili roku. Vraća i ukupan broj. Prošli rokovi se izostavljaju osim uz `includeExpired`.
+**Pretraga (`search_leads`):** za koga je posao (`workFor`: team / freelance / employment, vidi [ENGAGEMENT.md](ENGAGEMENT.md)), tekst, države, tipovi, vrsta posla, industrija, izvor, ocena, budžet (od / do), remote, starost oglasa, status, kampanja, Saved, čovek iz Talenta; redosled po oceni, datumu, budžetu ili roku. Vraća i ukupan broj. Prošli rokovi se izostavljaju osim uz `includeExpired`.
 
 **Saved:** `save_lead` stavlja lead na stranicu Saved, sa razlogom i imenom agenta. Tako na jutarnjem sastanku možeš da kažeš „sačuvaj taj lead“. Ljudi čuvaju dugmetom Save (zastavica) u tabeli, na kartici i u detalju leada (`PUT/DELETE /leads/:id/save`). `search_leads` sa `saved: true` vraća samo sačuvane.
 

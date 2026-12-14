@@ -65,6 +65,9 @@ export const companies = pgTable("companies", {
   ...timestamps,
 });
 
+/** Za koga je posao (Faza 22): firma (tim), freelance, stalni posao ili nepoznato. */
+export const engagementEnum = pgEnum("engagement", ["team", "freelance", "employment", "unknown"]);
+
 /** Ocenjen lead — ono što tim vidi u dashboard-u. */
 export const leads = pgTable(
   "leads",
@@ -76,6 +79,7 @@ export const leads = pgTable(
     score: integer("score"), // konačna ocena (tier + bonusi)
     category: categoryEnum("category"),
     leadType: leadTypeEnum("lead_type"),
+    engagement: engagementEnum("engagement"), // null = još nije određeno (stari leadovi do jednokratnog popunjavanja)
     industry: industryEnum("industry"),
     country: text("country"),
     tier: tierEnum("tier"),
@@ -101,7 +105,7 @@ export const leads = pgTable(
     savedNote: text("saved_note"), // zašto je sačuvan
     ...timestamps,
   },
-  (t) => [index("leads_saved_idx").on(t.savedAt), index("leads_follow_up_idx").on(t.followUpAt), index("leads_score_idx").on(t.score), index("leads_status_idx").on(t.status), index("leads_raw_item_idx").on(t.rawItemId)],
+  (t) => [index("leads_engagement_idx").on(t.engagement), index("leads_saved_idx").on(t.savedAt), index("leads_follow_up_idx").on(t.followUpAt), index("leads_score_idx").on(t.score), index("leads_status_idx").on(t.status), index("leads_raw_item_idx").on(t.rawItemId)],
 );
 
 /** Istorija: promene statusa, beleške, poslati email-ovi. */

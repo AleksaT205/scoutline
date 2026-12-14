@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COUNTRY_GROUPS, INDUSTRIES, LEAD_TYPES, NO_COUNTRY, SERVICE_CATEGORIES, type DeadlineFilter, type LeadQuery, type LeadSort, type LeadType, type MarketKey } from "@radar/shared";
+import { COUNTRY_GROUPS, INDUSTRIES, NO_COUNTRY, SERVICE_CATEGORIES, WORK_FOR, workForOf, type DeadlineFilter, type LeadQuery, type LeadSort, type LeadType, type MarketKey, type WorkFor } from "@radar/shared";
 import { Check, ChevronDown, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import type { UiLead } from "../data/demo";
-import { CATEGORY_LABEL, TYPE_META, flag } from "./ui";
+import { CATEGORY_LABEL, TYPE_META, WORK_FOR_META, flag } from "./ui";
 
 /**
  * Filteri na stranici Leads. Server filtrira celu bazu (GET /leads, GET /leads/facets), a isti filteri se primenjuju
@@ -15,6 +15,7 @@ export type SortKey = "score" | "budget" | "posted" | "source" | "deadline";
 
 export interface FilterState {
   types: Set<LeadType>;
+  workFor: Set<WorkFor>; // za koga je posao: Company (team), Freelance, Job ads (employment)
   countries: Set<string>; // prazno = sve države; NO_COUNTRY = nije navedena
   markets: Set<Market>; // prazno = sva tržišta
   sources: Set<string>;
@@ -40,14 +41,21 @@ export interface LeadFacets {
   market: Record<string, number>;
   category: Record<string, number>;
   industry: Record<string, number>;
+  workFor: Record<string, number>;
 }
 
 /** Podrazumevano: projekti za firmu, bez oglasa za posao. */
-export const DEFAULT_TYPES: LeadType[] = ["tender", "project", "intent"];
+export const DEFAULT_TYPES: LeadType[] = ["tender", "project", "intent", "hiring_signal"];
+/** Tipovi u panelu; oglasi za posao se biraju kroz „Work for → Job ads“. */
+const PANEL_TYPES: LeadType[] = ["tender", "project", "intent"];
+/** Podrazumevano: prilike za firmu i freelance, bez oglasa za stalni posao (Roadmap 5, Faza 22). */
+export const DEFAULT_WORK_FOR: WorkFor[] = ["team", "freelance"];
+const workOf = (l: UiLead) => workForOf(l.engagement ?? null, l.leadType);
 const DEFAULT_SCORE = 50;
 
 export const freshFilters = (over: Partial<FilterState> = {}): FilterState => ({
   types: new Set(DEFAULT_TYPES),
+  workFor: new Set(DEFAULT_WORK_FOR),
   countries: new Set(),
   markets: new Set(),
   sources: new Set(),
@@ -77,6 +85,7 @@ export function toLeadQuery(f: FilterState): LeadQuery {
   return {
     q: f.query.trim() || undefined,
     types: [...f.types],
+    workFor: [...f.workFor],
     countries: [...f.countries],
     markets: [...f.markets],
     sources: [...f.sources],
@@ -117,6 +126,7 @@ export function applyFilters(leads: UiLead[], f: FilterState): UiLead[] {
     const dl = l.deadline ? Date.parse(l.deadline) : null;
     return (
       f.types.has(typeOf(l)) &&
+      f.workFor.has(workOf(l)) &&
       (!f.countries.size || f.countries.has(countryOf(l))) &&
       (!f.markets.size || f.markets.has(marketOf(l))) &&
       (!f.sources.size || f.sources.has(l.source)) &&
@@ -136,8 +146,8 @@ export function applyFilters(leads: UiLead[], f: FilterState): UiLead[] {
 }
 
 /* ---------- Pamćenje filtera (preživi osvežavanje stranice) ---------- */
-const STORE = "leadFilters.v2";
-const SETS = ["types", "countries", "markets", "sources", "categories", "industries"] as const;
+const STORE = "leadFilters.v3"; // v3: „Work for“ (Faza 22) — stari sačuvani filteri se ne prenose
+const SETS = ["types", "workFor", "countries", "markets", "sources", "categories", "industries"] as const;
 export function loadFilters(): FilterState | null {
   try {
     const raw = localStorage.getItem(STORE);
@@ -416,7 +426,7 @@ export function Filters({ value, onChange, all, shown, facets }: { value: Filter
       for (const l of visible) m[key(l)] = (m[key(l)] ?? 0) + 1;
       return m;
     };
-    return { total: shown, country: by(countryOf), source: by((l) => l.source), type: by(typeOf), market: by(marketOf), category: by((l) => l.category), industry: by((l) => l.industry) };
+    return { total: shown, country: by(countryOf), source: by((l) => l.source), type: by(typeOf), market: by(marketOf), category: by((l) => l.category), industry: by((l) => l.industry), workFor: by(workOf) };
   }, [all, shown]);
   const f = facets ?? local;
   const total = facets ? facets.total : shown;
@@ -448,7 +458,8 @@ export function Filters({ value, onChange, all, shown, facets }: { value: Filter
     ...[...value.sources].map((s) => ({ key: `src:${s}`, label: s, clear: () => set({ sources: toggle(value.sources, s) }) })),
     ...(value.status !== "open" ? [{ key: "status", label: `Status: ${labelOf(STATUSES, value.status)}`, clear: () => set({ status: "open" }) }] : []),
   ];
-  const sameTypes = value.types.size === DEFAULT_TYPES.length && DEFAULT_TYPES.every((t) => value.types.has(t));
+  const sameTypes =
+    value.types.size === DEFAULT_TYPES.length && DEFAULT_TYPES.every((t) => value.types.has(t)) && value.workFor.size === DEFAULT_WORK_FOR.length && DEFAULT_WORK_FOR.every((w) => value.workFor.has(w));
   const reset = () => onChange(freshFilters({ sortBy: value.sortBy, sortDir: value.sortDir }));
   const quickKeys = new Set(["q", "country", "score", "posted", "budget"]);
   const panelCount = pills.filter((p) => !quickKeys.has(p.key)).length;
@@ -531,12 +542,12 @@ export function Filters({ value, onChange, all, shown, facets }: { value: Filter
         </div>
       </div>
 
-      {/* Red 2: tip prilike i broj rezultata */}
+      {/* Red 2: za koga je posao (firma, freelance, oglasi za posao) i broj rezultata */}
       <div className="flex items-center gap-1.5 border-t border-line px-2.5 py-2">
-        <div className="-my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1 [scrollbar-width:none]">
-          {LEAD_TYPES.map((t) => (
-            <FilterChip key={t} on={value.types.has(t)} onClick={() => set({ types: toggle(value.types, t) })} title={TYPE_META[t].hint} count={f.type[t] ?? 0}>
-              {TYPE_META[t].label}
+        <div className="-my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1 [scrollbar-width:none]" role="group" aria-label="Work for">
+          {WORK_FOR.map((w) => (
+            <FilterChip key={w} on={value.workFor.has(w)} onClick={() => set({ workFor: toggle(value.workFor, w) })} title={WORK_FOR_META[w].hint} count={f.workFor[w] ?? 0}>
+              {WORK_FOR_META[w].label}
             </FilterChip>
           ))}
         </div>
@@ -576,9 +587,18 @@ export function Filters({ value, onChange, all, shown, facets }: { value: Filter
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <Section title="Work for">
+                <div className="flex flex-wrap gap-1.5">
+                  {WORK_FOR.map((w) => (
+            <FilterChip key={w} on={value.workFor.has(w)} onClick={() => set({ workFor: toggle(value.workFor, w) })} title={WORK_FOR_META[w].hint} count={f.workFor[w] ?? 0}>
+              {WORK_FOR_META[w].label}
+            </FilterChip>
+          ))}
+                </div>
+              </Section>
               <Section title="Type">
                 <div className="flex flex-wrap gap-1.5">
-                  {LEAD_TYPES.map((t) => (
+                  {PANEL_TYPES.map((t) => (
                     <FilterChip key={t} on={value.types.has(t)} onClick={() => set({ types: toggle(value.types, t) })} title={TYPE_META[t].hint} count={f.type[t] ?? 0}>
                       {TYPE_META[t].label}
                     </FilterChip>

@@ -278,7 +278,7 @@ export function LeadDetail({ lead, live, onUpdated }: { lead: UiLead; live: bool
         <div className="min-w-0 flex-1">
           {lead.leadType && (
             <div className="mb-1">
-              <TypeBadge type={lead.leadType} />
+              <TypeBadge type={lead.leadType} engagement={lead.engagement} />
             </div>
           )}
           <div className="text-base font-semibold leading-snug tracking-tight">{lead.title}</div>

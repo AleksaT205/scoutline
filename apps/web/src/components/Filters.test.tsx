@@ -19,15 +19,15 @@ const count = () => document.querySelector("[aria-live=polite]")?.textContent;
 const openPanel = () => (fireEvent.click(screen.getByRole("button", { name: /All filters/ })), screen.getByRole("dialog", { name: "Filters" }));
 
 describe("Leads filter bar", () => {
-  it("shows type chips with counts and the number of matching leads", () => {
+  it("shows Work for chips with counts and the number of matching leads", () => {
     render(<Harness />);
-    expect(screen.getAllByRole("button", { name: /Tenders\s*2/ })[0]!.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getAllByRole("button", { name: /Hiring signals\s*1/ })[0]!.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getAllByRole("button", { name: /Company\s*3/ })[0]!.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByRole("button", { name: /Job ads\s*1/ })[0]!.getAttribute("aria-pressed")).toBe("false");
     expect(count()).toBe("2 leads");
   });
-  it("switching a type on changes the result and offers a reset", () => {
+  it("switching job ads on changes the result and offers a reset", () => {
     render(<Harness />);
-    fireEvent.click(screen.getAllByRole("button", { name: /Hiring signals/ })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: /Job ads/ })[0]!);
     expect(count()).toBe("3 leads");
     fireEvent.click(screen.getByRole("button", { name: /Reset filters/ }));
     expect(count()).toBe("2 leads");
@@ -35,7 +35,7 @@ describe("Leads filter bar", () => {
   it("the panel groups every filter and each choice shows up as a removable pill", () => {
     render(<Harness />);
     const panel = openPanel();
-    for (const group of ["Type", "Status", "Country", "Market", "Score", "Budget", "Posted", "Deadline", "Service", "Industry", "Source"]) expect(within(panel).getByRole("heading", { name: group })).toBeTruthy();
+    for (const group of ["Work for", "Type", "Status", "Country", "Market", "Score", "Budget", "Posted", "Deadline", "Service", "Industry", "Source"]) expect(within(panel).getByRole("heading", { name: group })).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "€20k+" }));
     expect(count()).toBe("1 lead");
     const pill = screen.getByTitle("Remove this filter");

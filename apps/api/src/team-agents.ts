@@ -112,6 +112,7 @@ const leadRow = (db: Db) =>
       status: leads.status,
       country: leads.country,
       type: leads.leadType,
+      workFor: WORK_FOR_SQL,
       category: leads.category,
       budgetEur: leads.budgetEur,
       remoteOk: leads.remoteOk,
@@ -127,6 +128,9 @@ const leadRow = (db: Db) =>
     .from(leads)
     .innerJoin(rawItems, eq(leads.rawItemId, rawItems.id))
     .innerJoin(sources, eq(rawItems.sourceId, sources.id));
+
+/** Za koga je posao (Faza 22): team = firma (i nepoznato), freelance, employment = stalni posao. */
+const WORK_FOR_SQL = sql<"team" | "freelance" | "employment">`case when ${leads.engagement} = 'freelance' then 'freelance' when ${leads.engagement} = 'employment' or (${leads.engagement} is null and ${leads.leadType} = 'hiring_signal') then 'employment' else 'team' end`;
 
 /** Zajednički filteri pretrage leadova (search_leads i best_leads). */
 type LeadFilterResult = { where: SQL[]; note: string[] } | { error: string };
@@ -154,6 +158,11 @@ async function leadFilters(db: Db, i: Record<string, unknown>): Promise<LeadFilt
   if (types.length) {
     where.push(inArray(leads.leadType, types));
     note.push(types.join("/"));
+  }
+  const workFor = (Array.isArray(i.workFor) ? i.workFor : typeof i.workFor === "string" ? [i.workFor] : []).filter((w): w is string => ["team", "freelance", "employment"].includes(String(w)));
+  if (workFor.length) {
+    where.push(or(...workFor.map((w) => sql`${WORK_FOR_SQL} = ${w}`))!);
+    note.push(workFor.map((w) => (w === "team" ? "work for a company" : w === "freelance" ? "freelance" : "job ads")).join(" + "));
   }
   if (typeof i.category === "string" && (SERVICE_CATEGORIES as readonly string[]).includes(i.category)) where.push(eq(leads.category, i.category as "mobile"));
   if (typeof i.industry === "string" && (INDUSTRIES as readonly string[]).includes(i.industry)) where.push(eq(leads.industry, i.industry as "saas"));
@@ -205,6 +214,7 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
       if (i.includeInProgress !== true) where.push(eq(leads.status, "new"));
       else where.push(inArray(leads.status, ["new", "contacted", "replied", "meeting"]));
       if (!Array.isArray(i.types) && typeof i.type !== "string") where.push(ne(leads.leadType, "hiring_signal")); // oglasi za posao samo kad se traže
+      where.push(sql`${WORK_FOR_SQL} <> 'employment'`); // stalni posao nikad nije „najbolja prilika“ (Faza 22)
       if (typeof i.postedDays !== "number" && typeof i.days !== "number") where.push(postedSince(60));
       // Širi izbor kandidata (i najbolje ocenjeni i najnoviji), pa rangiranje
       const [byScore, byDate] = await Promise.all([
@@ -222,7 +232,7 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
         pool.map((r) => ({ ...r, score: r.score ?? 0, hasContacts: contacts.has(r.id), inCampaign: inCampaign.has(r.id) })),
         { limit },
       );
-      const out = ranked.map(({ lead: l, rank }, k) => ({ place: k + 1, id: l.id, title: l.title, company: l.company, country: l.country, type: l.type, score: l.score, budgetEur: l.budgetEur, posted: iso(l.postedAt ?? l.createdAt), deadline: iso(l.deadline), source: l.source, url: l.url, whyNow: rank.reasons, whyItFits: (l.fit ?? []).slice(0, 2), about: l.excerpt }));
+      const out = ranked.map(({ lead: l, rank }, k) => ({ place: k + 1, id: l.id, title: l.title, company: l.company, country: l.country, type: l.type, workFor: l.workFor, score: l.score, budgetEur: l.budgetEur, posted: iso(l.postedAt ?? l.createdAt), deadline: iso(l.deadline), source: l.source, url: l.url, whyNow: rank.reasons, whyItFits: (l.fit ?? []).slice(0, 2), about: l.excerpt }));
       return { result: { considered: pool.length, leads: out }, summary: out.length ? `Ranked the best leads now${f.note.length ? ` (${f.note.join(", ")})` : ""} — top: ${out[0]!.company ?? out[0]!.title.slice(0, 40)}` : `No open leads match${f.note.length ? ` (${f.note.join(", ")})` : ""}` };
     },
   },
@@ -252,7 +262,7 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
         leadRow(db).where(and(...where)).orderBy(...order).limit(limit),
         db.select({ n: sql<number>`count(*)::int` }).from(leads).innerJoin(rawItems, eq(leads.rawItemId, rawItems.id)).innerJoin(sources, eq(rawItems.sourceId, sources.id)).where(and(...where)),
       ]);
-      const out = rows.map((r) => ({ id: r.id, title: r.title, company: r.company, country: r.country, type: r.type, category: r.category, score: r.score, status: r.status, budgetEur: r.budgetEur, remoteOk: r.remoteOk, posted: iso(r.postedAt ?? r.createdAt), deadline: iso(r.deadline), source: r.source, url: r.url }));
+      const out = rows.map((r) => ({ id: r.id, title: r.title, company: r.company, country: r.country, type: r.type, workFor: r.workFor, category: r.category, score: r.score, status: r.status, budgetEur: r.budgetEur, remoteOk: r.remoteOk, posted: iso(r.postedAt ?? r.createdAt), deadline: iso(r.deadline), source: r.source, url: r.url }));
       return { result: { total: total?.n ?? out.length, shown: out.length, leads: out }, summary: `Searched leads${f.note.length ? ` (${f.note.join(", ")})` : ""} — ${total?.n ?? out.length} match` };
     },
   },
@@ -550,6 +560,7 @@ const LEAD_FILTERS = {
   query: z.string().optional().describe("Words in the title, company or description"),
   countries: z.array(z.string()).optional().describe("ISO country codes, e.g. CH, DE, AT, RS"),
   types: z.array(z.enum(["tender", "project", "intent", "hiring_signal"])).optional().describe("tender = public procurement, project = freelance/contract job, intent = funding news, hiring_signal = job ad"),
+  workFor: z.array(z.enum(["team", "freelance", "employment"])).optional().describe("team = work for our company (a client wants an external team, agency or vendor, incl. tenders), freelance = a bounded job or contract for one of our people, employment = permanent job ads (not an opportunity)"),
   category: z.enum(SERVICE_CATEGORIES).optional().describe("Kind of work"),
   industry: z.enum(INDUSTRIES).optional(),
   source: z.string().optional().describe("Source name, e.g. Freelancer, Codeur, TED, simap"),
@@ -621,7 +632,9 @@ const PLAYBOOK: Partial<Record<AgentId, string>> = {
     "- If a filter returns nothing, say so and widen one filter at a time (more days, lower score, neighbouring countries), telling the person what you changed.",
     "- best_leads already returns what you need to answer (why now, why it fits, a short description): answer from it. Open get_lead only when the person asks for more about one specific lead.",
     "- For each lead you recommend give: company or title, country, score, budget if stated, deadline if any, and the one reason it is worth it now. Never recommend a lead whose deadline has passed.",
-    "- 'Small jobs' or 'quick wins' means maxBudget around 3000 and types project; 'tenders' means types tender; 'Switzerland/Germany/Austria' are CH, DE, AT.",
+    "- Opportunities are only two kinds: work for our company (workFor team: a client wants an external team or agency, and every tender) and freelance (workFor freelance: a bounded job or contract one of our people can take). Permanent job ads (employment) are never opportunities; mention them only if asked, as a sign a company is growing.",
+    "- 'For the company', 'outsourcing', 'za firmu' means workFor team; 'freelance', 'contract', 'honorarno' means workFor freelance.",
+    "- 'Small jobs' or 'quick wins' means maxBudget around 3000 and workFor freelance; 'tenders' means types tender; 'Switzerland/Germany/Austria' are CH, DE, AT.",
     "- If the best lead has no contact yet, offer to run find_contacts; if someone in Talent fits, say who (match_talent).",
   ].join("\n"),
   qualifier: "Use best_leads to see what is worth checking now, and search_leads with filters and sort for the rest; leads with a passed deadline are not worth anyone's time.",

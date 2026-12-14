@@ -1,4 +1,5 @@
 import { LEAD_TYPES, type LeadType } from "./categories.js";
+import { WORK_FOR, type WorkFor } from "./engagement.js";
 
 /**
  * Filteri leadova — isti opis za stranicu i server. Stranica šalje upit (GET /leads?…), server filtrira celu bazu
@@ -16,6 +17,7 @@ export const NO_COUNTRY = "NONE";
 export interface LeadQuery {
   q?: string;
   types?: LeadType[];
+  workFor?: WorkFor[]; // za koga je posao: team (firma), freelance, employment (stalni posao)
   countries?: string[]; // ISO alpha-2 velikim slovima; NO_COUNTRY = nije navedena
   markets?: MarketKey[];
   sources?: string[];
@@ -49,6 +51,7 @@ export function leadQueryToSearch(q: LeadQuery): string {
   const addList = (k: string, v: string[] | undefined) => v?.length && add(k, [...v].sort().join(","));
   add("q", q.q?.trim());
   addList("types", q.types);
+  addList("workFor", q.workFor);
   addList("countries", q.countries);
   addList("markets", q.markets);
   addList("sources", q.sources);
@@ -70,12 +73,14 @@ export function leadQueryToSearch(q: LeadQuery): string {
 /** Query string (iz servera: c.req.query) → upit. Nepoznate vrednosti se odbacuju. */
 export function parseLeadQuery(get: (key: string) => string | undefined): LeadQuery {
   const types = list(get("types"))?.filter((t): t is LeadType => (LEAD_TYPES as readonly string[]).includes(t));
+  const workFor = list(get("workFor"))?.filter((w): w is WorkFor => (WORK_FOR as readonly string[]).includes(w));
   const markets = list(get("markets"))?.filter((m): m is MarketKey => ["T1", "T2", "T3", "DOMESTIC", "UNKNOWN"].includes(m));
   const deadline = get("deadline");
   const sort = get("sort");
   return {
     q: get("q")?.trim().slice(0, 120) || undefined,
     types: types?.length ? types : undefined,
+    workFor: workFor?.length ? workFor : undefined,
     countries: list(get("countries"))?.map((c) => c.toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c) || c === NO_COUNTRY),
     markets: markets?.length ? markets : undefined,
     sources: list(get("sources")),

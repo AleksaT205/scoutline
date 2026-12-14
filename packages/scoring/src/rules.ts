@@ -1,4 +1,4 @@
-import type { Industry, ServiceCategory } from "@radar/shared";
+import { isPeriodicPay, type Industry, type ServiceCategory } from "@radar/shared";
 
 /** Brzi filter bez AI-a: da li je oglas uopšte vezan za razvoj softvera. Gleda se naziv pozicije. */
 const DEV_TITLE = /\b(developer|engineer|engineering|full[- ]?stack|front[- ]?end|back[- ]?end|software|programmer|entwickler|programmierer|informatiker|d[ée]veloppeur|devops|sre|web|mobile|ios|android|react|node|python|java|php|ruby|golang|\.net|typescript|javascript|ai|ml|llm|data engineer|automation|mvp|programer|razvoj)\b/i;
@@ -76,6 +76,7 @@ export function scoreByRules(title: string, body: string, leadType: string | nul
 /** Grubo izvlačenje budžeta u EUR iz teksta o plati (godišnja plata → mesečni ekvivalent projekta nije cilj; koristimo za poređenje). */
 export function budgetFromSalary(salaryText: string | null): number | null {
   if (!salaryText) return null;
+  if (isPeriodicPay(salaryText)) return null; // godišnja/mesečna plata ili satnica nije budžet projekta (Faza 22)
   const nums = [...salaryText.replace(/,/g, "").matchAll(/(\d+(?:\.\d+)?)\s*(k)?/gi)]
     .map((m) => Number(m[1]) * (m[2] ? 1000 : 1))
     .filter((n) => n >= 10);

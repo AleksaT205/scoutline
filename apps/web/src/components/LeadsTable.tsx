@@ -58,7 +58,7 @@ export function LeadsTable({ leads, selectedId, onSelect, sort, onSort, loading,
               <ScoreRing score={l.score} />
               <div className={`min-w-0 flex-1 ${onUpdated ? "pr-8" : ""}`}>
                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                  <TypeBadge type={l.leadType} />
+                  <TypeBadge type={l.leadType} engagement={l.engagement} />
                   {l.status && l.status !== "new" && <StatusPill status={l.status} />}
                   {l.deadline && <DeadlineChip deadline={l.deadline} />}
                 </div>
@@ -126,7 +126,7 @@ export function LeadsTable({ leads, selectedId, onSelect, sort, onSort, loading,
                   </td>
                   <td className="px-2.5 py-2.5">
                     <div className="flex min-w-0 items-center gap-2">
-                      <TypeBadge type={l.leadType} />
+                      <TypeBadge type={l.leadType} engagement={l.engagement} />
                       <span className="truncate font-medium" title={l.title}>{l.title}</span>
                       {l.status && l.status !== "new" && <StatusPill status={l.status} />}
                     </div>
