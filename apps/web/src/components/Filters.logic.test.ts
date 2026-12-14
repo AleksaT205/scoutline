@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyFilters, freshFilters, sortLeads } from "./Filters";
+import { applyFilters, freshFilters, sortLeads, toLeadQuery } from "./Filters";
 import { lead } from "../test/leads";
 
 const ids = (list: Array<{ id: string }>) => list.map((l) => l.id);
@@ -26,9 +26,27 @@ describe("lead filters", () => {
     expect(ids(applyFilters(leads, freshFilters({ minScore: 70 })))).toEqual(["tender-high"]);
     expect(ids(applyFilters(leads, freshFilters({ minScore: 0 })))).toContain("project-low");
   });
-  it("minimum budget keeps leads without a stated budget, unless 'stated only' is on", () => {
-    expect(ids(applyFilters(leads, freshFilters({ minBudget: 5_000 })))).toEqual(["tender-high", "no-budget"]);
-    expect(ids(applyFilters(leads, freshFilters({ minBudget: 5_000, budgetKnownOnly: true })))).toEqual(["tender-high"]);
+  it("minimum budget shows only leads that state at least that much", () => {
+    expect(ids(applyFilters(leads, freshFilters({ minBudget: 5_000 })))).toEqual(["tender-high"]);
+    expect(ids(applyFilters(leads, freshFilters({ budgetKnownOnly: true })))).toEqual(["tender-high", "project-mid"]);
+  });
+  it("filters by country (including 'not stated'), service, industry and deadline", () => {
+    const list = [
+      lead({ id: "de", country: "DE", category: "mobile", industry: "fintech" }),
+      lead({ id: "rs", country: "RS", category: "web_frontend", industry: "saas" }),
+      lead({ id: "none", country: null, tier: null, deadline: new Date(Date.now() + 3 * 86_400_000).toISOString() }),
+      lead({ id: "late", deadline: new Date(Date.now() + 20 * 86_400_000).toISOString() }),
+      lead({ id: "past", deadline: new Date(Date.now() - 86_400_000).toISOString() }),
+    ];
+    expect(ids(applyFilters(list, freshFilters({ countries: new Set(["RS", "NONE"]) })))).toEqual(["rs", "none"]);
+    expect(ids(applyFilters(list, freshFilters({ categories: new Set(["mobile"]) })))).toEqual(["de"]);
+    expect(ids(applyFilters(list, freshFilters({ industries: new Set(["saas"]) })))).toContain("rs");
+    expect(ids(applyFilters(list, freshFilters({ deadline: "7d" })))).toEqual(["none"]);
+    expect(ids(applyFilters(list, freshFilters({ deadline: "open" })))).toEqual(["none", "late"]);
+  });
+  it("sends the same filters to the server", () => {
+    const q = toLeadQuery(freshFilters({ countries: new Set(["DE"]), minBudget: 5_000, query: " app ", sortBy: "source" }));
+    expect(q).toMatchObject({ q: "app", countries: ["DE"], minBudget: 5_000, minScore: 50, status: "open", sort: "score" });
   });
   it("filters by source, market, status, age and search text", () => {
     expect(ids(applyFilters(leads, freshFilters({ sources: new Set(["Freelancer.com"]) })))).toEqual(["project-mid"]);

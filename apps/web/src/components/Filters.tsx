@@ -1,64 +1,97 @@
-import { useEffect, useRef, useState } from "react";
-import { INDUSTRIES, LEAD_TYPES, SERVICE_CATEGORIES, type LeadType, type Tier } from "@radar/shared";
-import { Check, ChevronDown, Info, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { COUNTRY_GROUPS, INDUSTRIES, LEAD_TYPES, NO_COUNTRY, SERVICE_CATEGORIES, type DeadlineFilter, type LeadQuery, type LeadSort, type LeadType, type MarketKey } from "@radar/shared";
+import { Check, ChevronDown, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import type { UiLead } from "../data/demo";
-import { CATEGORY_LABEL, TYPE_META } from "./ui";
+import { CATEGORY_LABEL, TYPE_META, flag } from "./ui";
 
-export type Market = Tier | "UNKNOWN";
+/**
+ * Filteri na stranici Leads. Server filtrira celu bazu (GET /leads, GET /leads/facets), a isti filteri se primenjuju
+ * i na učitanu listu, da promena bude odmah vidljiva dok stiže odgovor.
+ * Traka: pretraga, Country, Score, Posted, Budget i „All filters“ (sve ostalo, grupisano). Na telefonu: pretraga,
+ * Country, Filters, Sort; panel je list odozdo.
+ */
+export type Market = MarketKey;
+export type SortKey = "score" | "budget" | "posted" | "source" | "deadline";
 
 export interface FilterState {
   types: Set<LeadType>;
-  markets: Set<Market>;
-  sources: Set<string>; // prazno = svi izvori
-  minScore: number; // 0 | 50 | 70 | 85
-  minBudget: number; // 0 = bilo koji
-  budgetKnownOnly: boolean; // sakrij oglase bez budžeta
+  countries: Set<string>; // prazno = sve države; NO_COUNTRY = nije navedena
+  markets: Set<Market>; // prazno = sva tržišta
+  sources: Set<string>;
+  categories: Set<string>;
+  industries: Set<string>;
+  minScore: number;
+  minBudget: number; // 0 = bilo koji; inače samo leadovi koji navode bar toliko
+  budgetKnownOnly: boolean;
   remoteOnly: boolean;
-  category: string; // "all" | ServiceCategory
-  industry: string; // "all" | Industry
   query: string;
-  maxAgeHours: number; // 0 = bilo kada (po vremenu objave oglasa)
+  maxAgeHours: number; // 0 = bilo kada
+  deadline: "" | DeadlineFilter;
   status: string; // "open" | "all" | LeadStatus
   sortBy: SortKey;
   sortDir: "asc" | "desc";
 }
 
-export type SortKey = "score" | "budget" | "posted" | "source" | "deadline";
+export interface LeadFacets {
+  total: number;
+  country: Record<string, number>;
+  source: Record<string, number>;
+  type: Record<string, number>;
+  market: Record<string, number>;
+  category: Record<string, number>;
+  industry: Record<string, number>;
+}
 
 /** Podrazumevano: projekti za firmu, bez oglasa za posao. */
 export const DEFAULT_TYPES: LeadType[] = ["tender", "project", "intent"];
-const ALL_MARKETS: Market[] = ["T1", "T2", "T3", "UNKNOWN", "DOMESTIC"];
+const DEFAULT_SCORE = 50;
 
-export const DEFAULT_FILTERS: FilterState = {
-  types: new Set<LeadType>(DEFAULT_TYPES),
-  markets: new Set<Market>(ALL_MARKETS),
-  sources: new Set<string>(),
-  minScore: 50,
+export const freshFilters = (over: Partial<FilterState> = {}): FilterState => ({
+  types: new Set(DEFAULT_TYPES),
+  countries: new Set(),
+  markets: new Set(),
+  sources: new Set(),
+  categories: new Set(),
+  industries: new Set(),
+  minScore: DEFAULT_SCORE,
   minBudget: 0,
   budgetKnownOnly: false,
   remoteOnly: false,
-  category: "all",
-  industry: "all",
   query: "",
   maxAgeHours: 0,
+  deadline: "",
   status: "open",
   sortBy: "score",
   sortDir: "desc",
-};
+  ...over,
+});
 
 export const marketOf = (l: UiLead): Market => l.tier ?? "UNKNOWN";
 export const typeOf = (l: UiLead): LeadType => l.leadType ?? "hiring_signal";
-/** Nova kopija podrazumevanih filtera (Set-ovi se ne smeju deliti). */
-export const freshFilters = (over: Partial<FilterState> = {}): FilterState => ({
-  ...DEFAULT_FILTERS,
-  types: new Set(DEFAULT_TYPES),
-  markets: new Set(ALL_MARKETS),
-  sources: new Set(),
-  ...over,
-});
+const countryOf = (l: UiLead) => l.country?.toUpperCase() ?? NO_COUNTRY;
 const OPEN = ["new", "contacted", "replied", "meeting"];
 const matchStatus = (s: string, f: string) => (f === "all" ? s !== "hidden" : f === "open" ? OPEN.includes(s) : s === f);
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+
+/** Filteri → upit za server (isti smisao kao applyFilters). */
+export function toLeadQuery(f: FilterState): LeadQuery {
+  return {
+    q: f.query.trim() || undefined,
+    types: [...f.types],
+    countries: [...f.countries],
+    markets: [...f.markets],
+    sources: [...f.sources],
+    categories: [...f.categories],
+    industries: [...f.industries],
+    minScore: f.minScore || undefined,
+    minBudget: f.minBudget || undefined,
+    budgetKnown: f.budgetKnownOnly || undefined,
+    remote: f.remoteOnly || undefined,
+    postedHours: f.maxAgeHours || undefined,
+    deadline: f.deadline || undefined,
+    status: f.status,
+    sort: (f.sortBy === "source" ? "score" : f.sortBy) as LeadSort,
+  };
+}
 
 /** Sortiranje: bez vrednosti (npr. budžet nije naveden) uvek ide na kraj. */
 export function sortLeads(list: UiLead[], by: SortKey, dir: "asc" | "desc"): UiLead[] {
@@ -77,64 +110,101 @@ export function sortLeads(list: UiLead[], by: SortKey, dir: "asc" | "desc"): UiL
 }
 
 export function applyFilters(leads: UiLead[], f: FilterState): UiLead[] {
-  return sortLeads(filterLeads(leads, f), f.sortBy, f.sortDir);
-}
-
-function filterLeads(leads: UiLead[], f: FilterState): UiLead[] {
   const q = f.query.trim().toLowerCase();
-  return leads.filter(
-    (l) =>
+  const now = Date.now();
+  const until = f.deadline === "7d" ? now + 7 * 86_400_000 : f.deadline === "30d" ? now + 30 * 86_400_000 : Infinity;
+  const list = leads.filter((l) => {
+    const dl = l.deadline ? Date.parse(l.deadline) : null;
+    return (
       f.types.has(typeOf(l)) &&
-      f.markets.has(marketOf(l)) &&
+      (!f.countries.size || f.countries.has(countryOf(l))) &&
+      (!f.markets.size || f.markets.has(marketOf(l))) &&
       (!f.sources.size || f.sources.has(l.source)) &&
+      (!f.categories.size || f.categories.has(l.category)) &&
+      (!f.industries.size || f.industries.has(l.industry)) &&
       l.score >= f.minScore &&
       (!f.budgetKnownOnly || l.budgetEur > 0) &&
-      (!f.minBudget || !l.budgetEur || l.budgetEur >= f.minBudget) &&
-      (!f.remoteOnly || l.remoteOk === true || (l.remoteOk === undefined && /remote|worldwide|eu/i.test(l.remote))) &&
-      (f.category === "all" || l.category === f.category) &&
-      (f.industry === "all" || norm(l.industry) === norm(f.industry)) &&
+      (!f.minBudget || l.budgetEur >= f.minBudget) &&
+      (!f.remoteOnly || l.remoteOk === true) &&
       (!q || `${l.title} ${l.company} ${l.city}`.toLowerCase().includes(q)) &&
       (!f.maxAgeHours || (l.postedMinutesAgo !== null && l.postedMinutesAgo <= f.maxAgeHours * 60)) &&
-      matchStatus(l.status ?? "new", f.status),
-  );
+      (!f.deadline || (dl !== null && dl >= now && dl <= until)) &&
+      matchStatus(l.status ?? "new", f.status)
+    );
+  });
+  return sortLeads(list, f.sortBy, f.sortDir);
 }
 
+/* ---------- Pamćenje filtera (preživi osvežavanje stranice) ---------- */
+const STORE = "leadFilters.v2";
+const SETS = ["types", "countries", "markets", "sources", "categories", "industries"] as const;
+export function loadFilters(): FilterState | null {
+  try {
+    const raw = localStorage.getItem(STORE);
+    if (!raw) return null;
+    const o = JSON.parse(raw) as Record<string, unknown>;
+    const f = freshFilters();
+    for (const k of Object.keys(f) as Array<keyof FilterState>) {
+      if (!(k in o)) continue;
+      if ((SETS as readonly string[]).includes(k)) (f as unknown as Record<string, unknown>)[k] = new Set(o[k] as string[]);
+      else if (typeof o[k] === typeof f[k]) (f as unknown as Record<string, unknown>)[k] = o[k];
+    }
+    return f;
+  } catch {
+    return null;
+  }
+}
+export function saveFilters(f: FilterState) {
+  try {
+    localStorage.setItem(STORE, JSON.stringify(f, (_k, v: unknown) => (v instanceof Set ? [...v] : v)));
+  } catch {
+    /* privatni režim — samo ne pamtimo */
+  }
+}
+
+/* ---------- Opcije ---------- */
 const MARKETS: Array<{ key: Market; label: string; hint: string }> = [
-  { key: "T1", label: "Tier 1", hint: "SAD, Kanada, UK, Irska, Nemačka, Austrija, Švajcarska, Benelux, Skandinavija, Australija, NZ, Singapur, UAE" },
-  { key: "T2", label: "Tier 2", hint: "Francuska, Italija, Španija, Portugal, Japan, Koreja, Estonija, Češka, Slovenija…" },
-  { key: "T3", label: "Other countries", hint: "Ostale zemlje (npr. Indija, Brazil, Poljska)" },
-  { key: "UNKNOWN", label: "Worldwide / unknown", hint: "Oglas ne navodi zemlju" },
-  { key: "DOMESTIC", label: "🇷🇸 Serbia & region", hint: "Srbija, BiH, Hrvatska, Crna Gora, S. Makedonija" },
+  { key: "T1", label: "Tier 1", hint: "US, Canada, UK, Ireland, DACH, Benelux, Nordics, Australia, NZ, Singapore, UAE" },
+  { key: "T2", label: "Tier 2", hint: "France, Italy, Spain, Portugal, Japan, Korea, Estonia, Czechia, Slovenia…" },
+  { key: "T3", label: "Other countries", hint: "All other countries" },
+  { key: "DOMESTIC", label: "Serbia & region", hint: "Serbia, Bosnia, Croatia, Montenegro, North Macedonia" },
+  { key: "UNKNOWN", label: "Not stated", hint: "The lead does not name a country" },
 ];
 const SCORES = [
-  [0, "Any score"],
+  [0, "Any"],
   [50, "50+"],
-  [70, "70+ (good)"],
-  [85, "85+ (best)"],
+  [70, "70+"],
+  [85, "85+"],
 ] as const;
 const POSTED = [
   [0, "Any time"],
-  [24, "Last 24 hours"],
-  [72, "Last 3 days"],
-  [168, "Last 7 days"],
-  [720, "Last 30 days"],
+  [24, "24 hours"],
+  [72, "3 days"],
+  [168, "7 days"],
+  [720, "30 days"],
 ] as const;
 const BUDGETS = [
-  [0, "Any budget"],
+  [0, "Any"],
   [1000, "€1k+"],
   [5000, "€5k+"],
   [20000, "€20k+"],
   [100000, "€100k+"],
 ] as const;
+const DEADLINES = [
+  ["", "Any"],
+  ["open", "Still open"],
+  ["7d", "Next 7 days"],
+  ["30d", "Next 30 days"],
+] as const;
 const SORTS: Array<[SortKey, string, "asc" | "desc"]> = [
   ["score", "Score", "desc"],
   ["posted", "Newest", "desc"],
   ["budget", "Budget", "desc"],
-  ["deadline", "Deadline (soonest)", "desc"],
-  ["source", "Source (A–Z)", "asc"],
+  ["deadline", "Deadline", "desc"],
+  ["source", "Source", "asc"],
 ];
 const STATUSES = [
-  ["open", "Open (not won/lost)"],
+  ["open", "Open"],
   ["new", "New"],
   ["contacted", "Contacted"],
   ["replied", "Replied"],
@@ -142,51 +212,30 @@ const STATUSES = [
   ["won", "Won"],
   ["lost", "Lost"],
   ["hidden", "Hidden"],
-  ["all", "All (not hidden)"],
+  ["all", "All"],
 ] as const;
 
-/** Jedan uredan padajući filter: dugme sa trenutnom vrednošću + lista (jedan ili više izbora). */
-function FilterMenu({ label, value, active, children, wide, onClear, align = "left", block }: { label: string; value: string; active: boolean; children: (close: () => void) => React.ReactNode; wide?: boolean; onClear?: () => void; align?: "left" | "right"; block?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(open, ref, () => setOpen(false));
-  return (
-    <div ref={ref} className={`relative ${block ? "flex-1 sm:flex-none" : ""}`}>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open} className={`${toolBtn(active)} ${block ? "w-full justify-between sm:w-auto" : ""}`}>
-        <span className="inline-flex min-w-0 items-center gap-1.5">
-          <span className={active ? "text-muted" : "text-faint"}>{label}</span>
-          <span className={`max-w-[150px] truncate text-fg ${active ? "font-medium" : ""}`}>{value}</span>
-        </span>
-        {active && onClear ? (
-          <span
-            role="button"
-            tabIndex={0}
-            aria-label={`Clear ${label} filter`}
-            title={`Clear ${label}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onClear();
-              setOpen(false);
-            }}
-            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), e.stopPropagation(), onClear())}
-            className="-mr-1 grid size-[18px] place-items-center rounded-full text-muted hover:bg-accent/20 hover:text-fg"
-          >
-            <X size={11} strokeWidth={2.5} />
-          </span>
-        ) : (
-          <ChevronDown size={13} className={`shrink-0 text-faint transition-transform ${open ? "rotate-180" : ""}`} />
-        )}
-      </button>
-      {open && (
-        <div className={`absolute z-40 mt-1 rounded-xl border border-line bg-surface p-1 shadow-float ${align === "right" ? "right-0" : "left-0"} ${wide ? "w-72" : "w-56"}`} role="listbox">
-          {children(() => setOpen(false))}
-        </div>
-      )}
-    </div>
-  );
+let regionNames: Intl.DisplayNames | null = null;
+export function countryName(code: string) {
+  if (code === NO_COUNTRY) return "Not stated";
+  try {
+    regionNames ??= new Intl.DisplayNames(["en"], { type: "region" });
+    return regionNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
 }
+const cap = (s: string) => (s === "saas" ? "SaaS" : s).replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+const labelOf = <T extends readonly (readonly [number | string, string])[]>(list: T, v: number | string) => list.find(([k]) => k === v)?.[1] ?? String(v);
+const toggle = <T,>(set: Set<T>, v: T) => {
+  const n = new Set(set);
+  if (n.has(v)) n.delete(v);
+  else n.add(v);
+  return n;
+};
+const fmt = (n: number) => n.toLocaleString("en");
 
-/** Zatvaranje na klik sa strane i Esc. */
+/* ---------- Delovi ---------- */
 function useDismiss(open: boolean, ref: React.RefObject<HTMLElement | null>, close: () => void) {
   useEffect(() => {
     if (!open) return;
@@ -202,21 +251,61 @@ function useDismiss(open: boolean, ref: React.RefObject<HTMLElement | null>, clo
   }, [open]);
 }
 
-/** Dugme u traci filtera (34px): neutralno ili istaknuto kad je filter uključen. */
 const toolBtn = (active: boolean) =>
-  `inline-flex h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[15px] transition-colors ${active ? "border-accent/50 bg-accent-soft text-fg" : "border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg"}`;
+  `inline-flex h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-[15px] transition-colors ${active ? "border-accent/50 bg-accent-soft text-fg" : "border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg"}`;
 
-function Option({ selected, onClick, children, hint, count }: { selected: boolean; onClick: () => void; children: React.ReactNode; hint?: string; count?: number }) {
+/** Padajući filter u traci: naziv + trenutna vrednost, × poništava. */
+function FilterMenu({ label, value, active, children, onClear, align = "left", block, width = "w-60" }: { label: string; value: string; active: boolean; children: (close: () => void) => React.ReactNode; onClear?: () => void; align?: "left" | "right"; block?: boolean; width?: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(open, ref, () => setOpen(false));
   return (
-    <button type="button" role="option" aria-selected={selected} onClick={onClick} title={hint} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[15px] text-muted hover:bg-surface-2 hover:text-fg">
-      <span className={`grid size-4 shrink-0 place-items-center rounded ${selected ? "bg-accent text-white" : "border border-line-2"}`}>{selected && <Check size={11} strokeWidth={3} />}</span>
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {count !== undefined && <span className="num text-[12px] text-faint">{count}</span>}
+    <div ref={ref} className={`relative ${block ? "min-w-0 flex-1" : ""}`}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open} className={`${toolBtn(active)} ${block ? "w-full justify-between" : ""}`}>
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <span className={`${active ? "text-muted" : "text-faint"} ${block && active ? "hidden md:inline" : ""}`}>{label}</span>
+          <span className={`max-w-[160px] truncate text-fg ${active ? "font-medium" : ""}`}>{value}</span>
+        </span>
+        {active && onClear ? (
+          <span
+            role="button"
+            tabIndex={0}
+            aria-label={`Clear ${label} filter`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClear();
+              setOpen(false);
+            }}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), e.stopPropagation(), onClear())}
+            className="-mr-1 grid size-[20px] place-items-center rounded-full text-muted hover:bg-accent/20 hover:text-fg"
+          >
+            <X size={12} strokeWidth={2.5} />
+          </span>
+        ) : (
+          <ChevronDown size={14} className={`shrink-0 text-faint transition-transform ${open ? "rotate-180" : ""}`} />
+        )}
+      </button>
+      {open && (
+        <div className={`absolute z-40 mt-1.5 max-w-[calc(100vw-32px)] rounded-xl border border-line bg-surface p-1 shadow-float ${align === "right" ? "right-0" : "left-0"} ${width}`} role="listbox">
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Option({ selected, onClick, children, count, icon }: { selected: boolean; onClick: () => void; children: React.ReactNode; count?: number; icon?: React.ReactNode }) {
+  return (
+    <button type="button" role="option" aria-selected={selected} onClick={onClick} className="flex min-h-[38px] w-full items-center gap-2.5 rounded-md px-2 text-left text-[15px] text-muted hover:bg-surface-2 hover:text-fg">
+      <span className={`grid size-[18px] shrink-0 place-items-center rounded ${selected ? "bg-accent text-white" : "border border-line-2"}`}>{selected && <Check size={12} strokeWidth={3} />}</span>
+      {icon}
+      <span className={`min-w-0 flex-1 truncate ${selected ? "text-fg" : ""}`}>{children}</span>
+      {count !== undefined && <span className="num text-[13px] text-faint">{fmt(count)}</span>}
     </button>
   );
 }
 
-/** Čip-prekidač (28px) — isti na Leads i Pipeline. */
+/** Čip-prekidač — isti na Leads i Pipeline. */
 export function FilterChip({ on, onClick, title, children, count }: { on: boolean; onClick: () => void; title?: string; children: React.ReactNode; count?: number }) {
   return (
     <button
@@ -224,304 +313,381 @@ export function FilterChip({ on, onClick, title, children, count }: { on: boolea
       onClick={onClick}
       title={title}
       aria-pressed={on}
-      className={`inline-flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-[13px] transition-colors ${on ? "border-accent/55 bg-accent-soft text-fg" : "border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg"}`}
+      className={`inline-flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-[13px] transition-colors ${on ? "border-accent/55 bg-accent-soft font-medium text-fg" : "border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg"}`}
     >
       {children}
-      {count !== undefined && <span className="num text-[12px] text-faint">{count}</span>}
+      {count !== undefined && <span className="num text-[12px] font-normal text-faint">{fmt(count)}</span>}
     </button>
   );
 }
 
-/** Grupa u panelu „Filters“: naziv iznad, kontrole ispod. */
-function Group({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
+function Toggle({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
   return (
-    <div className={className}>
-      <div className="mb-1.5 text-[12px] font-medium uppercase tracking-wider text-faint">{label}</div>
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-3 py-1 text-left text-[15px]">
+      <span className={on ? "text-fg" : "text-muted"}>{children}</span>
+      <span className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors ${on ? "bg-accent" : "bg-line-2"}`}>
+        <span className={`absolute top-[3px] size-4 rounded-full bg-white shadow transition-all ${on ? "left-[19px]" : "left-[3px]"}`} />
+      </span>
+    </button>
+  );
+}
+
+function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <section className="border-b border-line px-5 py-4 last:border-b-0">
+      <div className="mb-2.5 flex items-center gap-2">
+        <h3 className="text-[15px] font-semibold">{title}</h3>
+        {aside && <div className="ml-auto">{aside}</div>}
+      </div>
       {children}
-    </div>
+    </section>
   );
 }
-/** Padajuća lista u panelu — isti izgled kao meniji Score i Posted (umesto sistemske liste pregledača). */
-function PanelSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: ReadonlyArray<readonly [string, string]> }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(open, ref, () => setOpen(false));
-  const list = useRef<HTMLDivElement>(null);
-  // Na telefonu je panel list koji se skroluje — otvorenu listu dovedi u vidno polje
-  useEffect(() => {
-    if (open) list.current?.scrollIntoView({ block: "nearest" });
-  }, [open]);
-  const current = options.find(([k]) => k === value)?.[1] ?? value;
+
+/** Lista sa pretragom i štikliranjem (države, izvori). */
+function Picker({ options, selected, onToggle, placeholder, maxH = "max-h-[264px]" }: { options: Array<{ key: string; label: string; count?: number; icon?: React.ReactNode }>; selected: Set<string>; onToggle: (k: string) => void; placeholder: string; maxH?: string }) {
+  const [q, setQ] = useState("");
+  const shown = options.filter((o) => !q || o.label.toLowerCase().includes(q.toLowerCase()) || o.key.toLowerCase() === q.toLowerCase());
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`${label}: ${current}`}
-        className={`flex h-[40px] w-full items-center justify-between gap-2 rounded-lg border bg-bg px-2.5 text-left text-[15px] text-fg outline-none transition-colors focus-visible:border-accent/60 ${open ? "border-accent/55" : "border-line hover:bg-surface-2"}`}
-      >
-        <span className="min-w-0 truncate">{current}</span>
-        <ChevronDown size={13} className={`shrink-0 text-faint transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
-        <div ref={list} className="absolute inset-x-0 z-40 mt-1 max-h-64 scroll-mb-3 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-float" role="listbox" aria-label={label}>
-          {options.map(([k, l]) => (
-            <Option key={k} selected={k === value} onClick={() => (onChange(k), setOpen(false))}>
-              {l}
-            </Option>
-          ))}
-        </div>
-      )}
+    <div className="overflow-hidden rounded-lg border border-line bg-bg">
+      <label className="flex h-[40px] items-center gap-2 border-b border-line px-3 text-faint">
+        <Search size={14} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="w-full bg-transparent text-[15px] text-fg outline-none placeholder:text-faint" aria-label={placeholder} />
+        {q && (
+          <button type="button" onClick={() => setQ("")} aria-label="Clear" className="text-faint hover:text-fg">
+            <X size={13} />
+          </button>
+        )}
+      </label>
+      <div className={`${maxH} overflow-y-auto p-1`}>
+        {shown.map((o) => (
+          <Option key={o.key} selected={selected.has(o.key)} onClick={() => onToggle(o.key)} count={o.count} icon={o.icon}>
+            {o.label}
+          </Option>
+        ))}
+        {!shown.length && <div className="px-2 py-3 text-[15px] text-faint">No match</div>}
+      </div>
     </div>
   );
 }
 
-const toggle = <T,>(set: Set<T>, v: T) => {
-  const n = new Set(set);
-  if (n.has(v)) n.delete(v);
-  else n.add(v);
-  return n;
-};
-const labelOf = <T extends readonly (readonly [number | string, string])[]>(list: T, v: number | string) => list.find(([k]) => k === v)?.[1] ?? String(v);
-const short = (s: string) => s.replace(/ \(.+\)/, "");
-const cap = (s: string) => s.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-
-export function Filters({ value, onChange, all, shown }: { value: FilterState; onChange: (f: FilterState) => void; all: UiLead[]; shown: number }) {
-  const [sourceQ, setSourceQ] = useState("");
-  const [moreOpen, setMoreOpen] = useState(false); // ređe korišćeni filteri su u panelu „Filters“
-  const moreRef = useRef<HTMLDivElement>(null);
-  useDismiss(moreOpen, moreRef, () => setMoreOpen(false));
-  const set = (p: Partial<FilterState>) => onChange({ ...value, ...p });
-  const visible = all.filter((l) => (l.status ?? "new") !== "hidden");
-  const count = <K,>(key: (l: UiLead) => K) => {
-    const m = new Map<K, number>();
-    for (const l of visible) m.set(key(l), (m.get(key(l)) ?? 0) + 1);
-    return m;
+/** Izbor država: grupe (EU, DACH…) jednim klikom + lista sa zastavama i brojem leadova. */
+function CountryPicker({ value, onChange, counts }: { value: Set<string>; onChange: (v: Set<string>) => void; counts: Record<string, number> }) {
+  const options = useMemo(() => {
+    const keys = new Set([...Object.keys(counts), ...value]);
+    return [...keys]
+      .map((k) => ({ key: k, label: countryName(k), count: counts[k] ?? 0, icon: <span className="w-5 shrink-0 text-center text-[16px] leading-none">{k === NO_COUNTRY ? "🌍" : flag(k)}</span> }))
+      .sort((a, b) => (a.key === NO_COUNTRY ? 1 : b.key === NO_COUNTRY ? -1 : b.count - a.count || a.label.localeCompare(b.label)));
+  }, [counts, value]);
+  const groupOn = (g: (typeof COUNTRY_GROUPS)[number]) => g.countries.every((c) => value.has(c));
+  const toggleGroup = (g: (typeof COUNTRY_GROUPS)[number]) => {
+    const n = new Set(value);
+    if (groupOn(g)) g.countries.forEach((c) => n.delete(c));
+    else g.countries.forEach((c) => n.add(c));
+    onChange(n);
   };
-  const typeCounts = count(typeOf);
-  const marketCounts = count(marketOf);
-  const sourceCounts = count((l) => l.source);
-  const sources = [...sourceCounts.entries()].sort((a, b) => b[1] - a[1]);
+  const groupCount = (g: (typeof COUNTRY_GROUPS)[number]) => g.countries.reduce((s, c) => s + (counts[c] ?? 0), 0);
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap gap-1.5">
+        {COUNTRY_GROUPS.filter((g) => groupCount(g) > 0 || groupOn(g)).map((g) => (
+          <FilterChip key={g.id} on={groupOn(g)} onClick={() => toggleGroup(g)} count={groupCount(g)}>
+            {g.label}
+          </FilterChip>
+        ))}
+      </div>
+      <Picker options={options} selected={value} onToggle={(k) => onChange(toggle(value, k))} placeholder="Find a country…" />
+    </div>
+  );
+}
 
-  // Spisak uključenih filtera (red „aktivni filteri“). Tip se ne ponavlja — vidi se na čipovima iznad.
-  const active: Array<{ key: string; label: string; clear: () => void }> = [
+const countriesLabel = (s: Set<string>) => (!s.size ? "All" : s.size <= 2 ? [...s].map((c) => (c === NO_COUNTRY ? "Not stated" : countryName(c))).join(", ") : `${s.size} countries`);
+
+/* ---------- Glavna traka ---------- */
+export function Filters({ value, onChange, all, shown, facets }: { value: FilterState; onChange: (f: FilterState) => void; all: UiLead[]; shown: number; facets?: LeadFacets | null }) {
+  const [panel, setPanel] = useState(false);
+  const set = (p: Partial<FilterState>) => onChange({ ...value, ...p });
+
+  // Brojevi: sa servera (cela baza); dok ne stignu, iz učitane liste
+  const local = useMemo(() => {
+    const visible = all.filter((l) => (l.status ?? "new") !== "hidden");
+    const by = (key: (l: UiLead) => string) => {
+      const m: Record<string, number> = {};
+      for (const l of visible) m[key(l)] = (m[key(l)] ?? 0) + 1;
+      return m;
+    };
+    return { total: shown, country: by(countryOf), source: by((l) => l.source), type: by(typeOf), market: by(marketOf), category: by((l) => l.category), industry: by((l) => l.industry) };
+  }, [all, shown]);
+  const f = facets ?? local;
+  const total = facets ? facets.total : shown;
+
+  useEffect(() => {
+    if (!panel) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setPanel(false);
+    window.addEventListener("keydown", esc);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", esc);
+      document.body.style.overflow = "";
+    };
+  }, [panel]);
+
+  // Uključeni filteri kao oznake (× poništava jedan). Tip se vidi na čipovima.
+  const pills: Array<{ key: string; label: string; clear: () => void }> = [
     ...(value.query ? [{ key: "q", label: `“${value.query}”`, clear: () => set({ query: "" }) }] : []),
-    ...(value.minScore !== DEFAULT_FILTERS.minScore ? [{ key: "score", label: `Score ${value.minScore ? `${value.minScore}+` : "any"}`, clear: () => set({ minScore: DEFAULT_FILTERS.minScore }) }] : []),
-    ...(value.maxAgeHours ? [{ key: "posted", label: labelOf(POSTED, value.maxAgeHours), clear: () => set({ maxAgeHours: 0 }) }] : []),
+    ...(value.countries.size ? [{ key: "country", label: countriesLabel(value.countries), clear: () => set({ countries: new Set() }) }] : []),
+    ...(value.markets.size ? [{ key: "market", label: MARKETS.filter((m) => value.markets.has(m.key)).map((m) => m.label).join(", "), clear: () => set({ markets: new Set() }) }] : []),
+    ...(value.minScore !== DEFAULT_SCORE ? [{ key: "score", label: `Score ${value.minScore ? `${value.minScore}+` : "any"}`, clear: () => set({ minScore: DEFAULT_SCORE }) }] : []),
+    ...(value.maxAgeHours ? [{ key: "posted", label: `Posted · ${labelOf(POSTED, value.maxAgeHours)}`, clear: () => set({ maxAgeHours: 0 }) }] : []),
+    ...(value.deadline ? [{ key: "deadline", label: `Deadline · ${labelOf(DEADLINES, value.deadline)}`, clear: () => set({ deadline: "" }) }] : []),
     ...(value.minBudget ? [{ key: "budget", label: `Budget ${labelOf(BUDGETS, value.minBudget)}`, clear: () => set({ minBudget: 0 }) }] : []),
-    ...(value.budgetKnownOnly ? [{ key: "known", label: "Budget stated", clear: () => set({ budgetKnownOnly: false }) }] : []),
-    ...[...value.sources].map((src) => ({ key: `src:${src}`, label: src, clear: () => set({ sources: toggle(value.sources, src) }) })),
-    ...(value.markets.size !== ALL_MARKETS.length ? [{ key: "market", label: `Market: ${value.markets.size ? MARKETS.filter((m) => value.markets.has(m.key)).map((m) => m.label.replace("🇷🇸 ", "")).join(", ") : "none"}`, clear: () => set({ markets: new Set(ALL_MARKETS) }) }] : []),
-    ...(value.status !== "open" ? [{ key: "status", label: `Status: ${short(labelOf(STATUSES, value.status))}`, clear: () => set({ status: "open" }) }] : []),
-    ...(value.category !== "all" ? [{ key: "cat", label: CATEGORY_LABEL[value.category as keyof typeof CATEGORY_LABEL] ?? value.category, clear: () => set({ category: "all" }) }] : []),
-    ...(value.industry !== "all" ? [{ key: "ind", label: cap(value.industry), clear: () => set({ industry: "all" }) }] : []),
+    ...(value.budgetKnownOnly && !value.minBudget ? [{ key: "known", label: "Budget stated", clear: () => set({ budgetKnownOnly: false }) }] : []),
     ...(value.remoteOnly ? [{ key: "remote", label: "Remote-friendly", clear: () => set({ remoteOnly: false }) }] : []),
+    ...[...value.categories].map((c) => ({ key: `cat:${c}`, label: CATEGORY_LABEL[c as keyof typeof CATEGORY_LABEL] ?? c, clear: () => set({ categories: toggle(value.categories, c) }) })),
+    ...[...value.industries].map((i) => ({ key: `ind:${i}`, label: cap(i), clear: () => set({ industries: toggle(value.industries, i) }) })),
+    ...[...value.sources].map((s) => ({ key: `src:${s}`, label: s, clear: () => set({ sources: toggle(value.sources, s) }) })),
+    ...(value.status !== "open" ? [{ key: "status", label: `Status: ${labelOf(STATUSES, value.status)}`, clear: () => set({ status: "open" }) }] : []),
   ];
   const sameTypes = value.types.size === DEFAULT_TYPES.length && DEFAULT_TYPES.every((t) => value.types.has(t));
   const reset = () => onChange(freshFilters({ sortBy: value.sortBy, sortDir: value.sortDir }));
-
-  // Koliko je filtera iz panela uključeno (oznaka na dugmetu). Na telefonu su u panelu i Score i Posted.
-  const panelCount =
-    (value.minBudget || value.budgetKnownOnly ? 1 : 0) + (value.sources.size ? 1 : 0) + (value.markets.size !== ALL_MARKETS.length ? 1 : 0) + (value.status !== "open" ? 1 : 0) + (value.category !== "all" ? 1 : 0) + (value.industry !== "all" ? 1 : 0) + (value.remoteOnly ? 1 : 0);
-  const quickCount = (value.minScore !== DEFAULT_FILTERS.minScore ? 1 : 0) + (value.maxAgeHours ? 1 : 0);
+  const quickKeys = new Set(["q", "country", "score", "posted", "budget"]);
+  const panelCount = pills.filter((p) => !quickKeys.has(p.key)).length;
+  const mobileCount = pills.filter((p) => p.key !== "q" && p.key !== "country").length;
+  const sortLabel = `${SORTS.find(([k]) => k === value.sortBy)?.[1] ?? "Score"} ${value.sortDir === "desc" ? "↓" : "↑"}`;
 
   return (
-    <div className="relative mb-3 rounded-xl border border-line bg-surface" ref={moreRef}>
-      {/* Red 1: pretraga + najčešći filteri + „Filters“ (svi ostali) */}
-      <div className="flex flex-wrap items-center gap-1.5 p-2">
-        <label className="flex h-[40px] min-w-0 flex-1 basis-full items-center gap-2 rounded-lg border border-line bg-bg px-3 text-faint focus-within:border-accent/55 sm:max-w-[420px] sm:basis-56">
-          <Search size={14} className="shrink-0" />
+    <div className="mb-3 rounded-xl border border-line bg-surface">
+      {/* Red 1: pretraga i najčešći filteri */}
+      <div className="flex flex-wrap items-center gap-2 p-2.5">
+        <label className="flex h-[40px] min-w-0 flex-1 basis-full items-center gap-2 rounded-lg border border-line bg-bg px-3 text-faint focus-within:border-accent/55 md:basis-60">
+          <Search size={16} className="shrink-0" />
           <input value={value.query} onChange={(e) => set({ query: e.target.value })} placeholder="Search title, company, city…" className="w-full min-w-0 bg-transparent text-[15px] text-fg outline-none placeholder:text-faint" aria-label="Search leads" />
           {value.query && (
-            <button onClick={() => set({ query: "" })} className="grid size-[22px] shrink-0 place-items-center rounded text-faint hover:text-fg" aria-label="Clear search">
-              <X size={13} />
+            <button onClick={() => set({ query: "" })} className="grid size-[24px] shrink-0 place-items-center rounded text-faint hover:text-fg" aria-label="Clear search">
+              <X size={14} />
             </button>
           )}
         </label>
-        <div className="hidden items-center gap-1.5 sm:ml-auto sm:flex">
-          <FilterMenu label="Score" value={short(labelOf(SCORES, value.minScore))} active={value.minScore !== DEFAULT_FILTERS.minScore} onClear={() => set({ minScore: DEFAULT_FILTERS.minScore })}>
-            {(close) =>
-              SCORES.map(([k, l]) => (
-                <Option key={k} selected={value.minScore === k} onClick={() => (set({ minScore: k }), close())}>
-                  {l}
-                </Option>
-              ))
-            }
+        <div className="flex min-w-0 flex-1 gap-2 md:flex-none md:flex-wrap">
+          <FilterMenu block label="Country" value={countriesLabel(value.countries)} active={value.countries.size > 0} onClear={() => set({ countries: new Set() })} width="w-[340px]">
+            {() => (
+              <div className="p-1.5">
+                <CountryPicker value={value.countries} onChange={(countries) => set({ countries })} counts={f.country} />
+              </div>
+            )}
           </FilterMenu>
-          <FilterMenu label="Posted" value={labelOf(POSTED, value.maxAgeHours)} active={!!value.maxAgeHours} onClear={() => set({ maxAgeHours: 0 })}>
-            {(close) =>
-              POSTED.map(([k, l]) => (
-                <Option key={k} selected={value.maxAgeHours === k} onClick={() => (set({ maxAgeHours: k }), close())}>
-                  {l}
-                </Option>
-              ))
-            }
-          </FilterMenu>
-        </div>
-        <button type="button" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen} aria-haspopup="dialog" className={`${toolBtn(panelCount > 0)} flex-1 justify-center sm:flex-none`}>
-          <SlidersHorizontal size={13} /> Filters
-          {panelCount > 0 && <span className="num hidden size-[16px] place-items-center rounded-full bg-accent text-[12px] font-semibold text-white sm:grid">{panelCount}</span>}
-          {panelCount + quickCount > 0 && <span className="num grid size-[16px] place-items-center rounded-full bg-accent text-[12px] font-semibold text-white sm:hidden">{panelCount + quickCount}</span>}
-        </button>
-        <div className="flex flex-1 sm:hidden">
-          <FilterMenu block align="right" label="Sort" value={`${SORTS.find(([k]) => k === value.sortBy)?.[1] ?? "Score"} ${value.sortDir === "desc" ? "↓" : "↑"}`} active={value.sortBy !== "score" || value.sortDir !== "desc"}>
-            {(close) => (
+          <div className="hidden gap-2 md:flex">
+            <FilterMenu label="Score" value={labelOf(SCORES, value.minScore)} active={value.minScore !== DEFAULT_SCORE} onClear={() => set({ minScore: DEFAULT_SCORE })} width="w-44">
+              {(close) =>
+                SCORES.map(([k, l]) => (
+                  <Option key={k} selected={value.minScore === k} onClick={() => (set({ minScore: k }), close())}>
+                    {k === 70 ? "70+ · good" : k === 85 ? "85+ · best" : k ? l : "Any score"}
+                  </Option>
+                ))
+              }
+            </FilterMenu>
+            <FilterMenu label="Posted" value={labelOf(POSTED, value.maxAgeHours)} active={!!value.maxAgeHours} onClear={() => set({ maxAgeHours: 0 })} width="w-44">
+              {(close) =>
+                POSTED.map(([k, l]) => (
+                  <Option key={k} selected={value.maxAgeHours === k} onClick={() => (set({ maxAgeHours: k }), close())}>
+                    {k ? `Last ${l}` : l}
+                  </Option>
+                ))
+              }
+            </FilterMenu>
+            <FilterMenu label="Budget" value={labelOf(BUDGETS, value.minBudget)} active={!!value.minBudget} onClear={() => set({ minBudget: 0 })} width="w-44" align="right">
+              {(close) =>
+                BUDGETS.map(([k, l]) => (
+                  <Option key={k} selected={value.minBudget === k} onClick={() => (set({ minBudget: k }), close())}>
+                    {k ? l : "Any budget"}
+                  </Option>
+                ))
+              }
+            </FilterMenu>
+          </div>
+          <button type="button" onClick={() => setPanel(true)} aria-haspopup="dialog" className={`${toolBtn(panelCount > 0)} shrink-0`}>
+            <SlidersHorizontal size={15} />
+            <span className="md:hidden">Filters</span>
+            <span className="hidden md:inline">All filters</span>
+            {(panelCount > 0 || mobileCount > 0) && (
               <>
-                {SORTS.map(([k, l, dir]) => (
+                <span className="num grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[12px] font-semibold text-white md:hidden">{mobileCount}</span>
+                {panelCount > 0 && <span className="num hidden h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[12px] font-semibold text-white md:grid">{panelCount}</span>}
+              </>
+            )}
+          </button>
+          <div className="md:hidden">
+            <FilterMenu label="Sort" value={sortLabel} active={value.sortBy !== "score" || value.sortDir !== "desc"} align="right" width="w-52">
+              {(close) =>
+                SORTS.map(([k, l, dir]) => (
                   <Option key={k} selected={value.sortBy === k} onClick={() => (set({ sortBy: k, sortDir: value.sortBy === k ? (value.sortDir === "desc" ? "asc" : "desc") : dir }), close())}>
                     {l}
                     {value.sortBy === k ? (value.sortDir === "desc" ? " ↓" : " ↑") : ""}
                   </Option>
-                ))}
-                <div className="px-2 pt-1 text-[12px] text-faint">Tap again to reverse the order</div>
-              </>
-            )}
-          </FilterMenu>
+                ))
+              }
+            </FilterMenu>
+          </div>
         </div>
       </div>
 
-      {/* Red 2: tip prilike (glavni izbor) i broj rezultata */}
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-2 py-2">
-        <span className="hidden items-center gap-1 pl-1 pr-0.5 text-[13px] text-faint sm:inline-flex" title="Vrsta prilike. Oglasi za posao su podrazumevano isključeni — firmi trebaju projekti.">
-          Type <Info size={12} />
-        </span>
-        {LEAD_TYPES.map((t) => (
-          <FilterChip key={t} on={value.types.has(t)} onClick={() => set({ types: toggle(value.types, t) })} title={TYPE_META[t].hint} count={typeCounts.get(t) ?? 0}>
-            {TYPE_META[t].label}
-          </FilterChip>
-        ))}
-        <span className="ml-auto whitespace-nowrap pl-2 pr-1 text-[15px] text-faint" aria-live="polite">
-          <span className="num font-medium text-fg">{shown}</span> of <span className="num">{all.length}</span> leads
+      {/* Red 2: tip prilike i broj rezultata */}
+      <div className="flex items-center gap-1.5 border-t border-line px-2.5 py-2">
+        <div className="-my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1 [scrollbar-width:none]">
+          {LEAD_TYPES.map((t) => (
+            <FilterChip key={t} on={value.types.has(t)} onClick={() => set({ types: toggle(value.types, t) })} title={TYPE_META[t].hint} count={f.type[t] ?? 0}>
+              {TYPE_META[t].label}
+            </FilterChip>
+          ))}
+        </div>
+        <span className="shrink-0 whitespace-nowrap pl-2 text-[15px] text-muted" aria-live="polite">
+          <span className="num font-semibold text-fg">{fmt(total)}</span> {total === 1 ? "lead" : "leads"}
         </span>
       </div>
 
-      {/* Red 3 (samo kad nešto odstupa od podrazumevanog): šta je uključeno, × poništava jedan, „Reset“ sve */}
-      {(active.length > 0 || !sameTypes) && (
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-2 py-1.5">
-          {active.map((a) => (
-            <button key={a.key} onClick={a.clear} className="inline-flex h-[24px] items-center gap-1 rounded-md bg-accent-soft px-2 text-[13px] text-fg hover:bg-danger/10" title="Remove this filter">
-              <span className="max-w-[180px] truncate">{a.label}</span> <X size={11} className="shrink-0 text-faint" />
+      {/* Red 3: šta je uključeno */}
+      {(pills.length > 0 || !sameTypes) && (
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-2.5 py-2">
+          {pills.map((p) => (
+            <button key={p.key} onClick={p.clear} className="inline-flex h-[30px] max-w-full items-center gap-1.5 rounded-full bg-accent-soft pl-3 pr-2 text-[13px] text-fg hover:bg-danger/10" title="Remove this filter">
+              <span className="max-w-[220px] truncate">{p.label}</span> <X size={12} className="shrink-0 text-muted" />
             </button>
           ))}
-          <button onClick={reset} className="ml-auto inline-flex h-[24px] items-center gap-1 rounded-md px-1.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
-            <RotateCcw size={11} /> Reset filters
+          <button onClick={reset} className="ml-auto inline-flex h-[30px] items-center gap-1.5 rounded-md px-2 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
+            <RotateCcw size={12} /> Reset filters
           </button>
         </div>
       )}
 
-      {/* Panel „Filters“: grupisano, sa nazivima. Računar: preko tabele; telefon: list odozdo. */}
-      {moreOpen && (
+      {/* Panel „All filters“: računar — fioka sa desne strane; telefon — list odozdo */}
+      {panel && (
         <>
-          <div className="fixed inset-0 z-40 bg-black/40 sm:hidden" onClick={() => setMoreOpen(false)} aria-hidden />
+          <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setPanel(false)} aria-hidden />
           <div
             role="dialog"
+            aria-modal="true"
             aria-label="Filters"
-            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col rounded-t-2xl border border-line bg-surface shadow-float sm:absolute sm:inset-x-0 sm:bottom-auto sm:top-full sm:z-30 sm:mt-1.5 sm:max-h-none sm:rounded-xl"
+            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-2xl border-t border-line bg-surface shadow-float sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[440px] sm:rounded-none sm:border-l sm:border-t-0"
           >
-            <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:hidden">
-              <span className="text-[16px] font-semibold">Filters</span>
-              <button onClick={() => setMoreOpen(false)} className="grid size-[40px] place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label="Close filters">
-                <X size={16} />
+            <div className="flex items-center gap-2 border-b border-line px-5 py-3">
+              <span className="text-[18px] font-semibold">Filters</span>
+              <button onClick={() => setPanel(false)} className="-mr-2 ml-auto grid size-[40px] place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label="Close filters">
+                <X size={18} />
               </button>
             </div>
-            <div className="grid gap-x-6 gap-y-4 p-4 max-sm:overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
-              <div className="space-y-4">
-              <Group label="Score" className="sm:hidden">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <Section title="Type">
                 <div className="flex flex-wrap gap-1.5">
-                  {SCORES.map(([k, l]) => (
-                    <FilterChip key={k} on={value.minScore === k} onClick={() => set({ minScore: k })}>
-                      {short(l)}
+                  {LEAD_TYPES.map((t) => (
+                    <FilterChip key={t} on={value.types.has(t)} onClick={() => set({ types: toggle(value.types, t) })} title={TYPE_META[t].hint} count={f.type[t] ?? 0}>
+                      {TYPE_META[t].label}
                     </FilterChip>
                   ))}
                 </div>
-              </Group>
-              <Group label="Posted" className="sm:hidden">
+              </Section>
+              <Section title="Status">
                 <div className="flex flex-wrap gap-1.5">
-                  {POSTED.map(([k, l]) => (
-                    <FilterChip key={k} on={value.maxAgeHours === k} onClick={() => set({ maxAgeHours: k })}>
-                      {l.replace("Last ", "")}
+                  {STATUSES.map(([k, l]) => (
+                    <FilterChip key={k} on={value.status === k} onClick={() => set({ status: k })}>
+                      {l}
                     </FilterChip>
                   ))}
                 </div>
-              </Group>
-              <Group label="Budget">
-                <div className="flex flex-wrap gap-1.5">
-                  {BUDGETS.map(([k, l]) => (
-                    <FilterChip key={k} on={value.minBudget === k} onClick={() => set({ minBudget: k })}>
-                      {k ? l : "Any"}
-                    </FilterChip>
-                  ))}
-                </div>
-                <label className="mt-2 flex cursor-pointer items-center gap-2 text-[15px] text-muted" title="Sakrij oglase koji ne navode budžet">
-                  <input type="checkbox" checked={value.budgetKnownOnly} onChange={(e) => set({ budgetKnownOnly: e.target.checked })} className="size-4 accent-[var(--accent)]" />
-                  Only with a stated budget
-                </label>
-              </Group>
-                <Group label="Status">
-                  <PanelSelect label="Status" value={value.status} onChange={(v) => set({ status: v })} options={STATUSES} />
-                </Group>
-                <Group label="Work mode">
-                  <label className="flex cursor-pointer items-center gap-2 text-[15px] text-muted">
-                    <input type="checkbox" checked={value.remoteOnly} onChange={(e) => set({ remoteOnly: e.target.checked })} className="size-4 accent-[var(--accent)]" />
-                    Remote-friendly only
-                  </label>
-                </Group>
-              </div>
-              <div className="space-y-4">
-              <Group label="Market">
+              </Section>
+              <Section title="Country" aside={value.countries.size ? <button className="text-[13px] text-accent" onClick={() => set({ countries: new Set() })}>Clear</button> : null}>
+                <CountryPicker value={value.countries} onChange={(countries) => set({ countries })} counts={f.country} />
+              </Section>
+              <Section title="Market" aside={value.markets.size ? <button className="text-[13px] text-accent" onClick={() => set({ markets: new Set() })}>Clear</button> : null}>
                 <div className="flex flex-wrap gap-1.5">
                   {MARKETS.map((m) => (
-                    <FilterChip key={m.key} on={value.markets.has(m.key)} onClick={() => set({ markets: toggle(value.markets, m.key) })} title={m.hint} count={marketCounts.get(m.key) ?? 0}>
+                    <FilterChip key={m.key} on={value.markets.has(m.key)} onClick={() => set({ markets: toggle(value.markets, m.key) })} title={m.hint} count={f.market[m.key] ?? 0}>
                       {m.label}
                     </FilterChip>
                   ))}
                 </div>
-                <div className="mt-2 flex gap-3 text-[13px]">
-                  <button type="button" onClick={() => set({ markets: new Set(ALL_MARKETS) })} className="text-muted underline-offset-2 hover:text-fg hover:underline">
-                    All markets
-                  </button>
-                  <button type="button" onClick={() => set({ markets: new Set<Market>(["T1", "T2", "DOMESTIC"]) })} className="text-muted underline-offset-2 hover:text-fg hover:underline" title="Tier 1 + Tier 2 + region">
-                    Best markets only
-                  </button>
+                <div className="mt-3">
+                  <Toggle on={value.remoteOnly} onChange={(remoteOnly) => set({ remoteOnly })}>
+                    Remote-friendly only
+                  </Toggle>
                 </div>
-              </Group>
-              <Group label="Service">
-                <PanelSelect label="Service" value={value.category} onChange={(v) => set({ category: v })} options={[["all", "All services"], ...SERVICE_CATEGORIES.filter((c) => c !== "not_relevant").map((c) => [c, CATEGORY_LABEL[c]] as const)]} />
-              </Group>
-              <Group label="Industry">
-                <PanelSelect label="Industry" value={value.industry} onChange={(v) => set({ industry: v })} options={[["all", "All industries"], ...INDUSTRIES.map((i) => [i, cap(i)] as const)]} />
-              </Group>
-              </div>
-              <div className="space-y-4">
-              <Group label={value.sources.size ? `Source · ${value.sources.size} selected` : "Source"}>
-                <div className="rounded-lg border border-line bg-bg">
-                  {sources.length > 7 && (
-                    <label className="flex h-[40px] items-center gap-1.5 border-b border-line px-2.5 text-faint">
-                      <Search size={12} />
-                      <input value={sourceQ} onChange={(e) => setSourceQ(e.target.value)} placeholder="Find a source…" className="w-full bg-transparent text-[15px] text-fg outline-none placeholder:text-faint" aria-label="Find a source" />
-                    </label>
-                  )}
-                  <div className="max-h-[196px] overflow-y-auto p-1">
-                    {sources
-                      .filter(([s]) => !sourceQ || s.toLowerCase().includes(sourceQ.toLowerCase()))
-                      .map(([s, n]) => (
-                        <Option key={s} selected={value.sources.has(s)} onClick={() => set({ sources: toggle(value.sources, s) })} count={n}>
-                          {s}
-                        </Option>
-                      ))}
-                  </div>
+              </Section>
+              <Section title="Score">
+                <div className="flex flex-wrap gap-1.5">
+                  {SCORES.map(([k, l]) => (
+                    <FilterChip key={k} on={value.minScore === k} onClick={() => set({ minScore: k })}>
+                      {l}
+                    </FilterChip>
+                  ))}
                 </div>
-              </Group>
-              </div>
+              </Section>
+              <Section title="Budget">
+                <div className="flex flex-wrap gap-1.5">
+                  {BUDGETS.map(([k, l]) => (
+                    <FilterChip key={k} on={value.minBudget === k} onClick={() => set({ minBudget: k })}>
+                      {l}
+                    </FilterChip>
+                  ))}
+                </div>
+                <div className="mt-3">
+                  <Toggle on={value.budgetKnownOnly || !!value.minBudget} onChange={(budgetKnownOnly) => set({ budgetKnownOnly, minBudget: budgetKnownOnly ? value.minBudget : 0 })}>
+                    Only leads with a stated budget
+                  </Toggle>
+                </div>
+              </Section>
+              <Section title="Posted">
+                <div className="flex flex-wrap gap-1.5">
+                  {POSTED.map(([k, l]) => (
+                    <FilterChip key={k} on={value.maxAgeHours === k} onClick={() => set({ maxAgeHours: k })}>
+                      {l}
+                    </FilterChip>
+                  ))}
+                </div>
+              </Section>
+              <Section title="Deadline">
+                <div className="flex flex-wrap gap-1.5">
+                  {DEADLINES.map(([k, l]) => (
+                    <FilterChip key={k} on={value.deadline === k} onClick={() => set({ deadline: k })}>
+                      {l}
+                    </FilterChip>
+                  ))}
+                </div>
+              </Section>
+              <Section title="Service">
+                <div className="flex flex-wrap gap-1.5">
+                  {SERVICE_CATEGORIES.filter((c) => c !== "not_relevant" && ((f.category[c] ?? 0) > 0 || value.categories.has(c))).map((c) => (
+                    <FilterChip key={c} on={value.categories.has(c)} onClick={() => set({ categories: toggle(value.categories, c) })} count={f.category[c] ?? 0}>
+                      {CATEGORY_LABEL[c]}
+                    </FilterChip>
+                  ))}
+                </div>
+              </Section>
+              <Section title="Industry">
+                <div className="flex flex-wrap gap-1.5">
+                  {INDUSTRIES.filter((i) => (f.industry[i] ?? 0) > 0 || value.industries.has(i)).map((i) => (
+                    <FilterChip key={i} on={value.industries.has(i)} onClick={() => set({ industries: toggle(value.industries, i) })} count={f.industry[i] ?? 0}>
+                      {cap(i)}
+                    </FilterChip>
+                  ))}
+                </div>
+              </Section>
+              <Section title="Source" aside={value.sources.size ? <button className="text-[13px] text-accent" onClick={() => set({ sources: new Set() })}>Clear</button> : null}>
+                <Picker
+                  options={Object.entries(f.source)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([k, n]) => ({ key: k, label: k, count: n }))}
+                  selected={value.sources}
+                  onToggle={(k) => set({ sources: toggle(value.sources, k) })}
+                  placeholder="Find a source…"
+                  maxH="max-h-[220px]"
+                />
+              </Section>
             </div>
-            <div className="flex items-center gap-2 border-t border-line px-4 py-3">
-              <button type="button" onClick={reset} className="inline-flex h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-[15px] text-muted hover:bg-surface-2 hover:text-fg">
-                <RotateCcw size={12} /> Reset
+            <div className="flex items-center gap-2 border-t border-line px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+              <button type="button" onClick={reset} className="inline-flex h-[40px] items-center gap-1.5 rounded-lg px-3 text-[15px] text-muted hover:bg-surface-2 hover:text-fg">
+                <RotateCcw size={14} /> Reset
               </button>
-              <button type="button" onClick={() => setMoreOpen(false)} className="ml-auto inline-flex h-[40px] items-center rounded-lg bg-fg px-3.5 text-[15px] font-medium text-bg hover:opacity-90">
-                Show <span className="num mx-1">{shown}</span> leads
+              <button type="button" onClick={() => setPanel(false)} className="ml-auto inline-flex h-[44px] items-center rounded-lg bg-fg px-5 text-[15px] font-medium text-bg hover:opacity-90">
+                Show <span className="num mx-1.5">{fmt(total)}</span> {total === 1 ? "lead" : "leads"}
               </button>
             </div>
           </div>

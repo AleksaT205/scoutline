@@ -5,9 +5,9 @@ import { secureHeaders } from "hono/secure-headers";
 import { HTTPException } from "hono/http-exception";
 import { compress } from "hono/compress";
 import { etag } from "hono/etag";
-import { and, count, desc, eq, gte, inArray, lt, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { leadEvents, leads, rawItems, settings, sources, type Db } from "@radar/db";
-import { LEAD_STATUSES, detectCountry, normalizeAlerts, remoteFriendly, type LeadStatus } from "@radar/shared";
+import { LEAD_STATUSES, NO_COUNTRY, detectCountry, normalizeAlerts, parseLeadQuery, remoteFriendly, type LeadQuery, type LeadStatus } from "@radar/shared";
 import { htmlTitle, mainText, scoreItem, sendLeadToTelegram, telegramConfigured } from "@radar/scoring";
 import { safeFetchHtml } from "./safe-fetch.js";
 import { auth, type Actor } from "./auth.js";
@@ -177,20 +177,99 @@ export function createApp(getDb: () => Db) {
     return ok ? c.json({ ok: true }) : c.json({ error: "Telegram rejected the message — check the bot token and chat ID." }, 502);
   });
 
-  // GET /leads?minScore=0&tiers=T1,T2&limit=100 — ocenjeni leadovi, spremni za dashboard
+  // GET /leads?… — ocenjeni leadovi za dashboard. Filteri (LeadQuery iz @radar/shared) rade nad celom bazom.
+  // Stari parametri (minScore, tiers, includeHidden) i dalje rade.
+  const OPEN_STATUSES: LeadStatus[] = ["new", "contacted", "replied", "meeting"];
+  type Facet = "country" | "source" | "type" | "market" | "category" | "industry";
+  /** Uslovi za upit; `skip` izostavlja jednu dimenziju (brojevi po toj dimenziji vide sve njene vrednosti). */
+  const leadWhere = (q: LeadQuery, opts: { includeHidden?: boolean; skip?: Facet } = {}): SQL[] => {
+    const w: SQL[] = [];
+    if (q.minScore) w.push(gte(leads.score, q.minScore));
+    if (q.status === "open") w.push(inArray(leads.status, OPEN_STATUSES));
+    else if (q.status && q.status !== "all" && (LEAD_STATUSES as readonly string[]).includes(q.status)) w.push(eq(leads.status, q.status as LeadStatus));
+    else if (!opts.includeHidden || q.status === "all") w.push(ne(leads.status, "hidden"));
+    if (q.types?.length && opts.skip !== "type") w.push(inArray(leads.leadType, q.types));
+    if (q.countries?.length && opts.skip !== "country") {
+      const codes = q.countries.filter((c) => c !== NO_COUNTRY);
+      const parts: SQL[] = [];
+      if (codes.length) parts.push(inArray(leads.country, codes));
+      if (q.countries.includes(NO_COUNTRY)) parts.push(isNull(leads.country));
+      w.push(parts.length === 1 ? parts[0]! : or(...parts)!);
+    }
+    if (q.markets?.length && opts.skip !== "market") {
+      const tiers = q.markets.filter((m) => m !== "UNKNOWN") as Tier[];
+      const parts: SQL[] = [];
+      if (tiers.length) parts.push(inArray(leads.tier, tiers));
+      if (q.markets.includes("UNKNOWN")) parts.push(isNull(leads.tier));
+      w.push(parts.length === 1 ? parts[0]! : or(...parts)!);
+    }
+    if (q.sources?.length && opts.skip !== "source") w.push(inArray(sources.name, q.sources));
+    if (q.categories?.length && opts.skip !== "category") w.push(inArray(leads.category, q.categories as never[]));
+    if (q.industries?.length && opts.skip !== "industry") w.push(inArray(leads.industry, q.industries as never[]));
+    if (q.minBudget) w.push(gte(leads.budgetEur, q.minBudget));
+    else if (q.budgetKnown) w.push(sql`${leads.budgetEur} > 0`);
+    if (q.remote) w.push(eq(leads.remoteOk, true));
+    if (q.postedHours) w.push(gte(rawItems.postedAt, new Date(Date.now() - q.postedHours * 3_600_000)));
+    if (q.deadline) {
+      w.push(isNotNull(rawItems.deadline), gte(rawItems.deadline, new Date()));
+      if (q.deadline !== "open") w.push(lte(rawItems.deadline, new Date(Date.now() + (q.deadline === "7d" ? 7 : 30) * 86_400_000)));
+    }
+    if (q.q) {
+      const like = `%${q.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+      w.push(or(sql`${rawItems.title} ilike ${like}`, sql`${rawItems.companyName} ilike ${like}`, sql`${rawItems.location} ilike ${like}`)!);
+    }
+    return w;
+  };
+  const leadOrder = (q: LeadQuery) =>
+    q.sort === "posted"
+      ? [sql`${rawItems.postedAt} desc nulls last`, desc(leads.score)]
+      : q.sort === "budget"
+        ? [sql`${leads.budgetEur} desc nulls last`, desc(leads.score)]
+        : q.sort === "deadline"
+          ? [sql`${rawItems.deadline} asc nulls last`, desc(leads.score)]
+          : [desc(leads.score), desc(rawItems.postedAt)];
+  const readQuery = (c: Context): LeadQuery => {
+    const q = parseLeadQuery((k) => c.req.query(k));
+    const tiers = c.req.query("tiers"); // stari naziv za markets
+    if (!q.markets && tiers) q.markets = tiers.split(",").filter(Boolean) as LeadQuery["markets"];
+    return q;
+  };
+
   app.get("/leads", a.readGuard, async (c) => {
-    const minScore = Number(c.req.query("minScore") ?? 0);
-    const tiers = c.req.query("tiers")?.split(",").filter(Boolean) as Tier[] | undefined;
-    const limit = Math.min(Number(c.req.query("limit") ?? 100), 1000);
-    const includeHidden = c.req.query("includeHidden") === "1";
-    const where: SQL[] = [gte(leads.score, minScore)];
-    if (!includeHidden) where.push(ne(leads.status, "hidden"));
-    if (tiers?.length) where.push(inArray(leads.tier, tiers));
+    const q = readQuery(c);
+    const limit = Math.min(q.limit ?? 100, 1000);
     const rows = await selectLeads()
-      .where(and(...where))
-      .orderBy(desc(leads.score), desc(rawItems.postedAt))
+      .where(and(...leadWhere(q, { includeHidden: c.req.query("includeHidden") === "1" })))
+      .orderBy(...leadOrder(q))
       .limit(limit);
     return c.json({ items: rows.map(toUiLead) });
+  });
+
+  // GET /leads/facets?… — koliko leadova odgovara filterima i brojevi po državi, izvoru, tipu, tržištu, usluzi, industriji
+  app.get("/leads/facets", a.readGuard, async (c) => {
+    const q = readQuery(c);
+    const db = getDb();
+    const base = () => db.select({ n: count() }).from(leads).innerJoin(rawItems, eq(leads.rawItemId, rawItems.id)).innerJoin(sources, eq(rawItems.sourceId, sources.id));
+    const by = async (facet: Facet, col: SQL) => {
+      const rows = await db
+        .select({ k: col as SQL<string | null>, n: count() })
+        .from(leads)
+        .innerJoin(rawItems, eq(leads.rawItemId, rawItems.id))
+        .innerJoin(sources, eq(rawItems.sourceId, sources.id))
+        .where(and(...leadWhere(q, { skip: facet })))
+        .groupBy(sql`1`);
+      return Object.fromEntries(rows.map((r) => [r.k ?? (facet === "country" ? NO_COUNTRY : facet === "market" ? "UNKNOWN" : "other"), r.n]));
+    };
+    const [[total], country, source, type, market, category, industry] = await Promise.all([
+      base().where(and(...leadWhere(q))),
+      by("country", sql`${leads.country}`),
+      by("source", sql`${sources.name}`),
+      by("type", sql`${leads.leadType}`),
+      by("market", sql`${leads.tier}`),
+      by("category", sql`${leads.category}`),
+      by("industry", sql`${leads.industry}`),
+    ]);
+    return c.json({ total: total?.n ?? 0, country, source, type, market, category, industry });
   });
 
   // GET /leads/:id — jedan lead (link iz obaveštenja otvara lead i kad nije u učitanoj listi)

@@ -299,9 +299,9 @@ export function AgentsPage() {
       </Card>
 
       <div className={`grid gap-4 ${active ? "lg:grid-cols-[1fr_420px]" : ""}`}>
-        <div className="grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid content-start items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data.agents.map((a) => (
-            <div key={a.id} className={`rounded-xl border bg-surface p-4 ${open === a.id ? "border-accent/60" : "border-line"} ${a.enabled ? "" : "opacity-60"}`}>
+            <div key={a.id} className={`flex flex-col rounded-xl border bg-surface p-4 ${open === a.id ? "border-accent/60" : "border-line"} ${a.enabled ? "" : "opacity-60"}`}>
               <div className="flex items-start gap-3">
                 <Avatar a={a} size={36} />
                 <div className="min-w-0 flex-1">
@@ -309,19 +309,19 @@ export function AgentsPage() {
                     {a.name.en}
                     {!a.enabled && <Badge>Paused</Badge>}
                   </div>
-                  <div className="text-[13px] text-muted">{a.role.en}</div>
+                  <div className="line-clamp-2 min-h-[3em] text-[13px] leading-[1.5] text-muted">{a.role.en}</div>
                 </div>
               </div>
-              <p className="mt-2 line-clamp-3 min-h-[3.6em] text-[13px] text-muted">{a.last?.text ?? ("No conversations yet.")}</p>
-              <div className="mt-2 flex items-center gap-1.5 text-[12px] text-faint">
+              <p className={`mt-3 line-clamp-3 min-h-[4.35em] text-[15px] leading-[1.45] ${a.last ? "" : "text-faint"}`}>{a.last?.text ?? "No conversations yet."}</p>
+              <div className="mt-3 flex items-center gap-1.5 truncate text-[12px] text-faint">
                 {Math.round(a.tokensToday / 1000)}k / {Math.round(a.dailyTokenBudget / 1000)}k tokens today · {a.actionsToday} actions
               </div>
-              <div className="mt-2 flex gap-1.5">
-                <button className={btnSmPrimary} onClick={() => setOpen(open === a.id ? null : a.id)} disabled={!a.enabled}>
-                  {"Talk"}
+              <div className="mt-3 flex gap-1.5">
+                <button className={`${btnSmPrimary} flex-1`} onClick={() => setOpen(open === a.id ? null : a.id)} disabled={!a.enabled}>
+                  {open === a.id ? "Close chat" : "Talk"}
                 </button>
                 {owner && (
-                  <button className={btnSm} onClick={() => setSettings(settings === a.id ? null : a.id)}>
+                  <button className={btnSm} onClick={() => setSettings(settings === a.id ? null : a.id)} aria-label={`${a.name.en} settings`} aria-expanded={settings === a.id}>
                     <Settings2 size={12} /> <ChevronDown size={11} className={settings === a.id ? "rotate-180" : ""} />
                   </button>
                 )}

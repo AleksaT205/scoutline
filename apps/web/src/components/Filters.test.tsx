@@ -14,43 +14,43 @@ function Harness() {
   const [f, setF] = useState<FilterState>(() => freshFilters());
   return <Filters value={f} onChange={setF} all={LEADS} shown={applyFilters(LEADS, f).length} />;
 }
-// Broj rezultata je složen iz više delova („2“ + „ of “ + „4“ + „ leads“), pa se čita cela oznaka
+// Broj rezultata je složen iz više delova („2“ + „ leads“), pa se čita cela oznaka
 const count = () => document.querySelector("[aria-live=polite]")?.textContent;
-const openPanel = () => (fireEvent.click(screen.getByRole("button", { name: /^Filters/ })), screen.getByRole("dialog", { name: "Filters" }));
+const openPanel = () => (fireEvent.click(screen.getByRole("button", { name: /All filters/ })), screen.getByRole("dialog", { name: "Filters" }));
 
 describe("Leads filter bar", () => {
   it("shows type chips with counts and the number of matching leads", () => {
     render(<Harness />);
-    expect(screen.getByRole("button", { name: /Tenders\s*2/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: /Hiring signals\s*1/ }).getAttribute("aria-pressed")).toBe("false");
-    expect(count()).toBe("2 of 4 leads");
+    expect(screen.getAllByRole("button", { name: /Tenders\s*2/ })[0]!.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByRole("button", { name: /Hiring signals\s*1/ })[0]!.getAttribute("aria-pressed")).toBe("false");
+    expect(count()).toBe("2 leads");
   });
   it("switching a type on changes the result and offers a reset", () => {
     render(<Harness />);
-    fireEvent.click(screen.getByRole("button", { name: /Hiring signals/ }));
-    expect(count()).toBe("3 of 4 leads");
+    fireEvent.click(screen.getAllByRole("button", { name: /Hiring signals/ })[0]!);
+    expect(count()).toBe("3 leads");
     fireEvent.click(screen.getByRole("button", { name: /Reset filters/ }));
-    expect(count()).toBe("2 of 4 leads");
+    expect(count()).toBe("2 leads");
   });
-  it("the Filters panel groups the rest and each choice shows up as a removable chip", () => {
+  it("the panel groups every filter and each choice shows up as a removable pill", () => {
     render(<Harness />);
     const panel = openPanel();
-    for (const group of ["Budget", "Market", "Status", "Work mode", "Service", "Industry", "Source"]) expect(within(panel).getByText(group)).toBeTruthy();
+    for (const group of ["Type", "Status", "Country", "Market", "Score", "Budget", "Posted", "Deadline", "Service", "Industry", "Source"]) expect(within(panel).getByRole("heading", { name: group })).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "€20k+" }));
-    expect(count()).toBe("1 of 4 leads");
-    const chip = screen.getByTitle("Remove this filter");
-    expect(chip.textContent).toContain("Budget €20k+");
-    fireEvent.click(chip);
-    expect(count()).toBe("2 of 4 leads");
+    expect(count()).toBe("1 lead");
+    const pill = screen.getByTitle("Remove this filter");
+    expect(pill.textContent).toContain("Budget €20k+");
+    fireEvent.click(pill);
+    expect(count()).toBe("2 leads");
   });
-  it("Status uses the app's own dropdown, not the system one", () => {
+  it("status and country are chosen in the panel", () => {
     render(<Harness />);
     const panel = openPanel();
-    expect(panel.querySelector("select")).toBeNull();
-    fireEvent.click(within(panel).getByRole("button", { name: /^Status: Open/ }));
-    fireEvent.click(within(panel).getByRole("option", { name: "Won" }));
-    expect(count()).toBe("1 of 4 leads");
-    expect(screen.getByTitle("Remove this filter").textContent).toContain("Status: Won");
+    fireEvent.click(within(panel).getByRole("button", { name: "Won" }));
+    expect(count()).toBe("1 lead");
+    fireEvent.click(within(panel).getByRole("button", { name: "All" , pressed: false }));
+    fireEvent.click(within(panel).getByRole("option", { name: /Germany/ }));
+    expect(screen.getAllByTitle("Remove this filter").some((p) => p.textContent?.includes("Germany"))).toBe(true);
   });
   it("the panel closes with its button and with Escape", () => {
     render(<Harness />);

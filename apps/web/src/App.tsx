@@ -7,8 +7,9 @@ import { BellRing, Moon, Plus, RefreshCw, Search, Sun } from "lucide-react";
 import { useApiStatus, useLeads } from "./lib/api";
 import { MobileNav, Sidebar } from "./components/Sidebar";
 import { Kpis } from "./components/Kpis";
-import { LEAD_TYPES } from "@radar/shared";
-import { Filters, applyFilters, freshFilters, type FilterState } from "./components/Filters";
+import { LEAD_TYPES, leadQueryToSearch } from "@radar/shared";
+import { Filters, applyFilters, freshFilters, loadFilters, saveFilters, toLeadQuery, type FilterState, type LeadFacets } from "./components/Filters";
+import { useCached } from "./lib/cache";
 import { LeadsTable } from "./components/LeadsTable";
 import { LeadDetail } from "./components/LeadDetail";
 import { AddLeadDialog } from "./components/AddLeadDialog";
@@ -186,7 +187,8 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
     const id = setInterval(() => forceTick((t) => t + 1), 30_000); // osveži "Updated X ago"
     return () => clearInterval(id);
   }, []);
-  const [filters, setFilters] = useState<FilterState>(() => freshFilters());
+  const [filters, setFilters] = useState<FilterState>(() => loadFilters() ?? freshFilters());
+  useEffect(() => saveFilters(filters), [filters]);
   const [selectedId, setSelectedId] = useState<string>();
   const [sheet, setSheet] = useState(false); // detalj leada na telefonu
   // ⌘K → lead: izaberi ga (na telefonu otvori detalj)
@@ -232,14 +234,30 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
   }, [wantLead, loading]);
   // Kucanje u pretrazi ostaje glatko: lista se preračuna odmah posle, bez kočenja unosa
   const deferredFilters = useDeferredValue(filters);
-  const leads = useMemo(() => applyFilters(allLeads, deferredFilters), [allLeads, deferredFilters]);
+  // Server filtrira celu bazu (ne samo učitanih 1000); pretraga čeka da se prestane sa kucanjem
+  const [typedQuery, setTypedQuery] = useState(filters.query);
+  useEffect(() => {
+    const t = setTimeout(() => setTypedQuery(filters.query), 300);
+    return () => clearTimeout(t);
+  }, [filters.query]);
+  const serverQuery = useMemo(() => toLeadQuery({ ...deferredFilters, query: typedQuery }), [deferredFilters, typedQuery]);
+  const onLeads = page === "leads" && space !== "delivery";
+  const listed = useCached<{ items?: UiLead[] }>(onLeads ? `/leads?${leadQueryToSearch({ ...serverQuery, limit: 1000 })}` : null, { staleMs: 20_000, refreshMs: 60_000 });
+  const facets = useCached<LeadFacets>(onLeads ? `/leads/facets?${leadQueryToSearch({ ...serverQuery, sort: undefined })}` : null, { staleMs: 20_000, refreshMs: 60_000 });
+  const source = listed.data?.items ?? allLeads;
+  const leads = useMemo(() => applyFilters(source, deferredFilters), [source, deferredFilters]);
+  // Promena leada (status, beleška) odmah i u filtriranoj listi
+  const updateLead = (lead: UiLead) => {
+    api.update(lead);
+    listed.setData((cur) => (cur?.items ? { ...cur, items: cur.items.map((x) => (x.id === lead.id ? lead : x)) } : cur));
+  };
   const PAGE_SIZE = 50;
   const [pageNo, setPage] = useState(0);
   useEffect(() => setPage(0), [filters]); // novi filter/sort → prva strana
   const pages = Math.max(1, Math.ceil(leads.length / PAGE_SIZE));
   const pageLeads = useMemo(() => leads.slice(Math.min(pageNo, pages - 1) * PAGE_SIZE, (Math.min(pageNo, pages - 1) + 1) * PAGE_SIZE), [leads, pageNo, pages]);
   // Izabrani lead ostaje otvoren i kad ga filter više ne prikazuje (npr. posle „Won“ — da se vidi „Create project“)
-  const selected = leads.find((l) => l.id === selectedId) ?? allLeads.find((l) => l.id === selectedId) ?? pageLeads[0];
+  const selected = leads.find((l) => l.id === selectedId) ?? source.find((l) => l.id === selectedId) ?? allLeads.find((l) => l.id === selectedId) ?? pageLeads[0];
 
   return (
     <div className="lg:grid lg:min-h-screen lg:grid-cols-[240px_1fr]">
@@ -369,7 +387,7 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
             <PipelinePage
               leads={allLeads}
               live={api.live}
-              onUpdated={api.update}
+              onUpdated={updateLead}
               onOpenLead={(id) => {
                 setFilters(freshFilters({ types: new Set(LEAD_TYPES), minScore: 0, status: "all" }));
                 setSelectedId(id);
@@ -411,7 +429,7 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
           )}
 
           <Kpis leads={allLeads} loading={loading} />
-          <Filters value={filters} onChange={setFilters} all={allLeads} shown={leads.length} />
+          <Filters value={filters} onChange={setFilters} all={source} shown={leads.length} facets={facets.data} />
 
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
             <div className="min-w-0">
@@ -454,7 +472,7 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
             </div>
             {selected && (
               <div className="hidden xl:block">
-                <LeadDetail lead={selected} live={api.live} onUpdated={api.update} />
+                <LeadDetail lead={selected} live={api.live} onUpdated={updateLead} />
               </div>
             )}
           </div>
@@ -468,7 +486,7 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
                     Close
                   </button>
                 </div>
-                <LeadDetail lead={selected} live={api.live} onUpdated={api.update} />
+                <LeadDetail lead={selected} live={api.live} onUpdated={updateLead} />
               </div>
             </div>
           )}
