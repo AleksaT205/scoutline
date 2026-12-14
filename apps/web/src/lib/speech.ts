@@ -36,6 +36,45 @@ export function setVoiceSpeed(v: number) {
   }
 }
 
+/* ---------- Stil glasa (pamti se u pregledaču) ----------
+ * classic  — glasovi jezika (srpski: Nikola i Sofija; agenti se razlikuju visinom i brzinom)
+ * multi    — Edge-ovi višejezični glasovi (Andrew, Ava, Brian, Emma…): noviji, svaki agent svoj glas, sami prepoznaju
+ *            jezik teksta i pravilno izgovaraju strana imena
+ * regional — srpski + bosanski + hrvatski prirodni glasovi: šest različitih domaćih glasova (samo za srpski) */
+export const VOICE_STYLES = ["classic", "multi", "regional"] as const;
+export type VoiceStyle = (typeof VOICE_STYLES)[number];
+const STYLE_KEY = "agentVoiceStyle";
+export function getVoiceStyle(): VoiceStyle {
+  try {
+    const v = localStorage.getItem(STYLE_KEY) as VoiceStyle | null;
+    return v && VOICE_STYLES.includes(v) ? v : "classic";
+  } catch {
+    return "classic";
+  }
+}
+export function setVoiceStyle(v: VoiceStyle) {
+  try {
+    localStorage.setItem(STYLE_KEY, v);
+  } catch {
+    /* privatni režim */
+  }
+}
+/** Koji glas dobija koji agent u stilovima sa više glasova (po imenu glasa u Edge-u). */
+const CAST: Record<Exclude<VoiceStyle, "classic">, Record<string, RegExp>> = {
+  multi: { scout: /andrew\s?multilingual/i, qualifier: /ava\s?multilingual/i, writer: /brian\s?multilingual/i, inbox: /emma\s?multilingual/i, meetings: /(william|florian|remy)\s?multilingual/i, pm: /(giuseppe|hyunsu|seraphina|vivienne)\s?multilingual/i },
+  regional: { scout: /никола|nicholas/i, qualifier: /софија|sophie/i, writer: /goran/i, inbox: /vesna/i, meetings: /gabrijela/i, pm: /sre[cć]ko/i },
+};
+const multilingual = (v: SpeechSynthesisVoice) => /multilingual/i.test(v.name) && /natural|online/i.test(v.name);
+const regionalVoice = (v: SpeechSynthesisVoice) => /^(sr|hr|bs)/i.test(v.lang) && /natural|online/i.test(v.name);
+
+/** Stilovi koje ovaj pregledač može da ponudi za jezik (van Edge-a ostaje samo classic). */
+export function availableVoiceStyles(lang: SpeechLang): VoiceStyle[] {
+  const out: VoiceStyle[] = ["classic"];
+  if (cache.some(multilingual)) out.push("multi");
+  if (lang === "sr" && cache.some((v) => /^(hr|bs)/i.test(v.lang) && regionalVoice(v))) out.push("regional");
+  return out;
+}
+
 let cache: SpeechSynthesisVoice[] = [];
 /** Glasovi se u nekim pregledačima učitavaju sa zakašnjenjem. */
 export function loadVoices(): Promise<SpeechSynthesisVoice[]> {
@@ -70,7 +109,14 @@ export function voiceQuality(lang: SpeechLang): "natural" | "basic" | "none" {
   return !list.length ? "none" : list.some(natural) ? "natural" : "basic";
 }
 
-function pick(agentId: string, lang: SpeechLang): SpeechSynthesisVoice | null {
+function pick(agentId: string, lang: SpeechLang, style: VoiceStyle = "classic"): SpeechSynthesisVoice | null {
+  if (style !== "classic" && (style === "multi" || lang === "sr")) {
+    const pool = cache.filter(style === "multi" ? multilingual : regionalVoice);
+    const cast = pool.find((v) => CAST[style][agentId]?.test(v.name));
+    if (cast) return cast;
+    // Glas iz podele ne postoji u ovom pregledaču: uzmi bilo koji iz istog stila, da se agenti i dalje razlikuju
+    if (style === "multi" && pool.length) return pool[(SLOT[agentId]?.[1] ?? 0) % pool.length] ?? null;
+  }
   let list = forLang(cache, lang);
   if (!list.length) return null;
   if (list.some(natural)) list = list.filter(natural);
@@ -151,10 +197,13 @@ export async function speakAs(agentId: string, text: string, lang: SpeechLang): 
     synth.cancel();
     await wait(60); // Chromium ponekad odbaci izgovor zadat odmah posle cancel()
   }
-  const v = pick(agentId, lang);
+  const style = getVoiceStyle();
+  const v = pick(agentId, lang, style);
+  const own = style !== "classic" && !!v && (multilingual(v) || (style === "regional" && regionalVoice(v))); // agent ima svoj glas
   // Edge-ovi srpski glasovi („Никола“, „Софија“) čitaju samo ćirilicu — latinicu izgovaraju pogrešno
   const cyrillic = !!v && /^sr/i.test(v.lang) && !/latn/i.test(v.lang);
-  const [pitch, tune] = TUNE[agentId] ?? [1, 1];
+  // Kad svaki agent ima svoj glas, visina i brzina se ne diraju (zvuči prirodnije)
+  const [pitch, tune] = own ? [1, 1] : (TUNE[agentId] ?? [1, 1]);
   const rate = Math.min(1.6, tune * getVoiceSpeed());
   const langTag = v?.lang ?? (lang === "sr" ? "sr-RS" : "en-GB");
   for (const part of speechChunks(cyrillic ? latToCyr(text) : text)) {

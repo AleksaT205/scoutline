@@ -6,7 +6,7 @@ import { teamFetch } from "../lib/team";
 import { Badge, Card, Segmented, btnPrimary, btnSm, btnSmPrimary, field } from "../lib/ui";
 import { VoiceButton } from "../lib/voice";
 import { MeetingRoom } from "./MeetingRoom";
-import { VOICE_SPEEDS, getVoiceSpeed, setVoiceSpeed, speakAs, stopSpeaking } from "../lib/speech";
+import { VOICE_SPEEDS, availableVoiceStyles, getVoiceSpeed, getVoiceStyle, loadVoices, setVoiceSpeed, setVoiceStyle, speakAs, stopSpeaking, type VoiceStyle } from "../lib/speech";
 import { speechText } from "@radar/shared";
 
 /**
@@ -248,6 +248,11 @@ export function AgentsPage() {
   const [voice, setVoice] = useState(false);
   // Link sa Today stranice (#/agents?meeting=1) odmah otvara jutarnji sastanak
   const [speed, setSpeed] = useState(getVoiceSpeed);
+  // Stilovi glasa koje pregledač nudi (više od jednog samo u Edge-u)
+  const [style, setStyle] = useState<VoiceStyle>(getVoiceStyle);
+  const [styles, setStyles] = useState<VoiceStyle[]>(["classic"]);
+  const [testing, setTesting] = useState(false);
+  const testRun = useRef(0);
   const [standup, setStandup] = useState(() => getHashParam("meeting") === "1");
   useEffect(() => {
     if (getHashParam("meeting")) setHashParam("meeting", null);
@@ -264,6 +269,19 @@ export function AgentsPage() {
   useEffect(() => {
     void teamFetch<NonNullable<typeof data>>("/agents").then(setData);
   }, [n]);
+  useEffect(() => {
+    void loadVoices().then(() => setStyles(availableVoiceStyles(lang)));
+  }, [lang]);
+  const testVoice = async () => {
+    const my = ++testRun.current;
+    if (testing) return stopSpeaking(), setTesting(false);
+    setTesting(true);
+    const line = lang === "sr" ? ["Dobro jutro. Od juče imamo dvanaest novih potencijalnih klijenata, a najbolji je iz firme Hamburg Port Authority.", "Tri poruke čekaju tvoje odobrenje. Da li da ih pošaljem danas?"] : ["Good morning. Since yesterday we have twelve new leads, and the best one is from Hamburg Port Authority.", "Three messages are waiting for your approval. Shall I send them today?"];
+    await speakAs("scout", line[0]!, lang);
+    if (my !== testRun.current) return; // zaustavljeno
+    await speakAs("qualifier", line[1]!, lang);
+    if (my === testRun.current) setTesting(false);
+  };
   if (!data) return <Loader2 size={16} className="animate-spin text-muted" />;
   const active = data.agents.find((a) => a.id === open);
   return (
@@ -308,6 +326,19 @@ export function AgentsPage() {
             : "Not connected to Claude — add the Claude Code token in Settings → Integrations"}
         </Badge>
         {owner && <span className="ml-2 inline-flex flex-wrap align-middle"><VoiceSettings voice={data.voice} onSaved={() => setN((x) => x + 1)} /></span>}
+        {styles.length > 1 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+            <span className="text-[13px] text-muted">Voice</span>
+            <Segmented
+              value={styles.includes(style) ? style : "classic"}
+              onChange={(v) => (stopSpeaking(), setVoiceStyle(v), setStyle(v))}
+              options={styles.map((k) => [k, k === "classic" ? (lang === "sr" ? "Nikola & Sofija" : "Standard") : k === "multi" ? "Multilingual" : "Regional"] as const)}
+            />
+            <button className={btnSm} onClick={testVoice} title="Hear two agents with this voice">
+              {testing ? <Loader2 size={14} className="animate-spin" /> : <Volume2 size={14} />} {testing ? "Stop" : "Test"}
+            </button>
+          </div>
+        )}
       </Card>
 
       <div className={`grid gap-4 ${active ? "lg:grid-cols-[1fr_420px]" : ""}`}>
