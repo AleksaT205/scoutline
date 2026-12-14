@@ -18,7 +18,7 @@ describe("jutarnji sastanak", () => {
 
   it("engleski tekst iz brojeva", () => {
     const r = standupReports(facts, "en");
-    expect(r[0]!.text).toBe('Since yesterday we have 5 leads. The best one is Zühlke, "React Native app" with a score of 88. I found contacts for 2 leads.');
+    expect(r[0]!.text).toBe("Since yesterday we have 5 leads. The best one is from Zühlke, with a score of 88. I found contacts for 2 leads.");
     expect(r[0]!.links[0]!.href).toBe("#/?lead=l1");
     expect(r[1]!.needsYou).toMatch(/contacts/);
     expect(r[2]!.text).toMatch(/^2 messages are waiting for your approval\./);
@@ -68,8 +68,10 @@ describe("sastanak uživo", () => {
     expect(ssml).toContain("name='sr-Latn-RS-NicholasNeural'");
     expect(ssml).toContain("xml:lang='sr-Latn-RS'");
     expect(ssml).toContain("Imamo 5 lidova &amp; &lt;b&gt;jedan&lt;/b&gt; jak:");
-    expect(speechText("986 leadova sa ocenom 70+ još nema kontakt. Qualifier, ti nastavljaš.", "sr")).toBe("986 lidova sa ocenom 70 i više još nema kontakt. kvalifajer, ti nastavljaš.");
+    expect(speechText("986 leadova sa ocenom 70+ još nema kontakt. Qualifier, ti nastavljaš.", "sr")).toBe("986 lidova sa ocenom 70 i više još nema kontakt. Proverivaču, ti nastavljaš.");
+    expect(speechText("5 taskova kasni. Pogledaj Outreach i novi email za Project lead.", "sr")).toBe("5 zadataka kasni. Pogledaj porukama i novi imejl za vođa projekata.");
     expect(speechText("5 leads scoring 70+", "en")).toBe("5 leads scoring 70+");
+    expect(standupReports(facts, "sr")[0]!.text).toBe("Od juče imamo 5 leadova. Najbolji je iz firme Zühlke, sa ocenom 88. Za 2 leada sam našao kontakte.");
     expect(ssml).not.toContain("https://");
   });
 });

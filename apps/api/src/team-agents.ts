@@ -435,7 +435,7 @@ async function chat(db: Db, actor: Actor, agentId: AgentId, message: string, lan
     // Prethodni razgovor ide kao tekst u poruku (kratko i stabilno), pa nova poruka.
     const transcript = history.map((h) => `${h.role === "user" ? `${h.actor ?? "Team"}` : def.name.en}: ${h.content}`).join("\n\n");
     const prompt = meeting
-      ? `You are in the team's live morning meeting (spoken aloud). What was said so far:\n${meeting}\n\n${actor.name} now says to you:\n${message}\n\nAnswer out loud in 1-4 short spoken sentences, no lists, no markdown. Refer to what colleagues said when it helps. If you do something with a tool, say what you did.`
+      ? `You are in the team's live morning meeting (spoken aloud). What was said so far:\n${meeting}\n\n${actor.name} now says to you:\n${message}\n\nAnswer out loud in 1-4 short spoken sentences, no lists, no markdown. Refer to what colleagues said when it helps. If you do something with a tool, say what you did.${lang === "sr" ? " Your answer is read aloud by a Serbian voice that stumbles on English words: use only Serbian words (poruka, zadatak, rok, sastanak, potencijalni klijent, podsetnik), never English terms, and do not read out foreign-language titles — name the company instead." : " Your answer is read aloud by an English voice: avoid Serbian words and do not read out non-English titles — name the company instead."}`
       : transcript
         ? `Earlier conversation:\n${transcript}\n\nNew message from ${actor.name}:\n${message}`
         : message;

@@ -71,8 +71,8 @@ export function standupReports(f: StandupFacts, lang: "en" | "sr"): StandupRepor
     name: name("scout"),
     text: f.scout.newLeads
       ? L
-        ? `Od juče imamo ${lead(f.scout.newLeads)}.${top ? ` Najbolji je ${top.company ? `${top.company}, ` : ""}„${top.title}“ sa ocenom ${top.score}.` : ""}${f.scout.contactsFound ? ` Za ${lead(f.scout.contactsFound)} sam našao kontakte.` : ""}`
-        : `Since yesterday we have ${lead(f.scout.newLeads)}.${top ? ` The best one is ${top.company ? `${top.company}, ` : ""}"${top.title}" with a score of ${top.score}.` : ""}${f.scout.contactsFound ? ` I found contacts for ${lead(f.scout.contactsFound)}.` : ""}`
+        ? `Od juče imamo ${lead(f.scout.newLeads)}.${top ? ` Najbolji je ${top.company ? `iz firme ${top.company}, ` : ""}sa ocenom ${top.score}.` : ""}${f.scout.contactsFound ? ` Za ${lead(f.scout.contactsFound)} sam našao kontakte.` : ""}`
+        : `Since yesterday we have ${lead(f.scout.newLeads)}.${top ? ` The best one ${top.company ? `is from ${top.company}, with` : "has"} a score of ${top.score}.` : ""}${f.scout.contactsFound ? ` I found contacts for ${lead(f.scout.contactsFound)}.` : ""}`
       : L
         ? "Od juče nema novih leadova. Izvori rade, proveriću ponovo tokom dana."
         : "No new leads since yesterday. Sources are running; I'll check again during the day.",
@@ -111,8 +111,8 @@ export function standupReports(f: StandupFacts, lang: "en" | "sr"): StandupRepor
     name: name("inbox"),
     text: f.inbox.unhandled
       ? L
-        ? `Imamo ${n(f.inbox.unhandled, ["", ""], ["neobrađen odgovor", "neobrađena odgovora", "neobrađenih odgovora"], "sr")}${f.inbox.interested ? `, od toga ${f.inbox.interested} zainteresovan${f.inbox.interested === 1 ? "" : "ih"}` : ""}.${latest ? ` Poslednji je od ${latest.from}${latest.leadTitle ? ` za „${latest.leadTitle}“` : ""}.` : ""}`
-        : `We have ${n(f.inbox.unhandled, ["unhandled reply", "unhandled replies"], ["", "", ""], "en")}${f.inbox.interested ? `, ${f.inbox.interested} of them interested` : ""}.${latest ? ` The latest is from ${latest.from}${latest.leadTitle ? ` about "${latest.leadTitle}"` : ""}.` : ""}`
+        ? `Imamo ${n(f.inbox.unhandled, ["", ""], ["neobrađen odgovor", "neobrađena odgovora", "neobrađenih odgovora"], "sr")}${f.inbox.interested ? `, od toga ${f.inbox.interested} zainteresovan${f.inbox.interested === 1 ? "" : "ih"}` : ""}.${latest ? " Pogledaj ga u transkriptu ili u odgovorima." : ""}`
+        : `We have ${n(f.inbox.unhandled, ["unhandled reply", "unhandled replies"], ["", "", ""], "en")}${f.inbox.interested ? `, ${f.inbox.interested} of them interested` : ""}.${latest ? " You can read it in the transcript or under Replies." : ""}`
       : L
         ? "Nema novih odgovora."
         : "No new replies.",
@@ -194,9 +194,16 @@ const xml = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&g
 
 /** Engleske reči koje se u srpskoj rečenici izgovaraju „po naški“ (glas ih inače čita slovo po slovo ili pogrešno). */
 const SR_SAY: Array<[RegExp, string]> = [
-  [/\bproject lead\b/gi, "prodžekt lid"], [/\bscout\b/gi, "skaut"], [/\bqualifier\b/gi, "kvalifajer"], [/\bwriter\b/gi, "rajter"], [/\binbox\b/gi, "inboks"],
-  [/\bmeetings\b/gi, "mitings"], [/\boutreach(-u|-a)?\b/gi, "autrič$1"], [/\bpipeline(-u|-a)?\b/gi, "pajplajn$1"], [/\bfollow[- ]?up\b/gi, "folou ap"],
-  [/\blead(a|u|ova|ove|ovi|ovima|om)?\b/gi, "lid$1"], [/\btask(a|u|ova|ove|ovi|ovima|om)?\b/gi, "task$1"], [/\bemail\b/gi, "imejl"], [/\bclaude code\b/gi, "klod kod"],
+  // imena agenata: obraćanje („Qualifier, …“) pa običan oblik
+  [/\bproject lead,/gi, "Vođo projekata,"], [/\bscout,/gi, "Tragaču,"], [/\bqualifier,/gi, "Proverivaču,"], [/\bwriter,/gi, "Pišče,"], [/\binbox,/gi, "Prijemni,"], [/\bmeetings,/gi, "Sastanci,"],
+  [/\bproject lead\b/gi, "vođa projekata"], [/\bscout\b/gi, "tragač"], [/\bqualifier\b/gi, "proverivač"], [/\bwriter\b/gi, "pisac"], [/\binbox\b/gi, "prijemni"], [/\bmeetings\b/gi, "sastanci"],
+  // delovi aplikacije i česti poslovni izrazi
+  [/\boutreach(-u|-a)?\b/gi, "porukama"], [/\bpipeline(-u|-a)?\b/gi, "prodajnom toku"], [/\bfollow[- ]?ups?\b/gi, "podsetnik"], [/\bclaude code\b/gi, "klod kod"],
+  [/\btaskova\b/gi, "zadataka"], [/\btaskovi\b/gi, "zadaci"], [/\btaska\b/gi, "zadatka"], [/\btask\b/gi, "zadatak"],
+  [/\blead(a|u|ova|ove|ovi|ovima|om)?\b/gi, "lid$1"], [/\be-?mail(a|u|ova|ovi|om)?\b/gi, "imejl$1"], [/\bdeadline\b/gi, "rok"], [/\bmeeting\b/gi, "sastanak"], [/\bdraft\b/gi, "nacrt"],
+  [/\bfeedback\b/gi, "povratna informacija"], [/\bupdate\b/gi, "novost"], [/\bscore\b/gi, "ocena"], [/\bbudget\b/gi, "budžet"], [/\bteam\b/gi, "tim"], [/\bcall\b/gi, "poziv"],
+  [/\bsoftware\b/gi, "softver"], [/\bdeveloper(a|i|e)?\b/gi, "programer$1"], [/\bstartup\b/gi, "startap"], [/\bonline\b/gi, "onlajn"], [/\bremote\b/gi, "na daljinu"], [/\bweb\b/gi, "veb"],
+  [/\bapp\b/gi, "aplikacija"], [/\bok\b/gi, "okej"], [/\bAI\b/g, "veštačka inteligencija"], [/\bIT\b/g, "aj ti"], [/\bAPI\b/g, "a pe i"], [/\bCRM\b/g, "ce er em"], [/\bB2B\b/g, "be tu be"],
   [/(\d+)\s*\+/g, "$1 i više"], [/(\d+)\s*%/g, "$1 posto"], [/€\s?(\d[\d.,]*)\s?k\b/gi, "$1 hiljada evra"], [/€\s?(\d[\d.,]*)/g, "$1 evra"], [/[„“”"]/g, ""],
 ];
 
