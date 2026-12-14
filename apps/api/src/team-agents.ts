@@ -3,21 +3,21 @@ import { tmpdir } from "node:os";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
-import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { setLeadSaved } from "./saved.js";
 import { getTalent, listTalent, talentForLead, toTalent } from "./talent.js";
 import { talentCvs } from "@radar/db";
 import {
-  contactMarks, contactSearches, issues, leadEvents, leads, meetings, outreachMessages, outreachReplies, projects, rawItems, standups, teamAgentMessages, teamAgents, type Db,
+  contactMarks, contactSearches, issues, leadEvents, leads, meetings, outreachMessages, outreachReplies, projects, rawItems, sources, standups, teamAgentMessages, teamAgents, type Db,
 } from "@radar/db";
-import { TEAM_AGENTS, TEAM_AGENT_IDS, agentSsml, handoffLine, routeMeetingMessage, speechText, teamAgentDef, standupReports, type AgentId, type StandupFacts } from "@radar/shared";
+import { INDUSTRIES, SERVICE_CATEGORIES, rankLeadsNow, TEAM_AGENTS, TEAM_AGENT_IDS, agentSsml, handoffLine, routeMeetingMessage, speechText, teamAgentDef, standupReports, type AgentId, type StandupFacts } from "@radar/shared";
 import { cleanDomain, leadDomain, looksLikeDomain } from "@radar/contacts";
 import { consentWarning, isOptedOut, optOutSet } from "@radar/outreach";
 import { callFree } from "./assistant.js";
 import { claudeCodeTokenFor, decryptSecret, encryptSecret, settings, type Secret } from "@radar/db";
 import { createHash } from "node:crypto";
 import { loadOrganization } from "./workspace.js";
-import { campaignBriefs, campaignRulesFor, campaignWhere } from "./campaigns.js";
+import { campaignBriefs, campaignRulesFor, campaignWhere, leadsInActiveCampaigns } from "./campaigns.js";
 
 /**
  * Faza 20 — tim agenata. Svaki agent ima ulogu, svoje alate nad bazom Scoutline-a, dodatna pravila tima i dnevni budžet
@@ -38,13 +38,15 @@ export async function standupFacts(db: Db, now = new Date()): Promise<StandupFac
   const since = new Date(now.getTime() - DAY);
   const count = async (q: Promise<Array<{ n: number }>>) => (await q)[0]?.n ?? 0;
   const c = sql<number>`count(*)::int`;
-  const top = await db
-    .select({ id: leads.id, title: rawItems.title, company: rawItems.companyName, score: leads.score })
+  // Najbolji od novih: isto rangiranje kao Scout-ov alat (svežina, rok, budžet), bez oglasa za posao i isteklih rokova
+  const fresh = await db
+    .select({ id: leads.id, title: rawItems.title, company: rawItems.companyName, score: leads.score, type: leads.leadType, status: leads.status, budgetEur: leads.budgetEur, postedAt: rawItems.postedAt, createdAt: leads.createdAt, deadline: rawItems.deadline, remoteOk: leads.remoteOk })
     .from(leads)
     .innerJoin(rawItems, eq(leads.rawItemId, rawItems.id))
-    .where(and(gte(leads.createdAt, since), ne(leads.status, "hidden"), isNull(leads.duplicateOf)))
+    .where(and(gte(leads.createdAt, since), ne(leads.status, "hidden"), isNull(leads.duplicateOf), ne(leads.leadType, "hiring_signal")))
     .orderBy(desc(leads.score))
-    .limit(3);
+    .limit(60);
+  const top = rankLeadsNow(fresh.map((r) => ({ ...r, score: r.score ?? 0 })), { now: now.getTime(), limit: 3, perCompany: 1 }).map(({ lead }) => ({ id: lead.id, title: lead.title, company: lead.company, score: lead.score }));
   const withContacts = db.select({ id: contactSearches.leadId }).from(contactSearches).where(isNotNull(contactSearches.leadId));
   const latestReply = await db
     .select({ from: outreachReplies.fromEmail, cls: outreachReplies.class, leadTitle: rawItems.title })
@@ -102,57 +104,156 @@ const str = (v: unknown, max = 500) => (typeof v === "string" ? v.trim().slice(0
 
 const leadRow = (db: Db) =>
   db
-    .select({ id: leads.id, title: rawItems.title, company: rawItems.companyName, score: leads.score, status: leads.status, country: leads.country, type: leads.leadType, budgetEur: leads.budgetEur, url: rawItems.url, followUpAt: leads.followUpAt, createdAt: leads.createdAt })
+    .select({
+      id: leads.id,
+      title: rawItems.title,
+      company: rawItems.companyName,
+      score: leads.score,
+      status: leads.status,
+      country: leads.country,
+      type: leads.leadType,
+      category: leads.category,
+      budgetEur: leads.budgetEur,
+      remoteOk: leads.remoteOk,
+      source: sources.name,
+      url: rawItems.url,
+      postedAt: rawItems.postedAt,
+      deadline: rawItems.deadline,
+      followUpAt: leads.followUpAt,
+      createdAt: leads.createdAt,
+      fit: leads.why,
+      excerpt: sql<string>`left(regexp_replace(${rawItems.body}, '\\s+', ' ', 'g'), 280)`,
+    })
     .from(leads)
-    .innerJoin(rawItems, eq(leads.rawItemId, rawItems.id));
+    .innerJoin(rawItems, eq(leads.rawItemId, rawItems.id))
+    .innerJoin(sources, eq(rawItems.sourceId, sources.id));
+
+/** Zajednički filteri pretrage leadova (search_leads i best_leads). */
+type LeadFilterResult = { where: SQL[]; note: string[] } | { error: string };
+async function leadFilters(db: Db, i: Record<string, unknown>): Promise<LeadFilterResult> {
+  const where: SQL[] = [ne(leads.status, "hidden"), isNull(leads.duplicateOf)];
+  const note: string[] = [];
+  const campaign = str(i.campaign, 120);
+  if (campaign) {
+    const rules = await campaignRulesFor(db, campaign);
+    if (!rules) return { error: `No campaign named “${campaign}”.` };
+    where.push(...campaignWhere(rules));
+    note.push(`campaign ${campaign}`);
+  }
+  const q = str(i.query, 100);
+  if (q) {
+    where.push(or(ilike(rawItems.title, `%${q}%`), ilike(rawItems.companyName, `%${q}%`), ilike(rawItems.body, `%${q}%`))!);
+    note.push(`“${q}”`);
+  }
+  const countries = Array.isArray(i.countries) ? i.countries.filter((x): x is string => typeof x === "string" && /^[a-z]{2}$/i.test(x)).map((x) => x.toUpperCase()) : [];
+  if (countries.length) {
+    where.push(inArray(leads.country, countries));
+    note.push(countries.join(", "));
+  }
+  const types = (Array.isArray(i.types) ? i.types : typeof i.type === "string" ? [i.type] : []).filter((t): t is "tender" => ["tender", "project", "intent", "hiring_signal"].includes(String(t)));
+  if (types.length) {
+    where.push(inArray(leads.leadType, types));
+    note.push(types.join("/"));
+  }
+  if (typeof i.category === "string" && (SERVICE_CATEGORIES as readonly string[]).includes(i.category)) where.push(eq(leads.category, i.category as "mobile"));
+  if (typeof i.industry === "string" && (INDUSTRIES as readonly string[]).includes(i.industry)) where.push(eq(leads.industry, i.industry as "saas"));
+  const source = str(i.source, 80);
+  if (source) where.push(ilike(sources.name, `%${source}%`));
+  if (typeof i.minScore === "number") where.push(gte(leads.score, i.minScore));
+  if (typeof i.minBudget === "number" && i.minBudget > 0) {
+    where.push(gte(leads.budgetEur, Math.round(i.minBudget)));
+    note.push(`budget €${Math.round(i.minBudget)}+`);
+  }
+  if (typeof i.maxBudget === "number" && i.maxBudget > 0) {
+    where.push(and(gte(leads.budgetEur, 1), lte(leads.budgetEur, Math.round(i.maxBudget)))!);
+    note.push(`budget up to €${Math.round(i.maxBudget)}`);
+  }
+  if (i.remoteOnly === true) where.push(eq(leads.remoteOk, true));
+  if (typeof i.days === "number") where.push(gte(leads.createdAt, new Date(Date.now() - Math.min(365, i.days) * DAY)));
+  if (typeof i.postedDays === "number") {
+    where.push(postedSince(Math.min(365, i.postedDays)));
+    note.push(`last ${i.postedDays} days`);
+  }
+  if (i.saved === true) where.push(isNotNull(leads.savedAt));
+  const personId = str(i.forPerson, 40);
+  if (personId) {
+    const p = UUID.test(personId) ? await getTalent(db, personId) : null;
+    if (!p) return { error: "Person not found in Talent" };
+    const skills = (p.skills ?? []).slice(0, 8);
+    if (skills.length) where.push(or(...skills.flatMap((s) => [ilike(rawItems.title, `%${s}%`), ilike(rawItems.body, `%${s}%`)]))!);
+    note.push(`for ${p.name}`);
+  }
+  return { where, note };
+}
+const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+/** Oglas objavljen (ili, bez datuma objave, viđen) u poslednjih N dana. Datum ide kao tekst: izraz nema tip kolone. */
+const postedSince = (days: number) => sql`coalesce(${rawItems.postedAt}, ${leads.createdAt}) >= ${new Date(Date.now() - days * DAY).toISOString()}::timestamptz`;
 
 const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
+  best_leads: {
+    def: {
+      name: "best_leads",
+      description:
+        "The best opportunities RIGHT NOW, already ranked: lead score plus freshness, open deadline, stated budget, contact found, active campaign; expired deadlines and leads already in progress are left out; at most two per company. Use this whenever someone asks for the best, top, newest or most worthwhile leads. All filters are optional. Each lead comes with the reasons for its place.",
+      input_schema: { type: "object", properties: {}, additionalProperties: true },
+    },
+    run: async ({ db }, i) => {
+      const f = await leadFilters(db, i);
+      if ("error" in f) return { result: { error: f.error }, summary: f.error };
+      const limit = Math.max(1, Math.min(15, typeof i.limit === "number" ? Math.round(i.limit) : 5));
+      const where = [...f.where, gte(leads.score, typeof i.minScore === "number" ? i.minScore : 45), or(isNull(rawItems.deadline), gte(rawItems.deadline, new Date()))!];
+      if (i.includeInProgress !== true) where.push(eq(leads.status, "new"));
+      else where.push(inArray(leads.status, ["new", "contacted", "replied", "meeting"]));
+      if (!Array.isArray(i.types) && typeof i.type !== "string") where.push(ne(leads.leadType, "hiring_signal")); // oglasi za posao samo kad se traže
+      if (typeof i.postedDays !== "number" && typeof i.days !== "number") where.push(postedSince(60));
+      // Širi izbor kandidata (i najbolje ocenjeni i najnoviji), pa rangiranje
+      const [byScore, byDate] = await Promise.all([
+        leadRow(db).where(and(...where)).orderBy(desc(leads.score)).limit(150),
+        leadRow(db).where(and(...where)).orderBy(sql`coalesce(${rawItems.postedAt}, ${leads.createdAt}) desc`).limit(150),
+      ]);
+      const pool = [...new Map([...byScore, ...byDate].map((r) => [r.id, r])).values()];
+      const ids = pool.map((r) => r.id);
+      const [withContacts, inCampaign] = await Promise.all([
+        ids.length ? db.select({ id: contactSearches.leadId }).from(contactSearches).where(and(inArray(contactSearches.leadId, ids), eq(contactSearches.status, "done"), sql`${contactSearches.total} > 0`)) : Promise.resolve([]),
+        leadsInActiveCampaigns(db, ids),
+      ]);
+      const contacts = new Set(withContacts.map((x) => x.id));
+      const ranked = rankLeadsNow(
+        pool.map((r) => ({ ...r, score: r.score ?? 0, hasContacts: contacts.has(r.id), inCampaign: inCampaign.has(r.id) })),
+        { limit },
+      );
+      const out = ranked.map(({ lead: l, rank }, k) => ({ place: k + 1, id: l.id, title: l.title, company: l.company, country: l.country, type: l.type, score: l.score, budgetEur: l.budgetEur, posted: iso(l.postedAt ?? l.createdAt), deadline: iso(l.deadline), source: l.source, url: l.url, whyNow: rank.reasons, whyItFits: (l.fit ?? []).slice(0, 2), about: l.excerpt }));
+      return { result: { considered: pool.length, leads: out }, summary: out.length ? `Ranked the best leads now${f.note.length ? ` (${f.note.join(", ")})` : ""} — top: ${out[0]!.company ?? out[0]!.title.slice(0, 40)}` : `No open leads match${f.note.length ? ` (${f.note.join(", ")})` : ""}` };
+    },
+  },
   search_leads: {
     def: {
       name: "search_leads",
-      description: "Search Scoutline leads. Filter by text (company or title), minimum score, status and age. Filter by country codes and lead type too. Returns up to 15 leads with id, title, company, score, status, country, type and budget, best score first.",
-      input_schema: {
-        type: "object",
-        properties: {
-          query: { type: "string", description: "Words in the company name or title" },
-          minScore: { type: "integer", description: "0-100" },
-          status: { type: "string", enum: ["new", "contacted", "replied", "meeting", "won", "lost"] },
-          days: { type: "integer", description: "Only leads added in the last N days" },
-          countries: { type: "array", items: { type: "string" }, description: "ISO country codes, e.g. [\"CH\",\"DE\"]" },
-          type: { type: "string", enum: ["tender", "project", "intent", "hiring_signal"] },
-          campaign: { type: "string", description: "Name of a campaign: only leads that fit its rules" },
-          saved: { type: "boolean", description: "Only leads on the team's Saved list" },
-          forPerson: { type: "string", description: "Talent person id: only leads that mention their skills" },
-        },
-        additionalProperties: false,
-      },
+      description:
+        "Search and filter all Scoutline leads. Filters: text, countries, types, category, industry, source, score, budget, remote, age, status, campaign, saved, one Talent person. Sort by score, newest, budget or deadline. Leads with a passed deadline are left out unless includeExpired is set. Returns up to 20 leads with score, budget, posted date, deadline and source.",
+      input_schema: { type: "object", properties: {}, additionalProperties: true },
     },
     run: async ({ db }, i) => {
-      const where = [ne(leads.status, "hidden"), isNull(leads.duplicateOf)];
-      const campaign = str(i.campaign, 120);
-      if (campaign) {
-        const rules = await campaignRulesFor(db, campaign);
-        if (!rules) return { result: { error: `No campaign named “${campaign}”.` }, summary: "Campaign not found" };
-        where.push(...campaignWhere(rules));
-      }
-      const q = str(i.query, 100);
-      if (q) where.push(or(ilike(rawItems.title, `%${q}%`), ilike(rawItems.companyName, `%${q}%`))!);
-      if (typeof i.minScore === "number") where.push(gte(leads.score, i.minScore));
-      if (typeof i.status === "string") where.push(eq(leads.status, i.status as "new"));
-      if (typeof i.days === "number") where.push(gte(leads.createdAt, new Date(Date.now() - Math.min(365, i.days) * DAY)));
-      const countries = Array.isArray(i.countries) ? i.countries.filter((x): x is string => typeof x === "string" && /^[a-z]{2}$/i.test(x)).map((x) => x.toUpperCase()) : [];
-      if (countries.length) where.push(inArray(leads.country, countries));
-      if (typeof i.type === "string") where.push(eq(leads.leadType, i.type as "tender"));
-      if (i.saved === true) where.push(isNotNull(leads.savedAt));
-      const personId = str(i.forPerson, 40);
-      if (personId) {
-        const p = UUID.test(personId) ? await getTalent(db, personId) : null;
-        if (!p) return { result: { error: "Person not found in Talent" }, summary: "Person not found" };
-        const skills = (p.skills ?? []).slice(0, 8);
-        if (skills.length) where.push(or(...skills.flatMap((s) => [ilike(rawItems.title, `%${s}%`), ilike(rawItems.body, `%${s}%`)]))!);
-      }
-      const rows = await leadRow(db).where(and(...where)).orderBy(desc(leads.score)).limit(15);
-      return { result: rows, summary: `Searched leads${q ? ` for “${q}”` : ""}${countries.length ? ` in ${countries.join(", ")}` : ""} — ${rows.length} found` };
+      const f = await leadFilters(db, i);
+      if ("error" in f) return { result: { error: f.error }, summary: f.error };
+      const where = [...f.where];
+      if (typeof i.status === "string") where.push(i.status === "open" ? inArray(leads.status, ["new", "contacted", "replied", "meeting"]) : eq(leads.status, i.status as "new"));
+      if (i.includeExpired !== true) where.push(or(isNull(rawItems.deadline), gte(rawItems.deadline, new Date()))!);
+      const order =
+        i.sort === "newest"
+          ? [sql`coalesce(${rawItems.postedAt}, ${leads.createdAt}) desc`]
+          : i.sort === "budget"
+            ? [sql`${leads.budgetEur} desc nulls last`, desc(leads.score)]
+            : i.sort === "deadline"
+              ? [sql`${rawItems.deadline} asc nulls last`, desc(leads.score)]
+              : [desc(leads.score), sql`coalesce(${rawItems.postedAt}, ${leads.createdAt}) desc`];
+      const limit = Math.max(1, Math.min(20, typeof i.limit === "number" ? Math.round(i.limit) : 15));
+      const [rows, [total]] = await Promise.all([
+        leadRow(db).where(and(...where)).orderBy(...order).limit(limit),
+        db.select({ n: sql<number>`count(*)::int` }).from(leads).innerJoin(rawItems, eq(leads.rawItemId, rawItems.id)).innerJoin(sources, eq(rawItems.sourceId, sources.id)).where(and(...where)),
+      ]);
+      const out = rows.map((r) => ({ id: r.id, title: r.title, company: r.company, country: r.country, type: r.type, category: r.category, score: r.score, status: r.status, budgetEur: r.budgetEur, remoteOk: r.remoteOk, posted: iso(r.postedAt ?? r.createdAt), deadline: iso(r.deadline), source: r.source, url: r.url }));
+      return { result: { total: total?.n ?? out.length, shown: out.length, leads: out }, summary: `Searched leads${f.note.length ? ` (${f.note.join(", ")})` : ""} — ${total?.n ?? out.length} match` };
     },
   },
   get_lead: {
@@ -444,18 +545,27 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
 
 /** Ulazi alata za Agent SDK (zod). */
 const leadId = z.string().describe("Lead id (uuid) from search_leads or a link");
+/** Filteri koje dele search_leads i best_leads. */
+const LEAD_FILTERS = {
+  query: z.string().optional().describe("Words in the title, company or description"),
+  countries: z.array(z.string()).optional().describe("ISO country codes, e.g. CH, DE, AT, RS"),
+  types: z.array(z.enum(["tender", "project", "intent", "hiring_signal"])).optional().describe("tender = public procurement, project = freelance/contract job, intent = funding news, hiring_signal = job ad"),
+  category: z.enum(SERVICE_CATEGORIES).optional().describe("Kind of work"),
+  industry: z.enum(INDUSTRIES).optional(),
+  source: z.string().optional().describe("Source name, e.g. Freelancer, Codeur, TED, simap"),
+  minScore: z.number().int().min(0).max(100).optional(),
+  minBudget: z.number().int().min(1).optional().describe("EUR; only leads that state a budget"),
+  maxBudget: z.number().int().min(1).optional().describe("EUR; for small jobs"),
+  remoteOnly: z.boolean().optional(),
+  postedDays: z.number().int().min(1).max(365).optional().describe("Posted in the last N days"),
+  days: z.number().int().min(1).max(365).optional().describe("Added to Scoutline in the last N days"),
+  campaign: z.string().optional().describe("Name of a campaign: only leads that fit its rules"),
+  saved: z.boolean().optional().describe("Only leads on the team's Saved list"),
+  forPerson: z.string().optional().describe("Talent person id: only leads that mention their skills"),
+};
 const ZOD: Record<string, Record<string, z.ZodType>> = {
-  search_leads: {
-    query: z.string().optional().describe("Words in the company name or title"),
-    minScore: z.number().int().min(0).max(100).optional(),
-    status: z.enum(["new", "contacted", "replied", "meeting", "won", "lost"]).optional(),
-    days: z.number().int().min(1).max(365).optional().describe("Only leads added in the last N days"),
-    countries: z.array(z.string()).optional().describe("ISO country codes, e.g. CH, DE, AT, RS"),
-    type: z.enum(["tender", "project", "intent", "hiring_signal"]).optional(),
-    campaign: z.string().optional().describe("Name of a campaign: only leads that fit its rules"),
-    saved: z.boolean().optional().describe("Only leads on the team's Saved list"),
-    forPerson: z.string().optional().describe("Talent person id: only leads that mention their skills"),
-  },
+  search_leads: { ...LEAD_FILTERS, status: z.enum(["open", "new", "contacted", "replied", "meeting", "won", "lost"]).optional().describe("open = not won/lost"), sort: z.enum(["score", "newest", "budget", "deadline"]).optional(), includeExpired: z.boolean().optional().describe("Also leads whose deadline has passed"), limit: z.number().int().min(1).max(20).optional() },
+  best_leads: { ...LEAD_FILTERS, limit: z.number().int().min(1).max(15).optional().describe("How many, default 5"), includeInProgress: z.boolean().optional().describe("Also leads already contacted (default: only new)") },
   get_lead: { leadId },
   find_contacts: { leadId },
   add_lead_note: { leadId, text: z.string() },
@@ -489,6 +599,7 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
   return [
     `You are ${def.name.en}, one of the AI teammates at ${org.name || "a small software agency"}${org.website ? ` (${org.website})` : ""} that builds web and mobile apps for clients, mostly in Germany, Switzerland, Austria and Serbia.`,
     `Your job: ${def.role.en}.`,
+    PLAYBOOK[agentId] ?? "",
     "You work inside Scoutline, the agency's lead and project system, through the tools you have. Look things up with the tools before answering; never invent leads, numbers, contacts or replies.",
     "Talent is the list of people the agency finds work for: recommend who fits a lead (match_talent), and narrow lead searches to one person with search_leads forPerson. When you tailor a CV, keep every fact from the real CV — never invent experience.",
     "You may only take internal actions (notes, reminders, contact searches, saving a lead to the Saved list, saving a tailored CV, hiding a clearly unfit new lead with a reason, email drafts). Nothing goes to a client without a person approving it in Outreach — say so when you draft something.",
@@ -500,6 +611,21 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
     .filter(Boolean)
     .join("\n");
 }
+
+/** Kako agent radi svoj posao (pored opisa uloge). */
+const PLAYBOOK: Partial<Record<AgentId, string>> = {
+  scout: [
+    "How you find leads:",
+    "- For 'best', 'top', 'newest', 'what should we go after' questions call best_leads first. It already ranks by score, freshness, open deadline, budget, contacts and campaigns, and leaves out expired and already-contacted leads. Pass every filter the person mentioned (countries, types, budget, source, days, category, campaign, person).",
+    "- For lists, counts and specific lookups use search_leads with filters and sort; say the total it reports, not only how many you show.",
+    "- If a filter returns nothing, say so and widen one filter at a time (more days, lower score, neighbouring countries), telling the person what you changed.",
+    "- best_leads already returns what you need to answer (why now, why it fits, a short description): answer from it. Open get_lead only when the person asks for more about one specific lead.",
+    "- For each lead you recommend give: company or title, country, score, budget if stated, deadline if any, and the one reason it is worth it now. Never recommend a lead whose deadline has passed.",
+    "- 'Small jobs' or 'quick wins' means maxBudget around 3000 and types project; 'tenders' means types tender; 'Switzerland/Germany/Austria' are CH, DE, AT.",
+    "- If the best lead has no contact yet, offer to run find_contacts; if someone in Talent fits, say who (match_talent).",
+  ].join("\n"),
+  qualifier: "Use best_leads to see what is worth checking now, and search_leads with filters and sort for the rest; leads with a passed deadline are not worth anyone's time.",
+};
 
 type Action = { tool: string; input: unknown; ok: boolean; summary: string };
 

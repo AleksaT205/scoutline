@@ -45,6 +45,22 @@ export async function campaignBriefs(db: Db): Promise<string[]> {
   return rows.map((c) => `${campaignBrief({ name: c.name, offer: c.offer, rules: normalizeRules(c.rules) })}${c.notes ? ` Rules: ${c.notes.replace(/\s+/g, " ").slice(0, 300)}` : ""}`);
 }
 
+/** Koji od datih leadova odgovaraju nekoj aktivnoj kampanji (za rangiranje „najbolje sada“). */
+export async function leadsInActiveCampaigns(db: Db, ids: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (!ids.length) return out;
+  const rows = await db.select().from(campaigns).where(eq(campaigns.status, "active")).limit(8);
+  for (const c of rows) {
+    const hit = await db
+      .select({ id: leads.id })
+      .from(leads)
+      .innerJoin(rawItems, eq(leads.rawItemId, rawItems.id))
+      .where(and(inArray(leads.id, ids), ...campaignWhere(normalizeRules(c.rules))));
+    hit.forEach((h) => out.add(h.id));
+  }
+  return out;
+}
+
 /** Pravila kampanje po imenu ili id-ju (za alat agenata). */
 export async function campaignRulesFor(db: Db, nameOrId: string): Promise<CampaignRules | null> {
   const rows = await db.select().from(campaigns).limit(50);

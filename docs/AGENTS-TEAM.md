@@ -6,12 +6,16 @@
 
 | Agent | Posao | Alati (samo nad bazom Scoutline-a) |
 |---|---|---|
-| **Tragač** (Scout) | traži nove leadove i njihove kontakte | search_leads, get_lead, find_contacts, add_lead_note, save_lead, list_talent, match_talent |
-| **Proverivač** (Qualifier) | proverava leadove, odbacuje slabe uz razlog | search_leads, get_lead, add_lead_note, hide_lead, set_follow_up, save_lead, list_talent, match_talent |
-| **Pisac** (Writer) | piše prve poruke za odobrenje | search_leads, get_lead, draft_outreach, list_outreach_queue, save_lead, list_talent, get_talent, match_talent, save_tailored_cv |
+| **Tragač** (Scout) | traži nove leadove i njihove kontakte | best_leads, search_leads, get_lead, find_contacts, add_lead_note, save_lead, list_talent, match_talent |
+| **Proverivač** (Qualifier) | proverava leadove, odbacuje slabe uz razlog | best_leads, search_leads, get_lead, add_lead_note, hide_lead, set_follow_up, save_lead, list_talent, match_talent |
+| **Pisac** (Writer) | piše prve poruke za odobrenje | best_leads, search_leads, get_lead, draft_outreach, list_outreach_queue, save_lead, list_talent, get_talent, match_talent, save_tailored_cv |
 | **Prijemni** (Inbox) | čita odgovore, predlaže sledeći korak | list_replies, get_lead, set_follow_up, add_lead_note, save_lead |
 | **Sastanci** (Meetings) | prati zaključke sa sastanaka i podsetnike | list_meetings, get_lead, set_follow_up, add_lead_note, save_lead |
 | **Vođa projekata** (Project lead) | prati projekte, rokove i zakasnele taskove | list_projects, list_overdue_tasks |
+
+**Najbolji leadovi sada (`best_leads`):** rang lista za pitanja „šta je najbolje / najnovije / šta da jurimo“. Osnova je ocena leada, a na nju idu: svežina oglasa, otvoren rok (prošao rok se izbacuje, rok ispod 3 dana spušta), naveden budžet, nađen kontakt i aktivna kampanja. Ne nudi leadove koji su već u obradi ni oglase za posao (osim kad se traže), i najviše dva po firmi. Uz svaki lead vraća razloge. Logika je u `packages/shared/src/lead-rank.ts` (testirana), a isti rang bira „najbolji lead“ na jutarnjem sastanku.
+
+**Pretraga (`search_leads`):** tekst, države, tipovi, vrsta posla, industrija, izvor, ocena, budžet (od / do), remote, starost oglasa, status, kampanja, Saved, čovek iz Talenta; redosled po oceni, datumu, budžetu ili roku. Vraća i ukupan broj. Prošli rokovi se izostavljaju osim uz `includeExpired`.
 
 **Saved:** `save_lead` stavlja lead na stranicu Saved, sa razlogom i imenom agenta. Tako na jutarnjem sastanku možeš da kažeš „sačuvaj taj lead“. Ljudi čuvaju dugmetom Save (zastavica) u tabeli, na kartici i u detalju leada (`PUT/DELETE /leads/:id/save`). `search_leads` sa `saved: true` vraća samo sačuvane.
 
