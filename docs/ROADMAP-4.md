@@ -57,11 +57,11 @@ Ideja vlasnika (14. 12. 2026.): agenti kao zaposleni. Svaki ima svoj posao, a uj
   Scoutline-a, model); troškovi kroz AI Router (po agentu i po kampanji). Dizajn stranice „Team“: kartica po agentu
   (stanje, poslednji posao, šta čeka), sastanak preko celog ekrana.
 
-## Faza 21 — Učenje i više projekata
+## Faza 21 ✅ — Kampanje i učenje iz ishoda
 
-- **Kampanje**: svaka niša ima svoju ponudu, izvore, pravila ocene i sanduče; ista infrastruktura.
-- Ishodi (dobijen/izgubljen, marža po projektu) → predlozi izmena ocenjivanja, kao „učenje“ AI Router-a.
-- Tri broja na Overview-u: pozitivni odgovori, zakazani sastanci, zatvoreni poslovi — po kampanji.
+Kampanja = niša sa ponudom i pravilima poklapanja; levak uživo, najbolji sledeći leadovi, tri broja na vrhu, agenti
+rade po kampanjama, „What works“ iz ishoda. Detalji: [CAMPAIGNS.md](CAMPAIGNS.md).
+Ostaje: marža u uvidima, sanduče po kampanji, ponuda kampanje u „Write with AI“.
 
 ## Redosled
 

@@ -14,6 +14,7 @@ import { callFree } from "./assistant.js";
 import { claudeCodeTokenFor, decryptSecret, encryptSecret, settings, type Secret } from "@radar/db";
 import { createHash } from "node:crypto";
 import { loadOrganization } from "./workspace.js";
+import { campaignBriefs, campaignRulesFor, campaignWhere } from "./campaigns.js";
 
 /**
  * Faza 20 — tim agenata. Svaki agent ima ulogu, svoje alate nad bazom Scoutline-a, dodatna pravila tima i dnevni budžet
@@ -116,12 +117,19 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
           days: { type: "integer", description: "Only leads added in the last N days" },
           countries: { type: "array", items: { type: "string" }, description: "ISO country codes, e.g. [\"CH\",\"DE\"]" },
           type: { type: "string", enum: ["tender", "project", "intent", "hiring_signal"] },
+          campaign: { type: "string", description: "Name of a campaign: only leads that fit its rules" },
         },
         additionalProperties: false,
       },
     },
     run: async ({ db }, i) => {
       const where = [ne(leads.status, "hidden"), isNull(leads.duplicateOf)];
+      const campaign = str(i.campaign, 120);
+      if (campaign) {
+        const rules = await campaignRulesFor(db, campaign);
+        if (!rules) return { result: { error: `No campaign named “${campaign}”.` }, summary: "Campaign not found" };
+        where.push(...campaignWhere(rules));
+      }
       const q = str(i.query, 100);
       if (q) where.push(or(ilike(rawItems.title, `%${q}%`), ilike(rawItems.companyName, `%${q}%`))!);
       if (typeof i.minScore === "number") where.push(gte(leads.score, i.minScore));
@@ -356,6 +364,7 @@ const ZOD: Record<string, Record<string, z.ZodType>> = {
     days: z.number().int().min(1).max(365).optional().describe("Only leads added in the last N days"),
     countries: z.array(z.string()).optional().describe("ISO country codes, e.g. CH, DE, AT, RS"),
     type: z.enum(["tender", "project", "intent", "hiring_signal"]).optional(),
+    campaign: z.string().optional().describe("Name of a campaign: only leads that fit its rules"),
   },
   get_lead: { leadId },
   find_contacts: { leadId },
@@ -381,6 +390,7 @@ const ZOD: Record<string, Record<string, z.ZodType>> = {
 async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang: "en" | "sr"): Promise<string> {
   const def = teamAgentDef(agentId)!;
   const org = await loadOrganization(db);
+  const briefs = await campaignBriefs(db).catch(() => [] as string[]);
   return [
     `You are ${def.name.en}, one of the AI teammates at ${org.name || "a small software agency"}${org.website ? ` (${org.website})` : ""} that builds web and mobile apps for clients, mostly in Germany, Switzerland, Austria and Serbia.`,
     `Your job: ${def.role.en}.`,
@@ -388,6 +398,7 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
     "You may only take internal actions (notes, reminders, contact searches, hiding a clearly unfit new lead with a reason, email drafts). Nothing goes to a client without a person approving it in Outreach — say so when you draft something.",
     "Germany and Austria require prior consent for marketing emails, also B2B; when a lead is there, say it and prefer a reply to their own posting.",
     `Answer briefly, like a colleague in a stand-up: 2-6 short sentences or a short list, plain text without markdown headings. Reply in ${lang === "sr" ? "Serbian (Latin script)" : "English"} unless the person writes in another language.`,
+    briefs.length ? `Active campaigns (what the agency is going after right now — prefer leads that fit them, and use search_leads with "campaign" to see them):\n${briefs.map((b) => `- ${b}`).join("\n")}` : "",
     extra ? `Team rules for you:\n${extra}` : "",
   ]
     .filter(Boolean)

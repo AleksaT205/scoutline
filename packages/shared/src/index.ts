@@ -7,3 +7,4 @@ export * from "./dedupe.js";
 export * from "./router.js";
 export * from "./meetings.js";
 export * from "./agents.js";
+export * from "./campaigns.js";

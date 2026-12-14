@@ -796,3 +796,19 @@ export const standups = pgTable("standups", {
   createdBy: text("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * Faza 21 — kampanje: niša sa ponudom i pravilima koji leadovi joj pripadaju (zemlje, tipovi, usluge, ključne reči,
+ * najmanja ocena). Lead pripada kampanji kad odgovara pravilima — ništa se ne upisuje na lead, pa izmena pravila
+ * odmah menja i brojeve.
+ */
+export const campaigns = pgTable("campaigns", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  status: text("status").default("active").notNull(), // active | paused
+  offer: text("offer"),
+  notes: text("notes"), // pravila za tim i agente u ovoj kampanji
+  rules: jsonb("rules").$type<Record<string, unknown>>().notNull(),
+  createdBy: text("created_by"),
+  ...timestamps,
+});

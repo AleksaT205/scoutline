@@ -33,6 +33,7 @@ Server: `cp .env.example .env`, popuni, pa iz korena repoa `docker compose --env
 |---|---|
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Roadmap 2.0: leadovi za projekte (tenderi, marketplace-i, email-in) + Delivery modul (Linear stil) |
 | [docs/ROADMAP-4.md](docs/ROADMAP-4.md) | Roadmap 4.0: kontakti, javljanje uz odobrenje, sastanci, tim agenata, kampanje |
+| [docs/CAMPAIGNS.md](docs/CAMPAIGNS.md) | Faza 21: kampanje, levak i učenje iz ishoda |
 | [docs/AGENTS-TEAM.md](docs/AGENTS-TEAM.md) | Faza 20: tim AI agenata (Claude Agent SDK) i jutarnji sastanak glasom |
 | [docs/MEETINGS.md](docs/MEETINGS.md) | Faza 19: zaključci sa sastanaka, ponuda i projekat iz sastanka |
 | [docs/OUTREACH.md](docs/OUTREACH.md) | Faza 18: javljanje leadovima uz odobrenje (red, slanje, odgovori, odjava) |

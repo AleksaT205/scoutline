@@ -25,6 +25,7 @@ import { contactRoutes } from "./contacts.js";
 import { outreachRoutes } from "./outreach.js";
 import { meetingRoutes } from "./meetings.js";
 import { teamAgentRoutes } from "./team-agents.js";
+import { campaignRoutes } from "./campaigns.js";
 import { searchRoutes } from "./search.js";
 import { setupRoutes } from "./setup.js";
 import { projectExtrasRoutes } from "./project-extras.js";
@@ -108,7 +109,7 @@ export function createApp(getDb: () => Db) {
   // Pristup po delu aplikacije (Settings → Team): Sales korisnik ne vidi Delivery i obrnuto
   app.use("/delivery/*", a.space("delivery"));
   app.use("/assistant/*", a.space("delivery"));
-  for (const p of ["/leads", "/leads/*", "/pipeline", "/sources", "/sources/*", "/analytics", "/stats", "/contacts/*", "/outreach/*", "/meetings", "/meetings/*", "/agents", "/agents/*"]) app.use(p, a.space("sales"));
+  for (const p of ["/leads", "/leads/*", "/pipeline", "/sources", "/sources/*", "/analytics", "/stats", "/contacts/*", "/outreach/*", "/meetings", "/meetings/*", "/agents", "/agents/*", "/campaigns", "/campaigns/*", "/insights/*"]) app.use(p, a.space("sales"));
 
   const selectLeads = () =>
     getDb()
@@ -130,6 +131,7 @@ export function createApp(getDb: () => Db) {
   app.route("/", outreachRoutes(getDb, a));
   app.route("/", meetingRoutes(getDb, a));
   app.route("/", teamAgentRoutes(getDb, a));
+  app.route("/", campaignRoutes(getDb, a));
   app.route("/", searchRoutes(getDb, a.readGuard));
   app.route("/", setupRoutes(getDb, a));
 
