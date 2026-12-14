@@ -20,11 +20,12 @@ podsetnici kao nacrti (najviše dva), odgovori se čitaju i razvrstavaju (EN/DE/
 se poštuju svuda. Upozorenje o pristanku za Nemačku i Austriju. Detalji: [OUTREACH.md](OUTREACH.md).
 Ostaje: probati sa pravim sandučetom; AI za preciznije razvrstavanje odgovora tipa „Reply“.
 
-## Faza 19 — Sastanci
+## Faza 19 ✅ — Sastanci
 
-- Transkript (zalepljen, fajl ili iz Fathom/Fireflies izvoza) → zaključci, zahtevi, primedbe, budžet, rok, sledeći korak.
-- Lead se ažurira i dobija podsetnik; kad je posao dobijen, nacrt projekta, klijenta i taskova u Delivery-ju.
-- Predlog ponude iz sastanka i ranijih projekata (marža iz izveštaja).
+Transkript (zalepljen, fajl ili diktiran) → sažetak, odluke, zahtevi, primedbe, rizici, sledeći koraci, budžet i rok,
+svaka stavka sa citatom koji se proverava u transkriptu. Primena na lead (Meeting, istorija, podsetnik), nacrt ponude
+(i kao predlog mejla za Outreach), projekat sa taskovima u Delivery-ju. Detalji: [MEETINGS.md](MEETINGS.md).
+Ostaje: probati AI izvlačenje sa podešenim LiteLLM-om; direktan uvoz iz Fathom/Fireflies-a.
 
 ## Faza 20 — Tim agenata i jutarnji sastanak
 

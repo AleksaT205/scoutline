@@ -172,6 +172,9 @@ function LeadOutreach({ lead }: { lead: UiLead }) {
         <a href="#/outreach" className="text-[12px] text-faint hover:text-fg">
           Outreach →
         </a>
+        <a href={`#/meetings?lead=${lead.id}`} className="text-[12px] text-faint hover:text-fg">
+          Add meeting →
+        </a>
       </div>
       {msg && <p className="mt-1 text-[12px] text-muted">{msg}</p>}
     </div>

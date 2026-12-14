@@ -732,3 +732,28 @@ export const outreachOptOuts = pgTable("outreach_opt_outs", {
   actor: text("actor"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * Faza 19 — sastanci: transkript (zalepljen, fajl ili diktiran) → zaključci sa citatima iz transkripta, primena na
+ * lead (status, podsetnik), nacrt ponude i projekat sa taskovima. Obrada traje do minut-dva (status processing).
+ */
+export const meetings = pgTable(
+  "meetings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    heldAt: timestamp("held_at", { withTimezone: true }).defaultNow().notNull(),
+    participants: text("participants"),
+    source: text("source").default("paste").notNull(), // paste | file | voice
+    transcript: text("transcript").notNull(),
+    status: text("status").default("processing").notNull(), // processing | done | failed
+    result: jsonb("result").$type<Record<string, unknown>>(),
+    proposal: text("proposal"),
+    error: text("error"),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    createdBy: text("created_by"),
+    ...timestamps,
+  },
+  (t) => [index("meetings_lead_idx").on(t.leadId), index("meetings_held_idx").on(t.heldAt)],
+);
