@@ -2,7 +2,7 @@ import { Suspense, startTransition, useDeferredValue, useEffect, useMemo, useRef
 import { useDismiss } from "./lib/useDismiss";
 import { ConfirmHost } from "./lib/confirm";
 import { CommandPalette } from "./components/CommandPalette";
-import { AgentsPage, AssistantPage, CampaignsPage, ClientsPage, ContactsPage, MeetingsPage, OutreachPage, CyclesPage, InboxPage, MyIssuesPage, OverviewPage, PipelinePage, ProjectPage, ProjectsPage, ReportsPage, RouterPage, SettingsPage, SourcesPage, TodayPage, warmUp } from "./pages";
+import { AgentsPage, AssistantPage, CampaignsPage, ClientsPage, ContactsPage, MeetingsPage, OutreachPage, CyclesPage, InboxPage, MyIssuesPage, OverviewPage, PipelinePage, ProjectPage, ProjectsPage, ReportsPage, RouterPage, SavedPage, SettingsPage, SourcesPage, TodayPage, warmUp } from "./pages";
 import { BellRing, Moon, Plus, RefreshCw, Search, Sun } from "lucide-react";
 import { useApiStatus, useLeads } from "./lib/api";
 import { MobileNav, Sidebar } from "./components/Sidebar";
@@ -45,8 +45,8 @@ function useTheme(): [Theme, () => void] {
   return [theme, () => setTheme((t) => (t === "dark" ? "light" : "dark"))];
 }
 
-export type Page = "today" | "leads" | "contacts" | "outreach" | "meetings" | "agents" | "campaigns" | "router" | "sources" | "pipeline" | "overview" | "settings" | "team" | "issues" | "projects" | "project" | "clients" | "inbox" | "cycles" | "reports" | "assistant";
-const PAGES: Page[] = ["today", "router", "sources", "pipeline", "contacts", "outreach", "meetings", "agents", "campaigns", "overview", "settings", "team"];
+export type Page = "today" | "leads" | "saved" | "contacts" | "outreach" | "meetings" | "agents" | "campaigns" | "router" | "sources" | "pipeline" | "overview" | "settings" | "team" | "issues" | "projects" | "project" | "clients" | "inbox" | "cycles" | "reports" | "assistant";
+const PAGES: Page[] = ["today", "saved", "router", "sources", "pipeline", "contacts", "outreach", "meetings", "agents", "campaigns", "overview", "settings", "team"];
 const readHash = () => window.location.hash;
 function useHash(): string {
   const [hash, setHash] = useState(readHash);
@@ -124,7 +124,7 @@ export function App() {
   // Korisnik sa pristupom samo jednom delu aplikacije ide tamo
   const only = onlySpace(user);
   const delivery = ["issues", "projects", "project", "clients", "inbox", "cycles", "reports", "assistant"].includes(pageOf(hash));
-  const salesOnlyPage = ["today", "leads", "pipeline", "sources", "overview", "router"].includes(pageOf(hash));
+  const salesOnlyPage = ["today", "leads", "saved", "pipeline", "sources", "overview", "router"].includes(pageOf(hash));
   if (only === "delivery" && salesOnlyPage) {
     window.location.hash = "#/delivery/issues";
     return null;
@@ -266,7 +266,7 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
       <main className="min-w-0">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-bg/80 px-4 backdrop-blur-md sm:px-6">
           <div className="min-w-0 truncate text-[16px] font-semibold">
-            {{ today: "Today", router: "AI Router", sources: "Sources", pipeline: "Pipeline", contacts: "Contacts", outreach: "Outreach", meetings: "Meetings", agents: "Agents", campaigns: "Campaigns", overview: "Overview", settings: "Settings", team: "Team", leads: "Leads", issues: "My tasks", projects: "Projects", project: "Project", clients: "Clients", inbox: "Inbox", cycles: "Cycles", reports: "Reports", assistant: "Assistant" }[page]}
+            {{ today: "Today", saved: "Saved", router: "AI Router", sources: "Sources", pipeline: "Pipeline", contacts: "Contacts", outreach: "Outreach", meetings: "Meetings", agents: "Agents", campaigns: "Campaigns", overview: "Overview", settings: "Settings", team: "Team", leads: "Leads", issues: "My tasks", projects: "Projects", project: "Project", clients: "Clients", inbox: "Inbox", cycles: "Cycles", reports: "Reports", assistant: "Assistant" }[page]}
           </div>
           <button
             onClick={() => setPaletteOpen(true)}
@@ -340,7 +340,9 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
             </div>
           )}
           <Suspense fallback={<PageSkeleton />}>
-          {page === "today" ? (
+          {page === "saved" ? (
+            <SavedPage />
+          ) : page === "today" ? (
             <TodayPage leads={space === "delivery" ? [] : api.leads} />
           ) : page === "projects" ? (
             <ProjectsPage />
@@ -439,6 +441,7 @@ function Dashboard({ page, projectId, needsSetup }: { page: Page; projectId?: st
               sort={{ by: filters.sortBy, dir: filters.sortDir }}
               onSort={(k) => setFilters({ ...filters, sortBy: k, sortDir: filters.sortBy === k ? (filters.sortDir === "desc" ? "asc" : "desc") : k === "source" ? "asc" : "desc" })}
               selectedId={selected?.id}
+              onUpdated={api.live ? updateLead : undefined}
               onSelect={(id) => {
                 setSelectedId(id);
                 setSheet(true);

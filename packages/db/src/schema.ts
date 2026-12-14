@@ -96,9 +96,12 @@ export const leads = pgTable(
     followUpAt: timestamp("follow_up_at", { withTimezone: true }), // podsetnik „javi se ponovo“
     followUpNotifiedAt: timestamp("follow_up_notified_at", { withTimezone: true }),
     duplicateOf: uuid("duplicate_of"), // isti oglas već postoji iz drugog izvora (ovaj je sakriven)
+    savedAt: timestamp("saved_at", { withTimezone: true }), // „Saved“: lead sačuvan za kasnije (osoba ili agent)
+    savedBy: text("saved_by"), // ime osobe ili „Scout (agent) …“
+    savedNote: text("saved_note"), // zašto je sačuvan
     ...timestamps,
   },
-  (t) => [index("leads_follow_up_idx").on(t.followUpAt), index("leads_score_idx").on(t.score), index("leads_status_idx").on(t.status), index("leads_raw_item_idx").on(t.rawItemId)],
+  (t) => [index("leads_saved_idx").on(t.savedAt), index("leads_follow_up_idx").on(t.followUpAt), index("leads_score_idx").on(t.score), index("leads_status_idx").on(t.status), index("leads_raw_item_idx").on(t.rawItemId)],
 );
 
 /** Istorija: promene statusa, beleške, poslati email-ovi. */

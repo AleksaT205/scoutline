@@ -27,6 +27,9 @@ export interface UiLead {
   why: string[];
   email: { subject: string; body: string };
   followUpAt?: string | null; // podsetnik „javi se ponovo“
+  savedAt?: string | null; // na listi Saved
+  savedBy?: string | null;
+  savedNote?: string | null;
 }
 
 /** Primeri dok worker ne počne da skuplja prave oglase (Faza 1). Firme su izmišljene. */

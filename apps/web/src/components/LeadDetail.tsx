@@ -1,5 +1,7 @@
+import { SaveButton } from "./SaveButton";
+import { savedByLabel, since } from "../lib/saved";
 import { useEffect, useState } from "react";
-import { AlarmClock, AtSign, Check, Copy, ExternalLink, Loader2, Mail, Search, Send, Sparkles, X } from "lucide-react";
+import { Bookmark, AlarmClock, AtSign, Check, Copy, ExternalLink, Loader2, Mail, Search, Send, Sparkles, X } from "lucide-react";
 import { teamFetch } from "../lib/team";
 import { Segmented } from "../lib/ui";
 import type { UiLead } from "../data/demo";
@@ -272,7 +274,7 @@ export function LeadDetail({ lead, live, onUpdated }: { lead: UiLead; live: bool
     <aside className="rounded-xl border border-line bg-surface p-[18px] shadow-float xl:sticky xl:top-[72px]">
       <div className="flex items-start gap-3">
         <ScoreRing score={lead.score} size={64} stroke={5} />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           {lead.leadType && (
             <div className="mb-1">
               <TypeBadge type={lead.leadType} />
@@ -289,7 +291,18 @@ export function LeadDetail({ lead, live, onUpdated }: { lead: UiLead; live: bool
             </span>
           </div>
         </div>
+        {live && <SaveButton lead={lead} onUpdated={onUpdated} icon className="-mr-1.5 -mt-1" />}
       </div>
+      {lead.savedAt && (
+        <div className="mt-3 flex items-start gap-2 rounded-lg bg-accent-soft px-3 py-2 text-[13px] text-muted">
+          <Bookmark size={14} fill="currentColor" className="mt-0.5 shrink-0 text-accent" />
+          <span>
+            Saved by <b className="font-medium text-fg">{savedByLabel(lead.savedBy).name}</b>
+            {savedByLabel(lead.savedBy).agent ? " (agent)" : ""} · {since(lead.savedAt)}
+            {lead.savedNote ? ` — ${lead.savedNote}` : ""}
+          </span>
+        </div>
+      )}
 
       {live && <AlsoOn id={lead.id} />}
       <StatusBar lead={lead} live={live} onUpdated={onUpdated} />

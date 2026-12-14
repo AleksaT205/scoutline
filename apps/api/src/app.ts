@@ -10,6 +10,7 @@ import { leadEvents, leads, rawItems, settings, sources, type Db } from "@radar/
 import { LEAD_STATUSES, NO_COUNTRY, detectCountry, normalizeAlerts, parseLeadQuery, remoteFriendly, type LeadQuery, type LeadStatus } from "@radar/shared";
 import { htmlTitle, mainText, scoreItem, sendLeadToTelegram, telegramConfigured } from "@radar/scoring";
 import { safeFetchHtml } from "./safe-fetch.js";
+import { setLeadSaved } from "./saved.js";
 import { auth, type Actor } from "./auth.js";
 import { checkHealth } from "./monitor.js";
 import { llmProxy, routerAdmin } from "./router.js";
@@ -68,6 +69,9 @@ function toUiLead({ lead, raw, source }: LeadRow) {
     scoredBy: lead.scoredBy,
     status: lead.status,
     followUpAt: lead.followUpAt ? lead.followUpAt.toISOString() : null,
+    savedAt: lead.savedAt ? lead.savedAt.toISOString() : null,
+    savedBy: lead.savedBy,
+    savedNote: lead.savedNote,
   };
 }
 
@@ -184,6 +188,7 @@ export function createApp(getDb: () => Db) {
   /** Uslovi za upit; `skip` izostavlja jednu dimenziju (brojevi po toj dimenziji vide sve njene vrednosti). */
   const leadWhere = (q: LeadQuery, opts: { includeHidden?: boolean; skip?: Facet } = {}): SQL[] => {
     const w: SQL[] = [];
+    if (q.saved) w.push(isNotNull(leads.savedAt));
     if (q.minScore) w.push(gte(leads.score, q.minScore));
     if (q.status === "open") w.push(inArray(leads.status, OPEN_STATUSES));
     else if (q.status && q.status !== "all" && (LEAD_STATUSES as readonly string[]).includes(q.status)) w.push(eq(leads.status, q.status as LeadStatus));
@@ -221,7 +226,9 @@ export function createApp(getDb: () => Db) {
     return w;
   };
   const leadOrder = (q: LeadQuery) =>
-    q.sort === "posted"
+    q.sort === "saved"
+      ? [sql`${leads.savedAt} desc nulls last`, desc(leads.score)]
+      : q.sort === "posted"
       ? [sql`${rawItems.postedAt} desc nulls last`, desc(leads.score)]
       : q.sort === "budget"
         ? [sql`${leads.budgetEur} desc nulls last`, desc(leads.score)]
@@ -296,6 +303,23 @@ export function createApp(getDb: () => Db) {
       await db.insert(leadEvents).values({ leadId: c.req.param("id")!, type: "status_changed", data: { from: current.status, to: status }, actor: actorName(c) });
     }
     const [row] = await selectLeads().where(eq(leads.id, c.req.param("id")!)).limit(1);
+    return c.json({ lead: toUiLead(row!) });
+  });
+
+  // PUT /leads/:id/save { note? } — sačuvaj lead (stranica Saved); DELETE — skini sa liste
+  app.put("/leads/:id/save", requireTeam, async (c) => {
+    const id = c.req.param("id")!;
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return c.json({ error: "Lead not found." }, 404);
+    const input = await c.req.json<{ note?: string }>().catch(() => ({}) as { note?: string });
+    if ((await setLeadSaved(getDb(), id, true, actorName(c), input.note)) === "not_found") return c.json({ error: "Lead not found." }, 404);
+    const [row] = await selectLeads().where(eq(leads.id, id)).limit(1);
+    return c.json({ lead: toUiLead(row!) });
+  });
+  app.delete("/leads/:id/save", requireTeam, async (c) => {
+    const id = c.req.param("id")!;
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return c.json({ error: "Lead not found." }, 404);
+    if ((await setLeadSaved(getDb(), id, false, actorName(c))) === "not_found") return c.json({ error: "Lead not found." }, 404);
+    const [row] = await selectLeads().where(eq(leads.id, id)).limit(1);
     return c.json({ lead: toUiLead(row!) });
   });
 

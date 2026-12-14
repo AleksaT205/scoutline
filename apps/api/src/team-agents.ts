@@ -4,6 +4,7 @@ import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk"
 import { z } from "zod";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { setLeadSaved } from "./saved.js";
 import {
   contactMarks, contactSearches, issues, leadEvents, leads, meetings, outreachMessages, outreachReplies, projects, rawItems, standups, teamAgentMessages, teamAgents, type Db,
 } from "@radar/db";
@@ -118,6 +119,7 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
           countries: { type: "array", items: { type: "string" }, description: "ISO country codes, e.g. [\"CH\",\"DE\"]" },
           type: { type: "string", enum: ["tender", "project", "intent", "hiring_signal"] },
           campaign: { type: "string", description: "Name of a campaign: only leads that fit its rules" },
+          saved: { type: "boolean", description: "Only leads on the team's Saved list" },
         },
         additionalProperties: false,
       },
@@ -138,6 +140,7 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
       const countries = Array.isArray(i.countries) ? i.countries.filter((x): x is string => typeof x === "string" && /^[a-z]{2}$/i.test(x)).map((x) => x.toUpperCase()) : [];
       if (countries.length) where.push(inArray(leads.country, countries));
       if (typeof i.type === "string") where.push(eq(leads.leadType, i.type as "tender"));
+      if (i.saved === true) where.push(isNotNull(leads.savedAt));
       const rows = await leadRow(db).where(and(...where)).orderBy(desc(leads.score)).limit(15);
       return { result: rows, summary: `Searched leads${q ? ` for “${q}”` : ""}${countries.length ? ` in ${countries.join(", ")}` : ""} — ${rows.length} found` };
     },
@@ -218,6 +221,20 @@ const TOOLS: Record<string, { def: ToolDef; run: ToolFn }> = {
       await db.update(leads).set({ followUpAt: at, followUpNotifiedAt: null, updatedAt: new Date() }).where(eq(leads.id, id));
       await db.insert(leadEvents).values({ leadId: id, type: "follow_up", data: { at: at.toISOString() }, actor });
       return { result: { ok: true }, summary: `Set a follow-up for ${date}` };
+    },
+  },
+  save_lead: {
+    def: {
+      name: "save_lead",
+      description: "Save a lead to the team's Saved list (worth coming back to), with a short reason. Use it when the person asks to keep or save a lead, e.g. after the morning meeting.",
+      input_schema: { type: "object", properties: { leadId: { type: "string" }, reason: { type: "string" } }, required: ["leadId", "reason"], additionalProperties: false },
+    },
+    run: async ({ db, actor }, i) => {
+      const id = str(i.leadId, 40);
+      const reason = str(i.reason, 500);
+      if (!UUID.test(id)) return { result: { error: "leadId is required" }, summary: "Lead not saved" };
+      if ((await setLeadSaved(db, id, true, actor, reason)) === "not_found") return { result: { error: "Lead not found" }, summary: "Lead not found" };
+      return { result: { ok: true }, summary: `Saved a lead${reason ? `: ${reason.slice(0, 80)}` : ""}` };
     },
   },
   hide_lead: {
@@ -365,12 +382,14 @@ const ZOD: Record<string, Record<string, z.ZodType>> = {
     countries: z.array(z.string()).optional().describe("ISO country codes, e.g. CH, DE, AT, RS"),
     type: z.enum(["tender", "project", "intent", "hiring_signal"]).optional(),
     campaign: z.string().optional().describe("Name of a campaign: only leads that fit its rules"),
+    saved: z.boolean().optional().describe("Only leads on the team's Saved list"),
   },
   get_lead: { leadId },
   find_contacts: { leadId },
   add_lead_note: { leadId, text: z.string() },
   set_follow_up: { leadId, date: z.string().describe("YYYY-MM-DD") },
   hide_lead: { leadId, reason: z.string() },
+  save_lead: { leadId, reason: z.string().describe("Why it is worth keeping, one short sentence") },
   draft_outreach: {
     leadId,
     toEmail: z.string().describe("A contact found for the lead"),
@@ -395,7 +414,7 @@ async function systemPrompt(db: Db, agentId: AgentId, extra: string | null, lang
     `You are ${def.name.en}, one of the AI teammates at ${org.name || "a small software agency"}${org.website ? ` (${org.website})` : ""} that builds web and mobile apps for clients, mostly in Germany, Switzerland, Austria and Serbia.`,
     `Your job: ${def.role.en}.`,
     "You work inside Scoutline, the agency's lead and project system, through the tools you have. Look things up with the tools before answering; never invent leads, numbers, contacts or replies.",
-    "You may only take internal actions (notes, reminders, contact searches, hiding a clearly unfit new lead with a reason, email drafts). Nothing goes to a client without a person approving it in Outreach — say so when you draft something.",
+    "You may only take internal actions (notes, reminders, contact searches, saving a lead to the Saved list, hiding a clearly unfit new lead with a reason, email drafts). Nothing goes to a client without a person approving it in Outreach — say so when you draft something.",
     "Germany and Austria require prior consent for marketing emails, also B2B; when a lead is there, say it and prefer a reply to their own posting.",
     `Answer briefly, like a colleague in a stand-up: 2-6 short sentences or a short list, plain text without markdown headings. Reply in ${lang === "sr" ? "Serbian (Latin script)" : "English"} unless the person writes in another language.`,
     briefs.length ? `Active campaigns (what the agency is going after right now — prefer leads that fit them, and use search_leads with "campaign" to see them):\n${briefs.map((b) => `- ${b}`).join("\n")}` : "",

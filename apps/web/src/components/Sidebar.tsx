@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  AtSign, BarChart3, Bot, Building2, CalendarCheck, ChevronDown, CircleDot, FolderKanban, Home, Inbox, Kanban, LayoutGrid, Menu, MessagesSquare, RefreshCcw, Route, Rss, Search, Send, Settings, Target, Users, X,
+  AtSign, BarChart3, Bookmark, Bot, Building2, CalendarCheck, ChevronDown, CircleDot, FolderKanban, Home, Inbox, Kanban, LayoutGrid, Menu, MessagesSquare, RefreshCcw, Route, Rss, Search, Send, Settings, Target, Users, X,
 } from "lucide-react";
 import { useCached } from "../lib/cache";
 import { useInboxCount } from "../lib/delivery";
@@ -8,16 +8,18 @@ import { onlySpace, useSessionUser } from "../lib/session";
 import { useOrganization } from "../lib/org";
 import type { ApiStatus } from "../lib/api";
 import { prefetchHref } from "../pages";
+import { SAVED_KEY } from "../lib/saved";
 
 /**
  * Meni: Sales (svakodnevni rad sa leadovima) i Delivery (projekti). Glavne stavke su uvek vidljive, retko korišćene
  * su pod „More“. Na telefonu je donja traka sa pet najvažnijih stranica, a „Menu“ otvara ceo meni.
  */
-type Item = { label: string; icon: typeof Search; href: string; page: string; count?: number };
+type Item = { label: string; icon: typeof Search; href: string; page: string; count?: number; quiet?: boolean };
 
 const SALES: Item[] = [
   { label: "Today", icon: Home, href: "#/today", page: "today" },
   { label: "Leads", icon: Search, href: "#/", page: "leads" },
+  { label: "Saved", icon: Bookmark, href: "#/saved", page: "saved" },
   { label: "Pipeline", icon: Kanban, href: "#/pipeline", page: "pipeline" },
   { label: "Outreach", icon: Send, href: "#/outreach", page: "outreach" },
   { label: "Meetings", icon: CalendarCheck, href: "#/meetings", page: "meetings" },
@@ -44,7 +46,14 @@ const WORKSPACE: Item[] = [
   { label: "Settings", icon: Settings, href: "#/settings", page: "settings" },
 ];
 export const DELIVERY_PAGES = ["inbox", "issues", "projects", "project", "cycles", "clients", "reports", "assistant"];
+const byPage = (list: Item[], page: string) => list.find((i) => i.page === page)!;
 const isActive = (i: Item, page: string) => page === i.page || (i.page === "projects" && page === "project");
+
+/** Broj sačuvanih leadova (meni). */
+function useSavedCount(enabled: boolean) {
+  const q = useCached<{ items?: unknown[] }>(enabled ? SAVED_KEY : null, { staleMs: 30_000, refreshMs: 120_000 });
+  return q.data?.items?.length || undefined;
+}
 
 /** Poruke koje čekaju odobrenje (brojač na Outreach-u). */
 function useDraftCount(enabled: boolean) {
@@ -66,7 +75,7 @@ function NavItem({ item, active, onNavigate }: { item: Item; active: boolean; on
     >
       <Icon size={18} strokeWidth={1.8} />
       {item.label}
-      {item.count ? <span className="num ml-auto grid h-[22px] min-w-[22px] place-items-center rounded-full bg-accent px-1.5 text-[12px] font-medium text-white">{item.count}</span> : null}
+      {item.count ? <span className={`num ml-auto grid h-[22px] min-w-[22px] place-items-center rounded-full px-1.5 text-[12px] font-medium ${item.quiet ? "text-faint" : "bg-accent text-white"}`}>{item.count}</span> : null}
     </a>
   );
 }
@@ -89,7 +98,8 @@ export function Sidebar({ status, open, onClose, page }: { status: ApiStatus; op
   const inDelivery = only === "delivery" || (only !== "sales" && DELIVERY_PAGES.includes(page));
   const inboxCount = useInboxCount(inDelivery);
   const drafts = useDraftCount(!inDelivery);
-  const main = inDelivery ? DELIVERY.map((i) => (i.page === "inbox" ? { ...i, count: inboxCount || undefined } : i)) : SALES.map((i) => (i.page === "outreach" ? { ...i, count: drafts } : i));
+  const saved = useSavedCount(!inDelivery);
+  const main = inDelivery ? DELIVERY.map((i) => (i.page === "inbox" ? { ...i, count: inboxCount || undefined } : i)) : SALES.map((i) => (i.page === "outreach" ? { ...i, count: drafts } : i.page === "saved" ? { ...i, count: saved, quiet: true } : i));
   const more = inDelivery ? DELIVERY_MORE.filter((i) => i.page !== "reports" || !user || user.role === "owner") : SALES_MORE;
   const moreActive = more.some((i) => isActive(i, page));
   const [moreOpen, setMoreOpen] = useState(false);
@@ -171,8 +181,8 @@ export function MobileNav({ page, onMenu }: { page: string; onMenu: () => void }
   const drafts = useDraftCount(!inDelivery);
   const inboxCount = useInboxCount(inDelivery);
   const items: Item[] = inDelivery
-    ? [DELIVERY[0]!, DELIVERY[1]!, { ...DELIVERY[2]!, count: inboxCount || undefined }, DELIVERY[5]!]
-    : [SALES[0]!, SALES[1]!, { ...SALES[3]!, count: drafts }, SALES[6]!];
+    ? [byPage(DELIVERY, "projects"), byPage(DELIVERY, "issues"), { ...byPage(DELIVERY, "inbox"), count: inboxCount || undefined }, byPage(DELIVERY, "assistant")]
+    : [byPage(SALES, "today"), byPage(SALES, "leads"), { ...byPage(SALES, "outreach"), count: drafts }, byPage(SALES, "agents")];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 px-1 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden" aria-label="Quick navigation">
       {items.map((i) => {

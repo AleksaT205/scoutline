@@ -1,3 +1,4 @@
+import { SaveButton } from "./SaveButton";
 import type { UiLead } from "../data/demo";
 import { CATEGORY_LABEL, DeadlineChip, ScoreRing, StatusPill, Tag, TierBadge, TypeBadge, flag, industryLabel, timeAgo } from "./ui";
 
@@ -25,7 +26,7 @@ function SortButton({ k, label, sort, onSort }: { k: SortKey; label: string; sor
   );
 }
 
-export function LeadsTable({ leads, selectedId, onSelect, sort, onSort, loading }: { leads: UiLead[]; selectedId?: string; onSelect: (id: string) => void; sort?: { by: SortKey; dir: "asc" | "desc" }; onSort?: (k: SortKey) => void; loading?: boolean }) {
+export function LeadsTable({ leads, selectedId, onSelect, sort, onSort, loading, onUpdated }: { leads: UiLead[]; selectedId?: string; onSelect: (id: string) => void; sort?: { by: SortKey; dir: "asc" | "desc" }; onSort?: (k: SortKey) => void; loading?: boolean; onUpdated?: (l: UiLead) => void }) {
   if (loading)
     return (
       <div className="space-y-2 rounded-xl border border-line bg-surface p-3" aria-busy="true">
@@ -47,14 +48,15 @@ export function LeadsTable({ leads, selectedId, onSelect, sort, onSort, loading 
     {/* Telefon: kartice */}
     <ul className="space-y-2 md:hidden">
       {leads.map((l) => (
-        <li key={l.id}>
+        <li key={l.id} className="relative">
+          {onUpdated && <SaveButton lead={l} onUpdated={onUpdated} icon className="absolute right-1.5 top-1.5 z-10" />}
           <button
             onClick={() => onSelect(l.id)}
             className={`w-full rounded-xl border bg-surface p-3 text-left transition-colors ${l.id === selectedId ? "border-accent/60 bg-accent-soft" : "border-line active:bg-surface-2"}`}
           >
             <div className="flex items-start gap-3">
               <ScoreRing score={l.score} />
-              <div className="min-w-0 flex-1">
+              <div className={`min-w-0 flex-1 ${onUpdated ? "pr-8" : ""}`}>
                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
                   <TypeBadge type={l.leadType} />
                   {l.status && l.status !== "new" && <StatusPill status={l.status} />}
@@ -89,6 +91,7 @@ export function LeadsTable({ leads, selectedId, onSelect, sort, onSort, loading 
             <col className="hidden w-[150px] 2xl:table-column" />
             <col className="w-[92px]" />
             <col className="w-[150px]" />
+            {onUpdated && <col className="w-[48px]" />}
           </colgroup>
           <thead>
             <tr className="border-b border-line text-left text-[13px] text-faint">
@@ -104,6 +107,7 @@ export function LeadsTable({ leads, selectedId, onSelect, sort, onSort, loading 
                   <SortButton k="posted" label="Posted" sort={sort} onSort={onSort} />
                 </span>
               </th>
+              {onUpdated && <th className="px-1 py-2.5"><span className="sr-only">Save</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -151,6 +155,11 @@ export function LeadsTable({ leads, selectedId, onSelect, sort, onSort, loading 
                     <div className="truncate" title={l.source}>{l.source}</div>
                     <div className="text-faint">{timeAgo(l.postedMinutesAgo)}</div>
                   </td>
+                  {onUpdated && (
+                    <td className="px-1 py-2.5">
+                      <SaveButton lead={l} onUpdated={onUpdated} icon />
+                    </td>
+                  )}
                 </tr>
               );
             })}

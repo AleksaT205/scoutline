@@ -1,5 +1,6 @@
 import { lazy } from "react";
 import { prefetch } from "./lib/cache";
+import { SAVED_KEY } from "./lib/saved";
 
 /**
  * Stranice se učitavaju u delovima (manji početni JS → brže otvaranje, naročito na telefonu).
@@ -22,6 +23,7 @@ const loaders = {
   agents: () => import("./components/AgentsPage"),
   campaigns: () => import("./components/CampaignsPage"),
   today: () => import("./components/TodayPage"),
+  saved: () => import("./components/SavedPage"),
 };
 type Loader = keyof typeof loaders;
 
@@ -42,6 +44,7 @@ export const OutreachPage = lazy(() => loaders.outreach().then((m) => ({ default
 export const MeetingsPage = lazy(() => loaders.meetings().then((m) => ({ default: m.MeetingsPage })));
 export const AgentsPage = lazy(() => loaders.agents().then((m) => ({ default: m.AgentsPage })));
 export const CampaignsPage = lazy(() => loaders.campaigns().then((m) => ({ default: m.CampaignsPage })));
+export const SavedPage = lazy(() => loaders.saved().then((m) => ({ default: m.SavedPage })));
 export const TodayPage = lazy(() => loaders.today().then((m) => ({ default: m.TodayPage })));
 export const RouterPage = lazy(() => loaders.router().then((m) => ({ default: m.RouterPage })));
 
@@ -63,6 +66,7 @@ const ROUTES: Array<[prefix: string, chunk: Loader | null, data: string[]]> = [
   ["#/agents", "agents", ["/agents"]],
   ["#/campaigns", "campaigns", ["/campaigns"]],
   ["#/today", "today", ["/agents/today"]],
+  ["#/saved", "saved", [SAVED_KEY]],
   ["#/settings", "settings", []],
   ["#/team", "settings", []],
   ["#/router", "router", []],

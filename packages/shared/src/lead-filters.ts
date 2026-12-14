@@ -4,7 +4,7 @@ import { LEAD_TYPES, type LeadType } from "./categories.js";
  * Filteri leadova — isti opis za stranicu i server. Stranica šalje upit (GET /leads?…), server filtrira celu bazu
  * (ne samo učitanih 1000) i vraća brojeve po državi, izvoru, tipu… (GET /leads/facets?…).
  */
-export const LEAD_SORTS = ["score", "posted", "budget", "deadline"] as const;
+export const LEAD_SORTS = ["score", "posted", "budget", "deadline", "saved"] as const;
 export type LeadSort = (typeof LEAD_SORTS)[number];
 export const DEADLINE_FILTERS = ["open", "7d", "30d"] as const;
 export type DeadlineFilter = (typeof DEADLINE_FILTERS)[number];
@@ -28,6 +28,7 @@ export interface LeadQuery {
   postedHours?: number;
   deadline?: DeadlineFilter;
   status?: string; // "open" | "all" | LeadStatus
+  saved?: boolean; // samo sačuvani leadovi (stranica Saved)
   sort?: LeadSort;
   limit?: number;
 }
@@ -60,6 +61,7 @@ export function leadQueryToSearch(q: LeadQuery): string {
   add("postedHours", q.postedHours || undefined);
   add("deadline", q.deadline);
   add("status", q.status);
+  add("saved", q.saved);
   add("sort", q.sort && q.sort !== "score" ? q.sort : undefined);
   add("limit", q.limit);
   return p.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
@@ -86,6 +88,7 @@ export function parseLeadQuery(get: (key: string) => string | undefined): LeadQu
     postedHours: num(get("postedHours")),
     deadline: (DEADLINE_FILTERS as readonly string[]).includes(deadline ?? "") ? (deadline as DeadlineFilter) : undefined,
     status: get("status") || undefined,
+    saved: get("saved") === "1" || undefined,
     sort: (LEAD_SORTS as readonly string[]).includes(sort ?? "") ? (sort as LeadSort) : undefined,
     limit: num(get("limit")),
   };
