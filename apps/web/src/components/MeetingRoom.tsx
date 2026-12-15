@@ -19,7 +19,14 @@ export interface RoomAgent {
 }
 type Report = StandupReport & { handoff: string; natural?: boolean };
 /** Koliko se čeka tvoj odgovor pre nego što sastanak sam krene dalje. */
-const WAIT_FOR_YOU_MS = 7000;
+const WAIT_FOR_YOU_MS = 9000;
+/** Tišina posle koje se izgovoreno šalje. Duže kad rečenica očigledno nije gotova (veznik, zarez, „pa…“) ili je tek počela. */
+const UNFINISHED = /(,|(?:^|\s)(i|a|ali|pa|da|jer|ili|kao|koji|koja|koje|što|sto|za|sa|na|u|od|do|ako|kad|kada|znači|znaci|ovaj|onaj|and|but|or|so|because|that|which|the|for|with|if|when|like|um|uh))\s*$/i;
+export function pauseBeforeSend(text: string): number {
+  const t = text.trim();
+  if (UNFINISHED.test(t)) return 5000;
+  return t.split(/\s+/).length < 4 ? 3800 : 2800;
+}
 interface Line {
   who: string; // agentId | "you"
   name: string;
@@ -248,7 +255,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
         setWaiting(true);
         return resumeLater(k + 1);
       }
-      await sleep(450);
+      await sleep(900); // kratak predah između govornika
       if (my !== run.current) return;
     }
     if (my === run.current) {
@@ -359,7 +366,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   // Kratka tišina posle izgovorenog = kraj rečenice: šalje se samo, bez klika
   useEffect(() => {
     if (voice.state !== "listening" || !heard.trim()) return;
-    const t = setTimeout(() => voiceRef.current.active && voiceRef.current.toggle(), 1700);
+    const t = setTimeout(() => voiceRef.current.active && voiceRef.current.toggle(), pauseBeforeSend(cyrToLat(heard)));
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heard, voice.state]);
@@ -376,6 +383,77 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   useEffect(() => {
     if (voice.blocked) setMicOn(false);
   }, [voice.blocked]);
+  // Upadanje u reč: dok agent govori, mikrofon meri jačinu zvuka (bez snimanja). Kad progovoriš, agent ućuti i sluša te.
+  // Prag se podešava sam: tišina u sobi i odjek agentovog glasa iz zvučnika (meri se na početku svake njegove rečenice).
+  const speakerRef = useRef<string | null>(null);
+  speakerRef.current = speaker;
+  const bargeRef = useRef<() => void>(() => undefined);
+  bargeRef.current = () => {
+    interrupt();
+    setHeard("");
+    setWaiting(true);
+    if (!voiceRef.current.active) voiceRef.current.toggle();
+    resumeLater(iRef.current + 1); // ako ipak ništa ne kažeš, sastanak ide dalje
+  };
+  useEffect(() => {
+    if (!micOn || !navigator.mediaDevices?.getUserMedia) return;
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    let stream: MediaStream | null = null;
+    let ctx: AudioContext | null = null;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let off = false;
+    void navigator.mediaDevices
+      .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      .then((s) => {
+        if (off) return s.getTracks().forEach((t) => t.stop());
+        stream = s;
+        ctx = new Ctx();
+        const an = ctx.createAnalyser();
+        an.fftSize = 1024;
+        ctx.createMediaStreamSource(s).connect(an);
+        const buf = new Float32Array(an.fftSize);
+        let floor = 0.01; // tišina u sobi
+        let echo = 0; // koliko se agentov glas čuje u mikrofonu
+        let since = 0; // otkad ovaj agent govori
+        let loud = 0;
+        let who: string | null = null;
+        timer = setInterval(() => {
+          an.getFloatTimeDomainData(buf);
+          let sum = 0;
+          for (const v of buf) sum += v * v;
+          const rms = Math.sqrt(sum / buf.length);
+          const sp = speakerRef.current;
+          if (!sp || sp === "you") {
+            who = null;
+            loud = 0;
+            floor = floor * 0.95 + Math.min(rms, 0.05) * 0.05;
+            return;
+          }
+          if (sp !== who) {
+            who = sp;
+            since = Date.now();
+            echo = 0;
+            loud = 0;
+          }
+          const age = Date.now() - since;
+          if (age < 1200) return void (echo = Math.max(echo, rms)); // prva sekunda: meri se odjek, ne prekida se
+          const limit = Math.max(0.05, floor * 4, echo * 2.2);
+          loud = rms > limit ? loud + 1 : Math.max(0, loud - 1);
+          if (loud >= 7) {
+            loud = 0;
+            bargeRef.current(); // oko pola sekunde neprekidnog govora
+          }
+        }, 70);
+      })
+      .catch(() => undefined);
+    return () => {
+      off = true;
+      if (timer) clearInterval(timer);
+      stream?.getTracks().forEach((t) => t.stop());
+      void ctx?.close().catch(() => undefined);
+    };
+  }, [micOn]);
   /** Dugme mikrofona: uključi (prekida onoga ko govori i sluša te) ili isključi. */
   const toggleMic = () => {
     if (micOn) {
