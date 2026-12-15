@@ -22,6 +22,7 @@ odgovore i podseća. Odluku da poruka ode uvek donosi čovek, i za prvu poruku i
 
 ## Slanje (worker)
 
+- **Podrazumevano ručno:** worker ne šalje ništa dok vlasnik ne uključi „Send approved messages automatically“ u Outreach → Settings; do tada se poruka šalje iz ličnog mejla (Open in mail → Sent it myself), a dugme Approve & send se ne prikazuje.
 - Samo uz podešeno **posebno sanduče** (Outreach → Settings): poseban domen i adresa, npr. `hello@getacme.com`, koja
   je zagrejana pre pravog rada. Tako glavni mejl firme nikad nije u riziku. Lozinka se čuva šifrovano.
 - Radnim danima 8–17 po Beogradu, najviše **dnevni limit** (podrazumevano 20), bar 3 minuta razmaka, jedna poruka po

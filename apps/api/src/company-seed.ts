@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
-import { settings, talentProfiles, type Db } from "@radar/db";
-import { DEFAULT_SCORING_RULES, normalizeScoringRules } from "@radar/shared";
+import { campaigns, settings, talentProfiles, type Db } from "@radar/db";
+import { DEFAULT_SCORING_RULES, normalizeRules, normalizeScoringRules } from "@radar/shared";
 import { rescoreOpenLeads } from "./scoring-settings.js";
 
 /**
@@ -56,6 +56,49 @@ async function ensureAbout(db: Db): Promise<void> {
   await db.insert(settings).values({ key, value: { at: new Date().toISOString() } }).onConflictDoNothing();
 }
 
+/**
+ * Četvrti korak: kampanje za Moonstruck (sa sajta i profila ljudi). Prave se jednom; postojeća kampanja sa istim imenom se ne dira.
+ * Ključne reči se traže kao deo teksta, pa nema kratkih koje se kriju u drugim rečima (npr. „defi“ u „define“).
+ */
+const CAMPAIGNS: Array<{ name: string; offer: string; notes: string; rules: Record<string, unknown> }> = [
+  {
+    name: "Web3 & tokenization",
+    offer: "Smart contracts, tokenization engines, wallets and dApps built to production by a team that shipped AgAu (gold-backed tokens, CH), Crypto Stamp for Croatian Post and a multi-chain wallet SDK.",
+    notes: "Lead with a matching case study (AgAu for tokenization/RWA, Nika Finance for wallets, PulseDex for Solana trading). Aleksa fits Solana and EVM, Veljko EVM. Skip pure token launches and trading-signal or pump projects.",
+    // Vrsta posla „blockchain“ se dodeljuje po naslovu (i AI oceni), pa je preciznija od ključnih reči u opisu
+    rules: { categories: ["blockchain"], leadTypes: [], countries: [], minScore: 45, keywords: [] },
+  },
+  {
+    name: "AI agents & LLM integrations",
+    offer: "AI agents, RAG and LLM integrations that run in production: connected to the client's data and tools, with monitoring and costs under control.",
+    notes: "Show a concrete first step (a two-week proof of concept). Avoid prompt-writing, data labelling and 'AI trainer' gigs.",
+    rules: { categories: ["ai_integration", "automation"], leadTypes: [], countries: [], minScore: 60, keywords: ["ai agent", "agentic", "llm", "openai", "chatbot", "gpt", "langchain", "retrieval", "generative ai", "genai"] },
+  },
+  {
+    name: "Fintech & payments platforms",
+    offer: "Backends and platforms for payments, trading, digital assets and identity: secure, audited and built to scale.",
+    notes: "Mention Crypto Stamp (payments + ERP sync), PulseDex (real-time trading) and the SSI Agent SDK (digital identity). Germany and Austria need prior consent for cold email: prefer replying to their posting.",
+    rules: { categories: ["backend_api", "fullstack_app", "blockchain"], leadTypes: [], countries: [], minScore: 60, keywords: ["fintech", "payment platform", "payments", "trading platform", "crypto exchange", "banking", "digital identity", "kyc", "open banking"] },
+  },
+  {
+    name: "Public tenders: software & digital platforms",
+    offer: "End-to-end delivery of software platforms, integrations and R&D prototypes for public bodies in the EU, Switzerland and the UK.",
+    notes: "Check the deadline, language and whether a local partner or references are required before preparing anything. Energy-market and digital-heritage tenders fit Traken and INHERIT.",
+    rules: { categories: ["fullstack_app", "backend_api", "ai_integration", "blockchain", "web_frontend", "mobile"], leadTypes: ["tender"], countries: [], minScore: 65, keywords: [] },
+  },
+];
+
+async function ensureCampaigns(db: Db): Promise<void> {
+  const key = "company_seed_campaigns";
+  const [done] = await db.select().from(settings).where(eq(settings.key, key)).limit(1);
+  if (done) return;
+  const existing = new Set((await db.select({ name: campaigns.name }).from(campaigns)).map((c) => c.name.toLowerCase()));
+  const add = CAMPAIGNS.filter((c) => !existing.has(c.name.toLowerCase()));
+  if (add.length) await db.insert(campaigns).values(add.map((c) => ({ name: c.name, offer: c.offer, notes: c.notes, rules: normalizeRules(c.rules) as unknown as Record<string, unknown>, status: "active", createdBy: "setup" })));
+  await db.insert(settings).values({ key, value: { at: new Date().toISOString(), added: add.map((c) => c.name) } }).onConflictDoNothing();
+  if (add.length) console.log(`[setup] campaigns added: ${add.map((c) => c.name).join(", ")}`);
+}
+
 /** Drugi korak (kad je dodata vrsta posla „blockchain“): ljudi sa Web3 veštinama je dobijaju, jednom. */
 async function ensureBlockchainCategory(db: Db): Promise<void> {
   const key = "company_seed_blockchain";
@@ -74,6 +117,7 @@ export async function ensureCompanyProfile(db: Db): Promise<void> {
   await ensureCompanyBase(db);
   await ensureBlockchainCategory(db);
   await ensureAbout(db);
+  await ensureCampaigns(db);
 }
 
 async function ensureCompanyBase(db: Db): Promise<void> {

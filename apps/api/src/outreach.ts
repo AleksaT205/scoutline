@@ -36,7 +36,7 @@ export function outreachRoutes(getDb: () => Db, a: { require: (r: "owner" | "mem
     const db = getDb();
     const { settings, passwordHint } = await readSettings(db);
     const [today] = await db.select({ n: sql<number>`count(*)::int` }).from(outreachMessages).where(and(eq(outreachMessages.sentVia, "smtp"), gte(outreachMessages.sentAt, startOfDay(new Date()))));
-    return c.json({ settings, passwordHint, configured: !!(await loadAccount(db)), sentToday: today?.n ?? 0, window: `${DEFAULTS.sendFromHour}:00–${DEFAULTS.sendToHour}:00 Mon–Fri (${DEFAULTS.timeZone})` });
+    return c.json({ settings, passwordHint, autoSend: settings.autoSend === true && !!(await loadAccount(db)), configured: !!(await loadAccount(db)), sentToday: today?.n ?? 0, window: `${DEFAULTS.sendFromHour}:00–${DEFAULTS.sendToHour}:00 Mon–Fri (${DEFAULTS.timeZone})` });
   });
 
   const parseSettings = (b: Record<string, unknown>): Partial<OutreachSettings> => {
@@ -47,6 +47,7 @@ export function outreachRoutes(getDb: () => Db, a: { require: (r: "owner" | "mem
     if (b.imapPort !== undefined) s.imapPort = Math.min(65535, Math.max(1, Number(b.imapPort) || 993));
     if (b.smtpSecure !== undefined) s.smtpSecure = Boolean(b.smtpSecure);
     if (b.dailyLimit !== undefined) s.dailyLimit = Math.min(100, Math.max(1, Math.round(Number(b.dailyLimit) || DEFAULTS.dailyLimit)));
+    if (b.autoSend !== undefined) s.autoSend = b.autoSend === true;
     if (Array.isArray(b.followUpDays)) s.followUpDays = b.followUpDays.slice(0, 2).map((d) => Math.min(60, Math.max(1, Math.round(Number(d) || 4))));
     return s;
   };
@@ -126,7 +127,9 @@ export function outreachRoutes(getDb: () => Db, a: { require: (r: "owner" | "mem
     const db = getDb();
     const m = await draftOnly(db, c.req.param("id")!);
     if (!m || m.status !== "draft") return c.json({ error: "Only drafts can be approved." }, 400);
-    if (!(await loadAccount(db))) return c.json({ error: "The sending mailbox is not set up. Set it up in Outreach → Settings, or use “Sent it myself”." }, 400);
+    const acct = await loadAccount(db);
+    if (acct && !acct.autoSend) return c.json({ error: "Sending is manual: use “Open in mail”, then “Sent it myself”. Automatic sending can be turned on in Outreach → Settings." }, 400);
+    if (!acct) return c.json({ error: "The sending mailbox is not set up. Set it up in Outreach → Settings, or use “Sent it myself”." }, 400);
     if (isOptedOut(m.toEmail, await optOutSet(db))) return c.json({ error: "This address asked not to be contacted." }, 409);
     const who = actorOf(c).name;
     await db.update(outreachMessages).set({ status: "approved", approvedBy: who, approvedAt: new Date(), error: null, updatedAt: new Date() }).where(and(eq(outreachMessages.id, m.id), eq(outreachMessages.status, "draft")));

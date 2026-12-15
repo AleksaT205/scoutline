@@ -33,6 +33,8 @@ export interface OutreachSettings {
   dailyLimit: number;
   followUpDays: number[];
   signature: string;
+  /** false (podrazumevano) = poruke se šalju samo ručno iz ličnog mejla; worker ništa ne šalje */
+  autoSend: boolean;
 }
 
 const OPT_OUT = /\b(unsubscribe|remove me|opt[ -]?out|stop (?:emailing|sending)|don'?t (?:contact|email) (?:me|us)|no thanks|not interested, please remove|abmelden|austragen|keine (?:weiteren )?(?:e-?mails|werbung|nachrichten)|bitte nicht mehr|odjavi|ne (?:šaljite|saljite)|ne želim(?:o)? (?:više )?(?:poruke|mejlove))\b/i;

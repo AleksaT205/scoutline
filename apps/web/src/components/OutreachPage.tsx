@@ -60,7 +60,7 @@ const CLASS: Record<string, [string, "success" | "warning" | "danger" | "accent"
 const STEP = (s: number) => (s === 0 ? "First email" : `Follow-up ${s}`);
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 
-function MessageCard({ m, editable, onChanged }: { m: Message; editable: boolean; onChanged: () => void }) {
+function MessageCard({ m, editable, autoSend, onChanged }: { m: Message; editable: boolean; autoSend: boolean; onChanged: () => void }) {
   const [subject, setSubject] = useState(m.subject);
   const [body, setBody] = useState(m.body);
   const [busy, setBusy] = useState(false);
@@ -132,9 +132,11 @@ function MessageCard({ m, editable, onChanged }: { m: Message; editable: boolean
                 <button className={btnSm} disabled={busy} onClick={() => void act("sent-manually")} title="You sent it from your own mail: record it as sent">
                   <CheckCheck size={12} /> Sent it myself
                 </button>
-                <button className={btnSmPrimary} disabled={busy} onClick={() => void act("approve")}>
-                  {busy ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />} Approve & send
-                </button>
+                {autoSend && (
+                  <button className={btnSmPrimary} disabled={busy} onClick={() => void act("approve")}>
+                    {busy ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />} Approve & send
+                  </button>
+                )}
               </>
             )}
             {m.status === "approved" && (
@@ -282,7 +284,7 @@ function OptOuts({ editable, owner }: { editable: boolean; owner: boolean }) {
 }
 
 function SettingsTab({ owner }: { owner: boolean }) {
-  type S = { fromName: string; fromEmail: string; smtpHost: string; smtpPort: number; smtpSecure: boolean; imapHost: string; imapPort: number; user: string; dailyLimit: number; followUpDays: number[]; signature: string };
+  type S = { fromName: string; fromEmail: string; smtpHost: string; smtpPort: number; smtpSecure: boolean; imapHost: string; imapPort: number; user: string; dailyLimit: number; followUpDays: number[]; signature: string; autoSend?: boolean };
   const [data, setData] = useState<{ settings: S; passwordHint: string | null; configured: boolean; sentToday: number; window: string } | null>(null);
   const [s, setS] = useState<S | null>(null);
   const [password, setPassword] = useState("");
@@ -350,6 +352,13 @@ function SettingsTab({ owner }: { owner: boolean }) {
             <input className={`${input} w-[90px]`} type="number" value={s.imapPort} onChange={(e) => set("imapPort", Number(e.target.value))} />
           </span>
         </label>
+        <label className="flex items-start gap-2 text-[15px] sm:col-span-2">
+          <input type="checkbox" className="mt-1" disabled={!owner} checked={s.autoSend === true} onChange={(e) => set("autoSend", e.target.checked)} />
+          <span>
+            Send approved messages automatically from this mailbox
+            <span className="block text-[13px] text-muted">Off: every message is sent by hand (“Open in mail”, then “Sent it myself”). Reading replies works either way.</span>
+          </span>
+        </label>
         <label className={row}>Per day (max)<input className={`${input} w-[90px]`} type="number" min={1} max={100} value={s.dailyLimit} onChange={(e) => set("dailyLimit", Number(e.target.value))} /></label>
         <label className={row}>
           Follow-up drafts after
@@ -386,6 +395,11 @@ export function OutreachPage() {
   const [data, setData] = useState<{ items: Message[]; counts: Record<string, number> } | null>(null);
   const [n, setN] = useState(0);
   const listTab = tab === "draft" || tab === "scheduled" || tab === "sent" || tab === "closed";
+  // Slanje je ručno dok vlasnik ne uključi automatsko (Outreach → Settings)
+  const [autoSend, setAutoSend] = useState(false);
+  useEffect(() => {
+    void teamFetch<{ autoSend?: boolean }>("/outreach/settings").then((d) => setAutoSend(d.autoSend === true)).catch(() => setAutoSend(false));
+  }, [tab]);
   useEffect(() => {
     setData(null);
     void teamFetch<NonNullable<typeof data>>(`/outreach/queue?status=${listTab ? tab : "draft"}`).then(setData);
@@ -421,7 +435,7 @@ export function OutreachPage() {
         ) : (
           <div className="space-y-3">
             {data.items.map((m) => (
-              <MessageCard key={`${m.id}-${m.updatedAt}`} m={m} editable={editable} onChanged={() => setN((x) => x + 1)} />
+              <MessageCard key={`${m.id}-${m.updatedAt}`} m={m} editable={editable} autoSend={autoSend} onChanged={() => setN((x) => x + 1)} />
             ))}
           </div>
         ))}

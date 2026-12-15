@@ -13,7 +13,7 @@ const KEY = "outreach";
 const ESC = (s: string) => s.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]!);
 
 export function emptySettings(): OutreachSettings {
-  return { fromName: "", fromEmail: "", smtpHost: "", smtpPort: 465, smtpSecure: true, imapHost: "", imapPort: 993, user: "", dailyLimit: DEFAULTS.dailyLimit, followUpDays: DEFAULTS.followUpDays, signature: "" };
+  return { fromName: "", fromEmail: "", smtpHost: "", smtpPort: 465, smtpSecure: true, imapHost: "", imapPort: 993, user: "", dailyLimit: DEFAULTS.dailyLimit, followUpDays: DEFAULTS.followUpDays, signature: "", autoSend: false };
 }
 
 export async function readSettings(db: Db): Promise<{ settings: OutreachSettings; passwordHint: string | null; password: string | null }> {
@@ -192,7 +192,7 @@ export async function draftFollowUps(db: Db, now = new Date()): Promise<number> 
  */
 export async function sendDue(db: Db, now = new Date()): Promise<"sent" | "idle" | "no_account" | "waiting" | "failed"> {
   const account = await loadAccount(db);
-  if (!account) return "no_account";
+  if (!account || !account.autoSend) return "no_account"; // samo ručno slanje: worker ne šalje ništa
   const [due] = await db
     .select()
     .from(outreachMessages)
