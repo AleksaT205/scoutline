@@ -17,7 +17,9 @@ export interface RoomAgent {
   name: { en: string; sr: string };
   role: { en: string; sr: string };
 }
-type Report = StandupReport & { handoff: string };
+type Report = StandupReport & { handoff: string; natural?: boolean };
+/** Koliko se čeka tvoj odgovor pre nego što sastanak sam krene dalje. */
+const WAIT_FOR_YOU_MS = 7000;
 interface Line {
   who: string; // agentId | "you"
   name: string;
@@ -28,6 +30,18 @@ interface Line {
 const COLOR: Record<string, string> = { scout: "bg-sky-500", qualifier: "bg-amber-500", writer: "bg-violet-500", inbox: "bg-emerald-500", meetings: "bg-rose-500", pm: "bg-slate-500", you: "bg-indigo-500" };
 const RING: Record<string, string> = { scout: "ring-sky-400", qualifier: "ring-amber-400", writer: "ring-violet-400", inbox: "ring-emerald-400", meetings: "ring-rose-400", pm: "ring-slate-300", you: "ring-indigo-400" };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Pozdrav kojim prvi agent otvara sastanak (svaki put malo drugačiji). */
+function opening(lang: Lang, userName: string): string {
+  const name = userName && userName !== "You" ? userName.split(/\s+/)[0]! : "";
+  const hour = new Date().getHours();
+  // Jutro 5–11, dan 11–18, veče od 18 (i posle ponoći do 5)
+  const part = hour >= 5 && hour < 11 ? 0 : hour >= 11 && hour < 18 ? 1 : 2;
+  const hi = (lang === "sr" ? ["Dobro jutro", "Dobar dan", "Dobro veče"] : ["Good morning", "Good afternoon", "Good evening"])[part]!;
+  const sr = ["Svi smo tu, pa da krenemo.", "Vidim da smo svi tu. Samo da otvorim beleške.", "Hajde da prođemo šta imamo za danas.", "Da ne dužimo, krećemo odmah."];
+  const en = ["Everyone's here, so let's start.", "I see we're all in. Let me pull up my notes.", "Let's go through what we have for today.", "Let's keep it short and get going."];
+  const list = lang === "sr" ? sr : en;
+  return `${hi}${name ? `, ${name}` : ""}. ${list[Math.floor(Math.random() * list.length)]}`;
+}
 
 function Bars({ on }: { on: boolean }) {
   return (
@@ -46,7 +60,7 @@ function Tile({ id, name, role, speaking, thinking, hand, joined, target, onClic
       onClick={onClick}
       disabled={!onClick}
       className={`relative flex w-full min-w-0 items-center rounded-xl bg-neutral-800 text-white transition-all duration-500 ${wide ? "col-span-3 h-[56px] flex-row justify-start gap-3 px-3 sm:col-span-1 sm:h-[150px] sm:flex-col sm:justify-center sm:gap-0 sm:px-0 lg:h-[190px]" : "h-[108px] flex-col justify-center sm:h-[150px] lg:h-[190px]"} ${joined ? "scale-100 opacity-100" : "scale-90 opacity-0"} ${speaking ? `ring-4 ${RING[id]}` : target ? "ring-2 ring-white/70" : "ring-1 ring-white/10"} ${onClick ? "cursor-pointer hover:bg-neutral-700" : ""}`}
-      title={onClick ? `Talk to ${name}` : undefined}
+      title={onClick ? `Let ${name} speak` : undefined}
     >
       <span className={`relative grid place-items-center ${wide ? "" : "-mt-5 sm:mt-0"}`}>
         {speaking && <span className={`meeting-pulse absolute rounded-full ${wide ? "size-[40px] sm:size-[84px]" : "size-[56px] sm:size-[84px]"} ${COLOR[id]} opacity-40`} />}
@@ -106,6 +120,10 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   const serverOk = useRef(serverVoice);
   const iRef = useRef(-1);
   const lastAgent = useRef<string | null>(null);
+  const listRef = useRef<Report[] | null>(null); // izveštaji; prirodnija verzija stigne malo kasnije i zameni osnovnu
+  const resume = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [asked, setAsked] = useState<string[]>([]); // agenti čije pitanje još čeka na tebe (ruka ostaje podignuta)
+  const busyRef = useRef(false); // govoriš, kucaš ili agent razmišlja — sastanak ne ide sam dalje
   const endRef = useRef<HTMLDivElement>(null);
   const voice = useVoice(heard, setHeard);
   const [quality, setQuality] = useState<"natural" | "basic" | "none">("basic");
@@ -142,7 +160,26 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
     audio.current = null;
     stopSpeaking();
   }
+  const stopResume = () => {
+    if (resume.current) clearTimeout(resume.current);
+    resume.current = null;
+  };
+  /** Posle pauze sastanak sam ide dalje (osim ako baš tada govoriš ili kucaš). */
+  const resumeLater = (from: number) => {
+    stopResume();
+    resume.current = setTimeout(function tick() {
+      if (busyRef.current) return void (resume.current = setTimeout(tick, 2500));
+      const list = listRef.current;
+      if (!list) return;
+      if (from >= list.length) {
+        setWaiting(false);
+        setEnded(true);
+        setCaption(null);
+      } else void runFrom(from);
+    }, WAIT_FOR_YOU_MS);
+  };
   const interrupt = () => {
+    stopResume();
     run.current++;
     stopAudio();
     setSpeaker(null);
@@ -184,19 +221,25 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
     return my === run.current;
   }
 
-  /** Redom: izveštaj agenta, pa pitanje za tebe (čeka) ili predaja reči sledećem. */
-  async function runFrom(start: number, list: Report[]) {
+  /** Redom: svako kaže svoje i preda reč sledećem. Ko ima pitanje za tebe, sačeka kratko; ako ćutiš, sastanak ide dalje a ruka ostaje podignuta. */
+  async function runFrom(start: number) {
+    stopResume();
     const my = ++run.current;
     setWaiting(false);
-    for (let k = start; k < list.length; k++) {
-      const r = list[k]!;
+    setEnded(false);
+    for (let k = start; k < (listRef.current?.length ?? 0); k++) {
+      const r = listRef.current![k]!; // čita se svaki put: prirodnija verzija može da stigne usred sastanka
       setI(k);
-      if (!(await say(r.agentId, r.needsYou ? `${r.text} ${r.needsYou}` : r.text)) || my !== run.current) return;
-      if (r.needsYou) return setWaiting(true);
-      await sleep(250);
+      iRef.current = k;
+      const text = r.needsYou ? `${r.text} ${r.needsYou}` : r.handoff ? `${r.text} ${r.handoff}` : r.text;
+      if (!(await say(r.agentId, text)) || my !== run.current) return;
+      if (r.needsYou) {
+        setAsked((x) => (x.includes(r.agentId) ? x : [...x, r.agentId]));
+        setWaiting(true);
+        return resumeLater(k + 1);
+      }
+      await sleep(450);
       if (my !== run.current) return;
-      if (!(await say(r.agentId, r.handoff)) || my !== run.current) return;
-      await sleep(350);
     }
     if (my === run.current) {
       setEnded(true);
@@ -211,18 +254,39 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
       .then(async (d) => {
         if (!alive) return;
         setReports(d.standup.reports);
+        listRef.current = d.standup.reports;
         setStandupId(d.standup.id);
+        // Prirodnija verzija izveštaja (ista sadržina, rečena kao na pravom sastanku) — stiže u pozadini
+        const natural = teamFetch<{ reports: Report[] }>(`/agents/standup/${d.standup.id}/natural`, { method: "POST" })
+          .then((n) => {
+            if (!alive) return;
+            // Ko je već govorio ostaje kako je rekao; ostali dobijaju novu verziju
+            listRef.current = n.reports.map((r, k) => (k <= iRef.current ? (listRef.current?.[k] ?? r) : r));
+            setReports(listRef.current);
+          })
+          .catch(() => undefined);
         for (let k = 1; k <= agents.length + 1; k++) {
           await sleep(220);
           if (!alive) return;
           setJoined(k);
         }
-        await sleep(500);
-        if (alive) void runFrom(0, d.standup.reports);
+        // Prvi otvara sastanak pozdravom; za to vreme stiže prirodnija verzija (čeka se još najviše 14 s, inače kreće osnovna)
+        const first = d.standup.reports[0]?.agentId ?? null;
+        await sleep(400);
+        if (!alive) return;
+        const my = ++run.current;
+        if (first) await say(first, opening(lang, userName));
+        if (!alive || my !== run.current) return; // već si nešto rekao ili kliknuo
+        setThinking(first);
+        await Promise.race([natural, sleep(14_000)]);
+        if (!alive || my !== run.current) return void setThinking(null);
+        setThinking(null);
+        void runFrom(0);
       })
       .catch((e) => setErr((e as Error).message));
     return () => {
       alive = false;
+      stopResume();
       run.current++;
       stopAudio();
     };
@@ -244,6 +308,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
     setLines((x) => [...x, { who: "you", name: userName, text: t }]);
     setCaption({ name: userName, text: t });
     setThinking(guess);
+    setAsked((x) => x.filter((id) => id !== guess));
     try {
       type Said = { agentId: string; handoff?: string; message?: { content: string; actions: Array<{ summary: string }> | null } };
       const ask = (to: string | null) => teamFetch<Said>("/agents/meeting/say", { method: "POST", body: JSON.stringify({ standupId, message: t, to: to ?? undefined, current: current ?? undefined, lang }) });
@@ -255,6 +320,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
       }
       setThinking(null);
       if (my !== run.current || !r.message) return;
+      setAsked((x) => x.filter((id) => id !== r.agentId));
       await say(r.agentId, r.message.content, r.message.actions?.map((a) => a.summary));
     } catch (e) {
       setThinking(null);
@@ -262,7 +328,10 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
       setCaption({ name: nameOf(guess), text: (e as Error).message });
     }
     setTarget(null);
-    if (my === run.current) setWaiting(true);
+    if (my === run.current) {
+      setWaiting(true);
+      if (!ended) resumeLater(iRef.current + 1); // posle odgovora sastanak sam nastavlja, osim ako opet nešto kažeš
+    }
   }
 
   // Mikrofon: kad prestaneš da pričaš, izgovoreno se šalje
@@ -287,9 +356,18 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
       setEnded(true);
       setWaiting(false);
       setCaption(null);
-    } else void runFrom(k, reports);
+    } else void runFrom(k);
+  };
+  /** Klik na agenta: on uzima reč i kaže svoje (sastanak se nastavlja od njega). */
+  const giveFloor = (agentId: string) => {
+    const k = listRef.current?.findIndex((r) => r.agentId === agentId) ?? -1;
+    if (k < 0 || thinking) return;
+    if (voice.active) voice.toggle();
+    setAsked((x) => x.filter((id) => id !== agentId));
+    void runFrom(k);
   };
   const leave = () => {
+    stopResume();
     run.current++;
     stopAudio();
     if (voice.active) voice.toggle();
@@ -298,6 +376,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
 
   const listening = voice.active;
   const you = listening ? "you" : null;
+  busyRef.current = listening || !!thinking || !!typed.trim() || !!speaker;
   const ctrl = "grid size-11 shrink-0 place-items-center rounded-full text-white transition-colors";
   const mm = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   return (
@@ -335,8 +414,8 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
                   speaking={speaker === a.id}
                   thinking={thinking === a.id}
                   target={target === a.id}
-                  hand={!ended && !!reports.find((r, idx) => r.agentId === a.id && r.needsYou && idx > i)}
-                  onClick={() => talk(a.id)}
+                  hand={asked.includes(a.id) || (!ended && !!reports.find((r, idx) => r.agentId === a.id && r.needsYou && idx > i))}
+                  onClick={() => giveFloor(a.id)}
                 />
               ))}
               <Tile id="you" name={userName} role={"you"} joined={joined > agents.length} speaking={you === "you"} thinking={false} hand={false} target={false} wide />
@@ -350,10 +429,10 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
           )}
           {waiting && !listening && !thinking && (
             <p className="mt-2 text-center text-[15px] text-white/70">
-              {"Your turn: talk, type, tap an agent, or press Next."}
+              {"Your turn: talk or type to answer. If you stay quiet, the meeting goes on in a few seconds."}
             </p>
           )}
-          {ended && <p className="mt-2 text-center text-[16px] text-white/80">{"That's all for this morning. Ask anyone a question, or leave."}</p>}
+          {ended && <p className="mt-2 text-center text-[16px] text-white/80">{asked.length ? "That's all for this morning. Raised hands still have a question for you: tap one, or just answer." : "That's all for this morning. Ask anyone a question, or leave."}</p>}
           {voice.blocked && <p className="mt-2 text-center text-[15px] text-amber-300">{"The microphone is blocked in the browser — you can type your answer instead."}</p>}
         </main>
 

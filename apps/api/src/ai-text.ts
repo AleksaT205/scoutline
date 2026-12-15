@@ -7,7 +7,7 @@ import { callFree } from "./assistant.js";
  * Jedan tekstualni odgovor od AI-ja (CV, sažetak…): Claude preko Claude Code tokena (isto kao agenti i Delivery),
  * a bez tokena besplatni modeli. Bez alata, bez pristupa fajlovima.
  */
-export async function aiText(db: Db, actorId: string | null, system: string, prompt: string, maxTokens = 1800): Promise<{ text: string; model: string }> {
+export async function aiText(db: Db, actorId: string | null, system: string, prompt: string, maxTokens = 1800, model = "claude-opus-5-5"): Promise<{ text: string; model: string }> {
   const auth = (await claudeCodeTokenFor(db, actorId)) ?? (process.env.AGENTS_LOCAL_CLAUDE === "1" ? { token: "", owner: "local" as const } : null);
   if (auth) {
     const env: Record<string, string | undefined> = { ...process.env, ...(auth.token ? { CLAUDE_CODE_OAUTH_TOKEN: auth.token } : {}) };
@@ -17,7 +17,7 @@ export async function aiText(db: Db, actorId: string | null, system: string, pro
     try {
       for await (const m of query({
         prompt,
-        options: { model: "claude-opus-5-5", systemPrompt: system, tools: [], permissionMode: "dontAsk", maxTurns: 1, settingSources: [], cwd: tmpdir(), env, abortController: abort },
+        options: { model, systemPrompt: system, tools: [], permissionMode: "dontAsk", maxTurns: 1, settingSources: [], cwd: tmpdir(), env, abortController: abort },
       })) {
         if (m.type === "result" && m.subtype === "success" && m.result.trim()) return { text: m.result.trim(), model: Object.keys(m.modelUsage ?? {})[0] ?? "claude" };
       }

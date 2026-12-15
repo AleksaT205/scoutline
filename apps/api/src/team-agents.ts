@@ -14,7 +14,8 @@ import { talentCvs } from "@radar/db";
 import {
   contactMarks, contactSearches, issues, leadEvents, leads, meetings, outreachMessages, outreachReplies, projects, rawItems, sources, standups, teamAgentMessages, teamAgents, type Db,
 } from "@radar/db";
-import { INDUSTRIES, SERVICE_CATEGORIES, rankLeadsNow, TEAM_AGENTS, TEAM_AGENT_IDS, agentSsml, handoffLine, routeMeetingMessage, speechText, teamAgentDef, standupReports, type AgentId, type StandupFacts } from "@radar/shared";
+import { INDUSTRIES, SERVICE_CATEGORIES, rankLeadsNow, TEAM_AGENTS, TEAM_AGENT_IDS, agentSsml, handoffLine, routeMeetingMessage, speechText, teamAgentDef, standupReports, type AgentId, type StandupFacts, type StandupReport } from "@radar/shared";
+import { aiText } from "./ai-text.js";
 import { cleanDomain, leadDomain, looksLikeDomain } from "@radar/contacts";
 import { consentWarning, isOptedOut, optOutSet } from "@radar/outreach";
 import { callFree } from "./assistant.js";
@@ -967,6 +968,58 @@ export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "me
     const reports = standupReports(await standupFacts(db), lang).filter((r) => !enabled.has(r.agentId));
     const [row] = await db.insert(standups).values({ lang, reports: reports as unknown as Array<Record<string, unknown>>, createdBy: actorOf(c).name }).returning({ id: standups.id, createdAt: standups.createdAt });
     return c.json({ standup: { id: row!.id, createdAt: row!.createdAt, lang, reports: reports.map((r, i) => ({ ...r, handoff: handoffLine(reports[i + 1], lang) })) } });
+  });
+
+  // Prirodniji sastanak: isti izveštaji (iste činjenice i brojevi), ali rečeni kao na pravom sastanku — pozdrav, kratke
+  // rečenice, predaja reči kolegi. Stranica ovo traži u pozadini čim sastanak počne; ako ne stigne, ostaje osnovni tekst.
+  app.post("/agents/standup/:id/natural", a.require("member"), async (c) => {
+    const id = c.req.param("id")!;
+    if (!UUID.test(id)) return c.json({ error: "Meeting not found." }, 404);
+    const db = getDb();
+    const [st] = await db.select().from(standups).where(eq(standups.id, id)).limit(1);
+    if (!st) return c.json({ error: "Meeting not found." }, 404);
+    const lang = st.lang === "sr" ? "sr" : "en";
+    const base = st.reports as unknown as StandupReport[];
+    const who = actorOf(c).name.split(/\s+/)[0] ?? "";
+    const facts = await standupFacts(db);
+    const picks = (await picksForDay(db, belgradeDay().day)).filter((p) => p.status !== "dismissed").slice(0, 3);
+    const system = [
+      "You write what each AI teammate says out loud in a short morning stand-up of a small software studio. It is spoken by a voice, so it must sound like people talking, not like a report being read.",
+      `Language: ${lang === "sr" ? "Serbian, Latin script, everyday spoken Serbian (ti-form to the person)" : "English"}. Agent names stay in English (Scout, Qualifier, Writer, Inbox, Meetings, Project lead).`,
+      "Rules:",
+      "- Keep every fact and number exactly as given; never invent leads, numbers, names or results. If something is zero or empty, say it in a few words.",
+      "- 2-3 short sentences per person, at most 45 words. No lists, no markdown, no emojis, no symbols like + or /. Write numbers so they read naturally.",
+      "- Each person talks in the first person about their own work, and may react in a few words to what the previous person just said when it truly connects.",
+      "- Vary how people start and how they pass the word; never the same phrase twice. Do not start with the person's own name.",
+      `- The first speaker has ALREADY said good morning to ${who || "the team"} a moment ago, so nobody greets again: the first speaker goes straight into their update, as if continuing.`,
+      "- A person whose 'question' is not null ends with that question to the person (reworded naturally, same meaning) and does NOT pass the word to anyone.",
+      "- A person whose 'question' is null ends by passing the word to the next speaker by name, in a natural way that fits what the next one does. The last speaker instead closes the meeting in one short sentence.",
+      "- Big backlog numbers (hundreds of leads) are background: say them once, briefly, and put the weight on what matters today (the top picks, what needs a decision).",
+      'Answer with JSON only: [{"agentId":"...","text":"...","question":"... or null"}] in the same order, one entry per speaker. "text" must NOT contain the question; put the reworded question in "question".',
+    ].join("\n");
+    const prompt = JSON.stringify({
+      person: who || null,
+      todaysTopPicks: picks.map((p) => ({ place: p.place, title: p.title, company: p.company, country: p.country, score: p.score, whyNow: p.reasons.slice(0, 2) })),
+      facts,
+      speakers: base.map((r, k) => ({ agentId: r.agentId, name: r.name, plainUpdate: r.text, question: r.needsYou, next: base[k + 1]?.name ?? null })),
+    });
+    try {
+      const out = await aiText(db, actorOf(c).id, system, prompt, 1400);
+      const json = JSON.parse(out.text.slice(out.text.indexOf("["), out.text.lastIndexOf("]") + 1)) as Array<{ agentId?: string; text?: string; question?: string | null }>;
+      const clean = (s: unknown) => String(s ?? "").replace(/[*_#`]/g, "").replace(/\s+/g, " ").trim().slice(0, 600);
+      const next = base.map((r) => {
+        const n = json.find((x) => x.agentId === r.agentId);
+        const text = clean(n?.text);
+        if (!text) return { ...r, natural: false };
+        // Pitanje ostaje samo tamo gde ga je i osnovni izveštaj imao
+        return { ...r, text, needsYou: r.needsYou ? clean(n?.question) || r.needsYou : null, natural: true };
+      });
+      if (!next.some((r) => r.natural)) return c.json({ error: "No natural version." }, 502);
+      await db.update(standups).set({ reports: next as unknown as Array<Record<string, unknown>> }).where(eq(standups.id, st.id));
+      return c.json({ reports: next.map((r, i) => ({ ...r, handoff: r.natural ? "" : handoffLine(next[i + 1], lang) })) });
+    } catch (e) {
+      return c.json({ error: `No natural version (${(e as Error).message.slice(0, 120)}).` }, 502);
+    }
   });
 
   // Sastanak uživo: ono što kažeš ide agentu kome je upućeno (po imenu ili temi); on zna šta je do tada rečeno
