@@ -220,6 +220,13 @@ const SR_SAY: Array<[RegExp, string]> = [
   [/\bfeedback\b/gi, "povratna informacija"], [/\bupdate\b/gi, "novost"], [/\bscore\b/gi, "ocena"], [/\bbudget\b/gi, "budžet"], [/\bteam\b/gi, "tim"], [/\bcall\b/gi, "poziv"],
   [/\bsoftware\b/gi, "softver"], [/\bdeveloper(a|i|e)?\b/gi, "programer$1"], [/\bstartup\b/gi, "startap"], [/\bonline\b/gi, "onlajn"], [/\bremote\b/gi, "na daljinu"], [/\bweb\b/gi, "veb"],
   [/\bapp\b/gi, "aplikacija"], [/\bok\b/gi, "okej"], [/\bAI\b/g, "veštačka inteligencija"], [/\bIT\b/g, "aj ti"], [/\bAPI\b/g, "a pe i"], [/\bCRM\b/g, "ce er em"], [/\bB2B\b/g, "be tu be"],
+  // tehnologije i poslovi (glas ih inače sriče ili čita po srpskom pravopisu)
+  [/\bfull[- ]?stack\b/gi, "ful stek"], [/\bfront[- ]?end\b/gi, "frontend"], [/\bback[- ]?end\b/gi, "bekend"], [/\bsmart contracts?\b/gi, "pametni ugovori"], [/\bblockchain\b/gi, "blokčejn"], [/\bweb3\b/gi, "veb tri"],
+  [/\bfreelance(r|ri|ra)?\b/gi, "frilens$1"], [/\bengineer\b/gi, "inženjer"], [/\bmanager\b/gi, "menadžer"], [/\bdesign\b/gi, "dizajn"], [/\bcloud\b/gi, "klaud"], [/\bmachine learning\b/gi, "mašinsko učenje"],
+  [/\bReact Native\b/gi, "riekt nejtiv"], [/\bReact\b/gi, "riekt"], [/\bNode(\.js)?\b/gi, "noud"], [/\bNext(\.js)?\b/g, "nekst"], [/\bTypeScript\b/gi, "tajpskript"], [/\bJavaScript\b/gi, "džavaskript"], [/\bPython\b/gi, "pajton"], [/\bJava\b/g, "džava"],
+  [/\.NET\b/g, "dot net"], [/\bDevOps\b/gi, "devops"], [/\bSolana\b/gi, "solana"], [/\bEthereum\b/gi, "iterijum"], [/\bDeFi\b/gi, "difaj"], [/\bOpenAI\b/gi, "open ej aj"], [/\bChatGPT\b/gi, "čet dži pi ti"],
+  [/\bLLM\b/g, "el el em"], [/\bRAG\b/g, "rag"], [/\bSaaS\b/gi, "sas"], [/\bMVP\b/g, "em vi pi"], [/\bCV\b/g, "si vi"], [/\bCEO\b/g, "si i o"], [/\bCTO\b/g, "si ti o"], [/\bAWS\b/g, "a ve es"], [/\bUX\b/g, "ju iks"], [/\bUI\b/g, "ju aj"],
+  [/\bSenior\b/gi, "senior"], [/\bJunior\b/gi, "džunior"], [/\bTalent(-u|-a)?\b/g, "ljudima"], [/\bCampaigns?\b/g, "kampanje"], [/\bSaved\b/g, "sačuvano"], [/\bToday\b/g, "danas"],
   [/(\d+)\s*\+/g, "$1 i više"], [/(\d+)\s*%/g, "$1 posto"], [/€\s?(\d[\d.,]*)\s?k\b/gi, "$1 hiljada evra"], [/€\s?(\d[\d.,]*)/g, "$1 evra"], [/[„“”"]/g, ""],
 ];
 

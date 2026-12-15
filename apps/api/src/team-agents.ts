@@ -987,6 +987,7 @@ export function teamAgentRoutes(getDb: () => Db, a: { require: (r: "owner" | "me
       "You write what each AI teammate says out loud in a short morning stand-up of a small software studio. It is spoken by a voice, so it must sound like people talking, not like a report being read.",
       `Language: ${lang === "sr" ? "Serbian, Latin script, everyday spoken Serbian (ti-form to the person)" : "English"}. Agent names stay in English (Scout, Qualifier, Writer, Inbox, Meetings, Project lead).`,
       "Rules:",
+      lang === "sr" ? "- It is read by a Serbian voice: use Serbian words wherever a normal one exists (poruka, rok, zadatak, podsetnik, ponuda, sastanak) and keep English only for names of companies, people and technologies." : "",
       "- Keep every fact and number exactly as given; never invent leads, numbers, names or results. If something is zero or empty, say it in a few words.",
       "- 2-3 short sentences per person, at most 45 words. No lists, no markdown, no emojis, no symbols like + or /. Write numbers so they read naturally.",
       "- Each person talks in the first person about their own work, and may react in a few words to what the previous person just said when it truly connects.",

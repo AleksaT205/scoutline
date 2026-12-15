@@ -126,6 +126,11 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   const busyRef = useRef(false); // govoriš, kucaš ili agent razmišlja — sastanak ne ide sam dalje
   const endRef = useRef<HTMLDivElement>(null);
   const voice = useVoice(heard, setHeard);
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice; // asinhroni tok uvek koristi najnovije stanje mikrofona
+  const [micOn, setMicOn] = useState(false); // mikrofon kao na pozivu: uključen = sluša te kad god je tvoj red
+  const discard = useRef(false); // mikrofon je ugašen jer agent počinje da govori — ono što je uhvatio se ne šalje
+  const [preparing, setPreparing] = useState<string | null>(null); // prvi agent „otvara beleške“ dok stiže prirodnija verzija
   const [quality, setQuality] = useState<"natural" | "basic" | "none">("basic");
   useEffect(() => {
     void loadVoices().then(() => setQuality(voiceQuality(lang)));
@@ -189,6 +194,10 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   async function say(agentId: string, text: string, actions?: string[]) {
     const my = run.current;
     lastAgent.current = agentId;
+    if (voiceRef.current.active) {
+      discard.current = true; // da mikrofon ne hvata glas agenta
+      voiceRef.current.toggle();
+    }
     setSpeaker(agentId);
     setCaption({ name: nameOf(agentId), text });
     setLines((x) => [...x, { who: agentId, name: nameOf(agentId), text, actions }]);
@@ -231,6 +240,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
       const r = listRef.current![k]!; // čita se svaki put: prirodnija verzija može da stigne usred sastanka
       setI(k);
       iRef.current = k;
+      if (k > start) setTarget(null);
       const text = r.needsYou ? `${r.text} ${r.needsYou}` : r.handoff ? `${r.text} ${r.handoff}` : r.text;
       if (!(await say(r.agentId, text)) || my !== run.current) return;
       if (r.needsYou) {
@@ -277,10 +287,10 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
         const my = ++run.current;
         if (first) await say(first, opening(lang, userName));
         if (!alive || my !== run.current) return; // već si nešto rekao ili kliknuo
-        setThinking(first);
+        setPreparing(first);
         await Promise.race([natural, sleep(14_000)]);
-        if (!alive || my !== run.current) return void setThinking(null);
-        setThinking(null);
+        setPreparing(null);
+        if (!alive || my !== run.current) return;
         void runFrom(0);
       })
       .catch((e) => setErr((e as Error).message));
@@ -337,16 +347,49 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   // Mikrofon: kad prestaneš da pričaš, izgovoreno se šalje
   const wasActive = useRef(false);
   useEffect(() => {
-    if (wasActive.current && !voice.active && heard.trim()) void send(heard);
+    if (wasActive.current && !voice.active) {
+      if (discard.current) {
+        discard.current = false;
+        setHeard("");
+      } else if (heard.trim()) void send(heard);
+    }
     wasActive.current = voice.active;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice.active]);
-  const talk = (to: string | null) => {
-    if (voice.active) return voice.toggle();
+  // Kratka tišina posle izgovorenog = kraj rečenice: šalje se samo, bez klika
+  useEffect(() => {
+    if (voice.state !== "listening" || !heard.trim()) return;
+    const t = setTimeout(() => voiceRef.current.active && voiceRef.current.toggle(), 1700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heard, voice.state]);
+  // Uključen mikrofon: čim je tvoj red (agent je završio ili te nešto pitao), sluša te sam
+  useEffect(() => {
+    if (!micOn || !reports || speaker || thinking || voice.active || !(waiting || ended)) return;
+    const t = setTimeout(() => {
+      setHeard("");
+      if (!voiceRef.current.active) voiceRef.current.toggle();
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [micOn, reports, speaker, thinking, voice.active, waiting, ended]);
+  useEffect(() => {
+    if (voice.blocked) setMicOn(false);
+  }, [voice.blocked]);
+  /** Dugme mikrofona: uključi (prekida onoga ko govori i sluša te) ili isključi. */
+  const toggleMic = () => {
+    if (micOn) {
+      setMicOn(false);
+      if (voice.active) voice.toggle(); // ono što si već rekao se šalje
+      return;
+    }
+    setMicOn(true);
     interrupt();
-    setTarget(to);
+    setPreparing(null);
+    setTarget(null);
     setHeard("");
-    voice.toggle();
+    setWaiting(true);
+    if (!voice.active) voice.toggle();
   };
   const next = () => {
     if (!reports) return;
@@ -362,8 +405,9 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
   const giveFloor = (agentId: string) => {
     const k = listRef.current?.findIndex((r) => r.agentId === agentId) ?? -1;
     if (k < 0 || thinking) return;
-    if (voice.active) voice.toggle();
     setAsked((x) => x.filter((id) => id !== agentId));
+    setPreparing(null);
+    setTarget(agentId); // ono što kažeš posle njega ide njemu
     void runFrom(k);
   };
   const leave = () => {
@@ -376,7 +420,8 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
 
   const listening = voice.active;
   const you = listening ? "you" : null;
-  busyRef.current = listening || !!thinking || !!typed.trim() || !!speaker;
+  // Sastanak ne ide sam dalje dok nešto govoriš ili kucaš (uključen mikrofon bez ijedne reči ne zadržava)
+  busyRef.current = !!heard.trim() || voice.state === "recording" || voice.state === "transcribing" || !!thinking || !!typed.trim() || !!speaker;
   const ctrl = "grid size-11 shrink-0 place-items-center rounded-full text-white transition-colors";
   const mm = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   return (
@@ -412,7 +457,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
                   role={a.role.en}
                   joined={joined > k}
                   speaking={speaker === a.id}
-                  thinking={thinking === a.id}
+                  thinking={thinking === a.id || preparing === a.id}
                   target={target === a.id}
                   hand={asked.includes(a.id) || (!ended && !!reports.find((r, idx) => r.agentId === a.id && r.needsYou && idx > i))}
                   onClick={() => giveFloor(a.id)}
@@ -429,7 +474,7 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
           )}
           {waiting && !listening && !thinking && (
             <p className="mt-2 text-center text-[15px] text-white/70">
-              {"Your turn: talk or type to answer. If you stay quiet, the meeting goes on in a few seconds."}
+              {micOn ? "Your turn: just talk. If you stay quiet, the meeting goes on in a few seconds." : "Your turn: unmute to talk, or type. If you stay quiet, the meeting goes on in a few seconds."}
             </p>
           )}
           {ended && <p className="mt-2 text-center text-[16px] text-white/80">{asked.length ? "That's all for this morning. Raised hands still have a question for you: tap one, or just answer." : "That's all for this morning. Ask anyone a question, or leave."}</p>}
@@ -494,8 +539,8 @@ export function MeetingRoom({ agents, lang, serverVoice, userName, onClose }: { 
         </button>
       </form>
       <footer className="flex shrink-0 items-center justify-center gap-2 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2.5 md:gap-2.5 md:border-t md:border-white/10 md:px-4 md:py-3">
-        <button className={`${ctrl} ${listening ? "bg-red-500 hover:bg-red-400" : "bg-white/10 hover:bg-white/20"} ${listening ? "ring-4 ring-red-500/30" : ""}`} onClick={() => talk(null)} disabled={!reports || !!thinking} aria-label={listening ? "Stop talking" : "Talk"} title={listening ? ("Stop") : "Talk (interrupts the speaker)"}>
-          {listening ? <Mic size={18} /> : <MicOff size={18} />}
+        <button className={`${ctrl} ${listening ? "bg-red-500 hover:bg-red-400 ring-4 ring-red-500/30" : micOn ? "bg-white/25 hover:bg-white/30" : "bg-white/10 hover:bg-white/20"}`} onClick={toggleMic} disabled={!reports} aria-pressed={micOn} aria-label={micOn ? "Mute microphone" : "Unmute microphone"} title={micOn ? "Mute: agents carry on by themselves" : "Unmute: you can talk whenever it's your turn (interrupts the speaker)"}>
+          {micOn ? <Mic size={18} /> : <MicOff size={18} />}
         </button>
         <button className={`${ctrl} bg-white/10 px-2 text-[12px] font-semibold hover:bg-white/20`} onClick={() => voice.setLang(voice.lang === "sr" ? "en" : "sr")} disabled={listening} title={"Language you speak"}>
           {voice.lang.toUpperCase()}
